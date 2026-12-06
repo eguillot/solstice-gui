@@ -8,7 +8,8 @@ Tick a box in the same PR that delivers it.
 - [x] Agent guide (`AGENTS.md`) and skills
 - [x] Tooling: Vite, TypeScript strict, ESLint, Prettier, Vitest
 - [x] CI (lint, typecheck, test, build)
-- [ ] GitHub Pages deployment (workflow ready, disabled until the repo can host Pages)
+- [x] GitHub Pages deployment on push to `main`
+- [x] Built-in example loadable from the toolbar
 - [x] Examples and fixtures (valid + invalid)
 - [x] Open a YAML file (picker + drag & drop), parse as YAML 1.1
 - [x] Outline tree: sun, atmosphere, entities (recursive), templates, geometries, materials, media, spectra; aliases flagged

@@ -16,5 +16,5 @@ the File API (picker, drag & drop, File System Access API where available).
 - No server-side Solstice validation: the format rules are re-implemented in
   TypeScript from `docs/solstice-format.md`.
 - Relative STL/PPM paths need the user to grant access to a folder.
-- Pages on a private repository requires a paid GitHub plan; deployment is
-  kept as a disabled workflow until the hosting decision is made.
+- Deployed to <https://eguillot.github.io/solstice-gui/> by
+  `.github/workflows/deploy.yml` on every push to `main` (public repository).
