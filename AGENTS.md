@@ -15,6 +15,7 @@ Docs live in [`docs/`](docs/): start with `solstice-format.md` and `ARCHITECTURE
 npm install         # install
 npm run dev         # dev server (http://localhost:5173)
 npm test            # Vitest, once
+npm run e2e         # Playwright smoke tests (builds first)
 npm run lint        # ESLint + Prettier check
 npm run typecheck   # tsc --noEmit
 npm run build       # production build in dist/

@@ -12,6 +12,7 @@ section of this file** (e.g. `spec: solstice-format.md#cylinder`).
 | **[MAN1]** | `solstice(1)` man page — `doc/solstice.1.in`, same repository | same commit |
 | **[PARSER]** | Reference parser — `src/parser/solparser*.c`, same repository | same commit |
 | **[ANIM]** | Entity transforms and pivots — `src/sanim_node.c` in <https://gitlab.com/meso-star/solstice-anim> | `master`, 2026-12 |
+| **[S3DUT]** | Mesh generators for cuboid, cylinder, sphere — `src/s3dut_*.c` in <https://gitlab.com/meso-star/star-3dut> | `master`, 2026-12 |
 | **[RSYS]** | Matrix helpers — `src/real33.h` in <https://gitlab.com/vaplv/rsys> (column-major storage) | `master`, 2026-12 |
 
 Where the man page and the code disagree, the divergence is listed in
@@ -90,6 +91,7 @@ Bounds use interval notation: `]0, INF)` means strictly positive.
 | `size` | real3 | each in `]0, INF)` | required |
 
 Axis-aligned, **centred at the origin**. Front side faces outward. [MAN5 SHAPE / Triangular mesh]
+8 vertices, 12 triangles (Star-3DUT `s3dut_create_cuboid`).
 
 #### cylinder
 | Param | Type | Bounds | Default |
@@ -99,10 +101,11 @@ Axis-aligned, **centred at the origin**. Front side faces outward. [MAN5 SHAPE /
 | `slices` | int | `[4, 4096]` | 16 |
 | `stacks` | int | `[1, 4096]` | 1 |
 
-"Centred at the origin whose height is along the positive Z axis", top and
-bottom capped, front faces outward. **TODO(verify)**: does it span
-`z ∈ [-h/2, h/2]` or `z ∈ [0, h]`? (see OPEN_QUESTIONS). `slices` = divisions
-around Z, `stacks` = along Z.
+Centred at the origin: **`z ∈ [-h/2, h/2]`** (Star-3DUT
+`s3dut_create_cylinder` builds it with `-0.5·height … +0.5·height`). Top and
+bottom capped with triangle fans, front faces outward. `slices` = divisions
+around Z (first vertex on +X), `stacks` = along Z. Mesh:
+`slices·(stacks+1) + 2` vertices, `2·slices·stacks + 2·slices` triangles.
 
 #### sphere
 | Param | Type | Bounds | Default |
@@ -111,7 +114,8 @@ around Z, `stacks` = along Z.
 | `slices` | int | `[4, 4096]` | 16 |
 | `stacks` | int | `[2, 4096]` | `slices / 2` (integer division; 8 if `slices` unset) |
 
-Centred at the origin, front faces outward. [MAN5, PARSER]
+Centred at the origin, front faces outward. [MAN5, PARSER] UV sphere from
+Star-3DUT: `slices·(stacks−1) + 2` vertices, `2·slices·(stacks−1)` triangles.
 
 #### stl
 | Param | Type | Bounds | Default |
@@ -405,6 +409,16 @@ applied after the first reflector.
 <spectrum-data-list> ::= - {wavelength: REAL, data: REAL} [ ... ]   # both [0, INF)
 ```
 **TODO(verify)**: whether wavelengths must be strictly increasing.
+
+## Front side and winding (for the viewer)
+
+Solstice's front side is the side from which a triangle's vertices appear
+**clockwise** ([MAN5] for STL; Star-3DUT generates its meshes with
+`cw_out = 1` so that cuboid, cylinder and sphere front-face outward). three.js
+uses the opposite rule, so the viewer renders Solstice's front side with
+`BackSide` materials and vice versa. "Tint back faces" in the viewer shows
+which side Solstice considers the back: an STL written with the usual
+counter-clockwise order appears tinted from outside.
 
 ## Coordinate system summary (for the viewer)
 

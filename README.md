@@ -14,20 +14,21 @@ Everything runs in your browser: no backend, your files never leave your machine
 <!-- TODO: screenshot once M1 renders shapes -->
 <!-- ![Screenshot](docs/images/screenshot.png) -->
 
-> **Status: M0 — foundations.** The app loads a YAML file, shows the scene
-> tree and exports it unchanged. Shapes are not rendered yet. See the
-> [roadmap](docs/ROADMAP.md).
+> **Status: M1 — simple shapes.** Cuboids, cylinders, spheres and STL meshes
+> are rendered with their transforms and entity hierarchy; clipped surfaces
+> (planes, parabols…) arrive in M2. See the [roadmap](docs/ROADMAP.md).
 
 ## Features
 
 |       | Feature                                                                                                                                       |
 | ----- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| ✅    | Open a `.yaml` scene (file picker or drag & drop), YAML 1.1 like Solstice                                                                     |
+| ✅    | Open a `.yaml` scene with its STL files (files, folder or drag & drop), YAML 1.1 like Solstice                                                |
 | ✅    | Scene tree: sun, entities and children, templates and their instances, geometries, pivots, anchors; anchors/aliases flagged with usage counts |
-| ✅    | Raw YAML of the selected node                                                                                                                 |
-| ✅    | YAML syntax diagnostics with line numbers                                                                                                     |
+| ✅    | 3D rendering of cuboid, cylinder, sphere (same meshes as Solstice) and STL, with transforms, entity hierarchy and template instances          |
+| ✅    | Colours by material; Solstice front/back side check                                                                                           |
+| ✅    | Selection synchronised between the tree and the 3D view; raw YAML of the selected node                                                        |
+| ✅    | Diagnostics: YAML syntax, shape parameters (with links to the spec), missing STL files                                                        |
 | ✅    | Byte-for-byte faithful export                                                                                                                 |
-| ⏳ M1 | 3D rendering of cuboid, cylinder, sphere, STL; transforms; selection tree ⇄ 3D                                                                |
 | ⏳ M2 | Clipped quadrics: plane, parabol, parabolic-cylinder, hemisphere, hyperbol; anchors                                                           |
 | ⏳ M3 | Validated forms, undo/redo, synchronised YAML editor, shared-alias handling, full spec diagnostics                                            |
 | ⏳ M4 | Sun azimuth/elevation control, `x_pivot` / `zx_pivot` resolution                                                                              |
@@ -44,7 +45,7 @@ npm run dev        # http://localhost:5173
 
 Then open [`examples/heliostat-field.yaml`](examples/heliostat-field.yaml).
 
-Other commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`, `npm run preview`.
+Other commands: `npm test`, `npm run e2e` (Playwright), `npm run lint`, `npm run typecheck`, `npm run build`, `npm run preview`.
 
 **Online demo: <https://eguillot.github.io/solstice-gui/>** (click _Load example_ or open your own file).
 
