@@ -1,0 +1,10 @@
+dist/
+coverage/
+node_modules/
+package-lock.json
+LICENSE
+# Byte-exact inputs for round-trip tests
+tests/fixtures/
+examples/
+# Hand-formatted reference tables
+docs/

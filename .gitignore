@@ -1,0 +1,34 @@
+# Dependencies & build
+node_modules/
+dist/
+dist-ssr/
+coverage/
+.vite/
+*.tsbuildinfo
+*.local
+
+# Logs
+npm-debug.log*
+*.log
+
+# Playwright
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+
+# Editors / OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp
+
+# Env & local settings
+.env
+.env.*
+.claude/settings.local.json
+
+# Private user scenes (never committed)
+local/
