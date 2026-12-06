@@ -6,6 +6,8 @@ import react from '@vitejs/plugin-react';
 export default defineConfig({
   base: './',
   plugins: [react()],
+  // The lazily loaded three.js chunk is ~0.9 MB by nature (ADR 0003).
+  build: { chunkSizeWarningLimit: 1000 },
   test: {
     environment: 'node',
     include: ['tests/**/*.test.{ts,tsx}', 'src/**/*.test.{ts,tsx}'],
