@@ -1,18 +1,27 @@
 import { Bounds, Grid, OrbitControls, useBounds } from '@react-three/drei';
 import { Canvas } from '@react-three/fiber';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { DoubleSide } from 'three';
 import { useAppStore } from '../app/store';
 import { SceneContent } from '../scene/SceneContent';
 
-/** Re-frames the camera when a new file is loaded or an STL arrives. */
-function AutoFit() {
+/**
+ * Re-frames the camera when a scene is loaded, and again when an STL arrives
+ * unless the user has moved the camera since.
+ */
+function AutoFit({ movedRef }: { movedRef: RefObject<boolean> }) {
   const bounds = useBounds();
-  const file = useAppStore((s) => s.file);
+  const yaml = useAppStore((s) => s.file?.yaml);
+  const stl = useAppStore((s) => s.file?.stl);
   useEffect(() => {
+    movedRef.current = false;
+  }, [movedRef, yaml]);
+
+  useEffect(() => {
+    if (movedRef.current) return;
     const id = requestAnimationFrame(() => bounds.refresh().fit());
     return () => cancelAnimationFrame(id);
-  }, [bounds, file]);
+  }, [bounds, movedRef, yaml, stl]);
   return null;
 }
 
@@ -23,6 +32,7 @@ function AutoFit() {
 export function Viewport() {
   const select = useAppStore((s) => s.select);
   const [showBack, setShowBack] = useState(false);
+  const movedRef = useRef(false);
   return (
     <div className="viewport__inner">
       <Canvas
@@ -48,9 +58,14 @@ export function Viewport() {
         <axesHelper args={[10]} />
         <Bounds margin={1.3}>
           <SceneContent showBack={showBack} />
-          <AutoFit />
+          <AutoFit movedRef={movedRef} />
         </Bounds>
-        <OrbitControls makeDefault />
+        <OrbitControls
+          makeDefault
+          onStart={() => {
+            movedRef.current = true;
+          }}
+        />
       </Canvas>
       <label className="viewport__overlay">
         <input type="checkbox" checked={showBack} onChange={(e) => setShowBack(e.target.checked)} />{' '}
