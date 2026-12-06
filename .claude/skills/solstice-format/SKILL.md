@@ -6,7 +6,7 @@ description: Use when parsing, validating or interpreting Solstice YAML semantic
 # Working with the Solstice format
 
 1. **Read `docs/solstice-format.md` first**, at least the section you touch
-   and the *Divergences* table. It was checked against the man page *and* the
+   and the _Divergences_ table. It was checked against the man page _and_ the
    reference parser; the code wins over the man page.
 2. **Never invent** a field, alias, default or bound. If the doc does not say,
    look at the upstream sources (clone `https://gitlab.com/meso-star/solstice`
@@ -27,4 +27,4 @@ description: Use when parsing, validating or interpreting Solstice YAML semantic
    - Templates/spectra are only parsed by Solstice when referenced → our
      diagnostics on unreferenced ones are warnings.
 6. If you learn something new and verified, update `solstice-format.md` and
-   move the question to *Resolved* in `OPEN_QUESTIONS.md`.
+   move the question to _Resolved_ in `OPEN_QUESTIONS.md`.
