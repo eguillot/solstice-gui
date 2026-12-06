@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { loadYaml } from '../src/yaml/load';
 import { aliasUsage } from '../src/yaml/aliases';
-import { readFixture } from './helpers';
+import { readExample, readFixture } from './helpers';
 
 describe('loadYaml', () => {
   it('parses the heliostat example without diagnostics', () => {
-    const { doc, diagnostics } = loadYaml(readFixture('heliostat-field.yaml'));
+    const { doc, diagnostics } = loadYaml(readExample('heliostat-field.yaml'));
     expect(diagnostics).toEqual([]);
     const js = doc.toJS() as Record<string, unknown>[];
     expect(js.map((item) => Object.keys(item)[0])).toEqual([
@@ -28,7 +28,7 @@ describe('loadYaml', () => {
   });
 
   it('counts alias usages per anchor', () => {
-    const usage = aliasUsage(loadYaml(readFixture('heliostat-field.yaml')).doc);
+    const usage = aliasUsage(loadYaml(readExample('heliostat-field.yaml')).doc);
     expect(usage.get('heliostat')).toBe(2);
     expect(usage.get('facet')).toBe(1);
     expect(usage.get('concrete')).toBe(2);

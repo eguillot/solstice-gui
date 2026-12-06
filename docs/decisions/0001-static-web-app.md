@@ -17,4 +17,5 @@ the File API (picker, drag & drop, File System Access API where available).
   TypeScript from `docs/solstice-format.md`.
 - Relative STL/PPM paths need the user to grant access to a folder.
 - Deployed to <https://eguillot.github.io/solstice-gui/> by
-  `.github/workflows/deploy.yml` on every push to `main` (public repository).
+  `.github/workflows/deploy.yml` once CI has passed on `main` (public
+  repository), deploying exactly the commit CI validated.

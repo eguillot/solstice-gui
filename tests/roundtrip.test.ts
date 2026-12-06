@@ -1,18 +1,19 @@
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { exportYaml, loadYaml } from '../src/yaml/load';
-import { FIXTURES, readFixture, yamlFixtures } from './helpers';
+import { yamlFiles } from './helpers';
 
 // ADR 0002: load then export without edits must be byte-for-byte identical.
 describe('YAML round trip', () => {
   it('has fixtures to test', () => {
-    expect(yamlFixtures().length).toBeGreaterThanOrEqual(4);
+    expect(yamlFiles().length).toBeGreaterThanOrEqual(4);
   });
 
-  it.each(yamlFixtures())('%s exports byte for byte', (name) => {
-    const bytes = readFileSync(join(FIXTURES, name));
-    const out = new TextEncoder().encode(exportYaml(loadYaml(readFixture(name))));
+  it.each(yamlFiles().map((p) => [basename(p), p]))('%s exports byte for byte', (_, path) => {
+    const bytes = readFileSync(path);
+    const text = new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes);
+    const out = new TextEncoder().encode(exportYaml(loadYaml(text)));
     expect(Buffer.from(out).equals(bytes)).toBe(true);
   });
 

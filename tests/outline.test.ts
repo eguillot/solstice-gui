@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { buildOutline, findNode, type OutlineNode } from '../src/model/outline';
 import { loadYaml } from '../src/yaml/load';
-import { readFixture } from './helpers';
+import { readExample, readFixture } from './helpers';
 
-function outlineOf(name: string): { text: string; outline: OutlineNode[] } {
-  const { text, doc } = loadYaml(readFixture(name));
+function outlineOf(
+  name: string,
+  read: (name: string) => string = readFixture,
+): { text: string; outline: OutlineNode[] } {
+  const { text, doc } = loadYaml(read(name));
   return { text, outline: buildOutline(doc) };
 }
 
@@ -16,7 +19,7 @@ function shape(nodes: readonly OutlineNode[]): unknown[] {
 }
 
 describe('buildOutline — heliostat example', () => {
-  const { text, outline } = outlineOf('heliostat-field.yaml');
+  const { text, outline } = outlineOf('heliostat-field.yaml', readExample);
 
   it('lists top-level items in document order', () => {
     expect(outline.map((n) => `${n.kind}:${n.label}`)).toEqual([
@@ -107,6 +110,11 @@ describe('buildOutline — other fixtures', () => {
 
   it('does not throw on a syntactically broken file', () => {
     expect(() => outlineOf('invalid-syntax.yaml')).not.toThrow();
+  });
+
+  it('flags a sun without dni instead of printing undefined', () => {
+    const outline = buildOutline(loadYaml('- sun: {pillbox: {half_angle: 0.2}}\n').doc);
+    expect(outline[0]!.detail).toBe('dni missing, pillbox');
   });
 
   it('marks unknown top-level items', () => {
