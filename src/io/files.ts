@@ -17,8 +17,3 @@ export function downloadText(filename: string, text: string): void {
   a.click();
   URL.revokeObjectURL(url);
 }
-
-/** True for file names we accept as Solstice scenes. */
-export function isYamlFile(name: string): boolean {
-  return /\.ya?ml$/i.test(name);
-}

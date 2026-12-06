@@ -1,6 +1,5 @@
 import { lazy, Suspense, useCallback, useState, type DragEvent } from 'react';
 import { useAppStore } from '../app/store';
-import { isYamlFile, readTextFile } from '../io/files';
 import { DiagnosticsBar } from './DiagnosticsBar';
 import { OutlineTree } from './OutlineTree';
 import { PropertiesPanel } from './PropertiesPanel';
@@ -10,7 +9,7 @@ import { Toolbar } from './Toolbar';
 const Viewport = lazy(() => import('./Viewport').then((m) => ({ default: m.Viewport })));
 
 export function App() {
-  const openText = useAppStore((s) => s.openText);
+  const openFiles = useAppStore((s) => s.openFiles);
   const file = useAppStore((s) => s.file);
   const [dragging, setDragging] = useState(false);
 
@@ -18,10 +17,10 @@ export function App() {
     async (e: DragEvent) => {
       e.preventDefault();
       setDragging(false);
-      const dropped = Array.from(e.dataTransfer.files).find((f) => isYamlFile(f.name));
-      if (dropped) openText(dropped.name, await readTextFile(dropped));
+      const dropped = Array.from(e.dataTransfer.files).map((f) => ({ path: f.name, blob: f }));
+      if (dropped.length > 0) await openFiles(dropped);
     },
-    [openText],
+    [openFiles],
   );
 
   return (
@@ -42,7 +41,9 @@ export function App() {
         {file ? (
           <OutlineTree nodes={file.outline} />
         ) : (
-          <p className="hint">Open or drop a Solstice .yaml file.</p>
+          <p className="hint">
+            Open or drop a Solstice .yaml file (with its STL files), or click <em>Load example</em>.
+          </p>
         )}
       </aside>
       <main className="viewport">
