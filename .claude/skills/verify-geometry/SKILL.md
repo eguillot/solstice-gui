@@ -30,6 +30,7 @@ solstice -g format=obj:split=object -D 0,90 -o out.obj scene.yaml
 | parabolic-cylinder                     | every vertex: `z = y² / (4f)`, independent of x                                               |
 | hemisphere R                           | every vertex: `x² + y² + (z − R)² = R²`, `z ≤ R`                                              |
 | hyperbol                               | every vertex satisfies the quadric in `solstice-format.md#hyperbol`                           |
+| cylinder r h (slices s, stacks k)      | `z ∈ [-h/2, h/2]`; `s·(k+1)+2` vertices; `2·s·(k+1)` triangles; first vertex `(r, 0, -h/2)`   |
 | sphere R                               | every vertex at distance R; triangle count `2·slices·(stacks−1)` (for a UV sphere with poles) |
 | cuboid size s                          | bbox = ±s/2; 12 triangles; outward normals                                                    |
 | transform                              | `[R                                                                                           | T]`applied to unit axes gives the columns of`Rx·Ry·Rz` plus T |

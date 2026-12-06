@@ -42,6 +42,7 @@ npm run lint && npm run typecheck && npm test && npm run build
   checked for byte-for-byte round trip. The examples double as fixtures (no
   copies to keep in sync). Both folders are excluded from Prettier and
   EditorConfig fixes on purpose: do not reformat them.
+- `npm run e2e` runs the Playwright smoke tests against a production build.
 
 ## Adding a shape
 

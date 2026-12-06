@@ -1,23 +1,76 @@
-import { OrbitControls } from '@react-three/drei';
+import { Bounds, Grid, OrbitControls, useBounds } from '@react-three/drei';
 import { Canvas } from '@react-three/fiber';
+import { useEffect, useRef, useState, type RefObject } from 'react';
+import { DoubleSide } from 'three';
+import { useAppStore } from '../app/store';
+import { SceneContent } from '../scene/SceneContent';
 
 /**
- * Empty 3D view, ready for meshers (M1). World frame = Solstice frame:
- * right-handed, Z up (spec: solstice-format.md#coordinate-system-summary-for-the-viewer).
+ * Re-frames the camera when a scene is loaded, and again when an STL arrives
+ * unless the user has moved the camera since.
+ */
+function AutoFit({ movedRef }: { movedRef: RefObject<boolean> }) {
+  const bounds = useBounds();
+  const yaml = useAppStore((s) => s.file?.yaml);
+  const stl = useAppStore((s) => s.file?.stl);
+  useEffect(() => {
+    movedRef.current = false;
+  }, [movedRef, yaml]);
+
+  useEffect(() => {
+    if (movedRef.current) return;
+    const id = requestAnimationFrame(() => bounds.refresh().fit());
+    return () => cancelAnimationFrame(id);
+  }, [bounds, movedRef, yaml, stl]);
+  return null;
+}
+
+/**
+ * 3D view. World frame = Solstice frame: right-handed, Z up
+ * (spec: solstice-format.md#coordinate-system-summary-for-the-viewer).
  */
 export function Viewport() {
+  const select = useAppStore((s) => s.select);
+  const [showBack, setShowBack] = useState(false);
+  const movedRef = useRef(false);
   return (
-    <Canvas
-      camera={{ position: [60, -80, 50], up: [0, 0, 1], fov: 45, near: 0.1, far: 20000 }}
-      gl={{ preserveDrawingBuffer: true }}
-    >
-      <color attach="background" args={['#1d2026']} />
-      <ambientLight intensity={0.6} />
-      <directionalLight position={[50, -50, 100]} intensity={1.2} />
-      {/* GridHelper lies in XZ; rotate it into the XY ground plane. */}
-      <gridHelper args={[200, 40, '#5a6170', '#353a44']} rotation={[Math.PI / 2, 0, 0]} />
-      <axesHelper args={[10]} />
-      <OrbitControls makeDefault target={[0, 0, 0]} />
-    </Canvas>
+    <div className="viewport__inner">
+      <Canvas
+        camera={{ position: [60, -80, 50], up: [0, 0, 1], fov: 45, near: 0.1, far: 50000 }}
+        gl={{ preserveDrawingBuffer: true }}
+        onPointerMissed={() => select(null)}
+      >
+        <color attach="background" args={['#1d2026']} />
+        <hemisphereLight args={['#dfe8f5', '#3a3530', 1.1]} position={[0, 0, 1]} />
+        <directionalLight position={[60, -40, 120]} intensity={1.6} />
+        {/* drei's Grid lies in XZ; rotate it into the XY ground plane (Z up). */}
+        <Grid
+          rotation={[Math.PI / 2, 0, 0]}
+          infiniteGrid
+          cellSize={1}
+          sectionSize={10}
+          cellColor="#2c313a"
+          sectionColor="#4a5160"
+          fadeDistance={1500}
+          fadeStrength={1.5}
+          side={DoubleSide}
+        />
+        <axesHelper args={[10]} />
+        <Bounds margin={1.3}>
+          <SceneContent showBack={showBack} />
+          <AutoFit movedRef={movedRef} />
+        </Bounds>
+        <OrbitControls
+          makeDefault
+          onStart={() => {
+            movedRef.current = true;
+          }}
+        />
+      </Canvas>
+      <label className="viewport__overlay">
+        <input type="checkbox" checked={showBack} onChange={(e) => setShowBack(e.target.checked)} />{' '}
+        Tint back faces
+      </label>
+    </div>
   );
 }

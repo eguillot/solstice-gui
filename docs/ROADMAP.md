@@ -18,13 +18,15 @@ Tick a box in the same PR that delivers it.
 - [x] Export: byte-for-byte identical output, tested
 
 ## M1 — Simple shapes
-- [ ] `geometry/transform.ts` (Solstice convention) + tests; close OPEN_QUESTIONS Q1
-- [ ] cuboid, cylinder, sphere meshers (close Q2)
-- [ ] STL loader (ASCII + binary), relative path resolution from a run folder (Solstice's CWD)
-- [ ] Entity hierarchy and object transforms in the scene; template instances
-- [ ] Colours by material type; front/back visualisation
-- [ ] Selection tree ⇄ 3D
-- [ ] Playwright smoke test
+- [x] `geometry/transform.ts` (Solstice convention, from the code) + tests
+- [ ] Confirm the transform convention with a Solstice run (OPEN_QUESTIONS Q1)
+- [x] cuboid, cylinder, sphere meshers — ports of Star-3DUT (Q2 closed)
+- [x] Declarative schema for their parameters, with diagnostics and spec links
+- [x] STL loader (ASCII + binary), relative paths resolved from a run folder standing for Solstice's CWD (Q5)
+- [x] Entity hierarchy and object transforms in the scene; template instances
+- [x] Colours by material type; front/back visualisation ("Tint back faces")
+- [x] Selection tree ⇄ 3D
+- [x] Playwright smoke test (ADR 0004)
 
 ## M2 — Clipped surfaces
 - [ ] 2D clip engine (AND/SUB, circles, polygons) + area tests

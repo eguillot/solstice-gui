@@ -1,33 +1,74 @@
-import { useRef } from 'react';
-import { useAppStore } from '../app/store';
-import { downloadText, readTextFile } from '../io/files';
+import { useRef, type ChangeEvent } from 'react';
+import { useAppStore, type InputFile } from '../app/store';
+import { downloadText } from '../io/files';
 import { exportYaml } from '../yaml/load';
-// Bundled verbatim (`?raw`), so the demo page works without a local file.
+// Bundled verbatim (`?raw`), so the demo page works without local files.
 import exampleText from '../../examples/heliostat-field.yaml?raw';
+import exampleStl from '../../examples/assets/control-room.stl?raw';
+
+const EXAMPLE: InputFile[] = [
+  { path: 'examples/heliostat-field.yaml', blob: new Blob([exampleText]) },
+  { path: 'examples/assets/control-room.stl', blob: new Blob([exampleStl]) },
+];
+
+/** Files from an <input>, keyed by their path inside the chosen folder if any. */
+function inputFiles(e: ChangeEvent<HTMLInputElement>): InputFile[] {
+  return Array.from(e.target.files ?? []).map((f) => ({
+    path: f.webkitRelativePath || f.name,
+    blob: f,
+  }));
+}
 
 export function Toolbar() {
-  const inputRef = useRef<HTMLInputElement>(null);
+  const filesRef = useRef<HTMLInputElement>(null);
+  const folderRef = useRef<HTMLInputElement>(null);
   const file = useAppStore((s) => s.file);
-  const openText = useAppStore((s) => s.openText);
+  const candidates = useAppStore((s) => s.candidates);
+  const openFiles = useAppStore((s) => s.openFiles);
+  const switchTo = useAppStore((s) => s.switchTo);
+  const folders = useAppStore((s) => s.folders);
+  const setRunDir = useAppStore((s) => s.setRunDir);
+
+  const onPick = (e: ChangeEvent<HTMLInputElement>) => {
+    void openFiles(inputFiles(e));
+    e.target.value = '';
+  };
 
   return (
     <header className="toolbar">
       <strong className="toolbar__title">Solstice GUI</strong>
-      <button type="button" onClick={() => inputRef.current?.click()}>
-        Open…
+      <button
+        type="button"
+        onClick={() => filesRef.current?.click()}
+        title="Open a YAML scene, with its STL files if any"
+      >
+        Open files…
       </button>
       <input
-        ref={inputRef}
+        ref={filesRef}
         type="file"
-        accept=".yaml,.yml"
+        accept=".yaml,.yml,.stl,.ppm"
+        multiple
         hidden
-        onChange={async (e) => {
-          const f = e.target.files?.[0];
-          if (f) openText(f.name, await readTextFile(f));
-          e.target.value = '';
-        }}
+        onChange={onPick}
       />
-      <button type="button" onClick={() => openText('heliostat-field.yaml', exampleText)}>
+      <button
+        type="button"
+        onClick={() => folderRef.current?.click()}
+        title="Open a folder: the YAML scene and the STL files it references"
+      >
+        Open folder…
+      </button>
+      <input
+        ref={(el) => {
+          folderRef.current = el;
+          el?.setAttribute('webkitdirectory', '');
+        }}
+        type="file"
+        hidden
+        onChange={onPick}
+      />
+      <button type="button" onClick={() => void openFiles(EXAMPLE)}>
         Load example
       </button>
       <button
@@ -38,7 +79,42 @@ export function Toolbar() {
       >
         Export
       </button>
-      <span className="toolbar__file">{file?.name ?? 'No file'}</span>
+      <span className="toolbar__file">
+        {candidates.length > 1 && file ? (
+          <select
+            value={file.path}
+            onChange={(e) => void switchTo(e.target.value)}
+            aria-label="Scene"
+          >
+            {candidates.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+        ) : (
+          (file?.path ?? 'No file')
+        )}
+      </span>
+      {file && folders.length > 1 ? (
+        <label
+          className="toolbar__run"
+          title="Folder Solstice would be run from: relative STL paths are resolved from it"
+        >
+          Run from{' '}
+          <select
+            value={file.runDir}
+            onChange={(e) => void setRunDir(e.target.value)}
+            aria-label="Run folder"
+          >
+            {folders.map((d) => (
+              <option key={d} value={d}>
+                {d === '' ? '(selection root)' : `${d}/`}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : null}
     </header>
   );
 }

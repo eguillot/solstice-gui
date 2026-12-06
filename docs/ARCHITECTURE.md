@@ -55,7 +55,7 @@ anchored text, then patch the copy).
 |---|---|---|
 | `src/io/` | Open file(s)/folder (picker, drag & drop, File System Access API when available, `webkitdirectory` fallback); resolve relative STL/PPM paths against a run folder standing for Solstice's CWD | — |
 | `src/yaml/` | Parse (YAML 1.1), node lookup by path/offset, alias index, text patches, export | `yaml` |
-| `src/model/` | Read-only typed view over the Document: `Scene`, `Entity`, `Template`, `GeometryObject`, `Material`… plus the outline tree; each element keeps its node + source range | `yaml/` |
+| `src/model/` | Read-only views over the Document: `outline.ts` (tree of every item, with source ranges and alias info) and `scene.ts` (instantiated entities with local transforms and validated shape params). Both use the same ids | `yaml/`, `schema/`, `geometry/transform` |
 | `src/schema/` | Declarative parameter definitions (type, bounds, default, spec anchor) → validation + generated forms | `model/` |
 | `src/geometry/` | Pure meshers per shape (params → positions/indices), 2D clip engine, transforms, pivot solver. **No React, no three.js scene objects** (typed arrays only) | — |
 | `src/scene/` | Build the three.js graph from the model, material colours, selection highlight, anchors | `three`, `geometry/` |
@@ -70,13 +70,35 @@ leaf so meshers stay unit-testable in Node.
 
 ```ts
 {
-  file: { name, text, doc, diagnostics } | null,
-  selection: NodeId | null,      // id = YAML path, e.g. "3.entity.children.0"
-  sun: { azimuth, elevation },   // not in the file (solstice -D)
-  history: { undo: Patch[], redo: Patch[] }   // M3
+  file: {
+    path, name,                    // YAML path among the opened files
+    yaml: { text, doc, diagnostics },
+    outline, scene,                // derived once per load
+    assets: Map<path, Blob>,       // files opened with the scene (folder or multi-select)
+    stl: Map<ref, StlEntry>,       // parsed asynchronously after load
+  } | null,
+  candidates: string[],            // YAML files available (folder with several scenes)
+  selection: NodeId | null,        // id = usage path, e.g. "6/entity/children/0"
+  // M3: history { undo: Patch[], redo: Patch[] }; M4: sun { azimuth, elevation }
 }
 ```
-Derived data (`model`, `tree`, meshes) is memoised from `file.text`.
+
+## 3D scene
+
+`src/scene/SceneContent.tsx` walks `scene.roots`: one `<group>` per entity and
+per object with `matrixAutoUpdate = false` and the matrix from
+`geometry/transform.ts`, so the three.js hierarchy reproduces
+`world = parent · entity · object`. Meshes come from the pure meshers
+(`geometry/shapes/*`, `geometry/stl.ts`), converted once to flat-shaded
+`BufferGeometry`. Each object is drawn twice (front and back materials)
+because Solstice's front side is three.js's `BackSide`
+([format: front side](solstice-format.md#front-side-and-winding-for-the-viewer)).
+
+## Assets
+
+STL (and later PPM) paths are resolved by `io/assets.ts` against the YAML's
+folder within the opened files, falling back to a unique file-name match.
+Solstice itself resolves them from its working directory (OPEN_QUESTIONS Q5).
 
 ## Selection
 
