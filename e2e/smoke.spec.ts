@@ -1,0 +1,44 @@
+import { readFileSync } from 'node:fs';
+import { expect, test } from '@playwright/test';
+
+test('loads the example, renders, selects and exports byte for byte', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Load example' }).click();
+
+  const tree = page.locator('.tree');
+  await expect(tree.locator('.tree__label', { hasText: 'control_room' })).toBeVisible();
+  await expect(tree.locator('.tree__label', { hasText: 'H2' })).toBeVisible();
+  await expect(page.locator('canvas')).toBeVisible();
+
+  // Tree → properties
+  await tree.locator('.tree__label', { hasText: 'control_room' }).click();
+  await expect(page.locator('.props__source')).toContainText(
+    'stl: {path: assets/control-room.stl}',
+  );
+
+  // Diagnostics: the example only has informational messages (M2/M4 pending).
+  await expect(page.locator('.diag--error')).toHaveCount(0);
+  await expect(page.locator('.diag--warning')).toHaveCount(0);
+
+  // Export is identical to the bundled example.
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Export' }).click(),
+  ]);
+  const exported = readFileSync((await download.path()) ?? '');
+  expect(exported.equals(readFileSync('examples/heliostat-field.yaml'))).toBe(true);
+
+  expect(errors).toEqual([]);
+});
+
+test('reports YAML syntax errors with a line number', async ({ page }) => {
+  await page.goto('/');
+  await page
+    .locator('input[type=file][multiple]')
+    .setInputFiles('tests/fixtures/invalid-syntax.yaml');
+  await expect(page.locator('.diag--error').first()).toContainText('line');
+});
