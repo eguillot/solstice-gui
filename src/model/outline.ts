@@ -264,7 +264,8 @@ class Builder {
   private sunSummary(raw: unknown): string {
     const { node } = deref(this.doc, raw);
     if (!isMap(node)) return '';
-    const parts = [`dni ${String(getScalar(this.doc, node, 'dni'))}`];
+    const dni = getScalar(this.doc, node, 'dni');
+    const parts = [dni === undefined ? 'dni missing' : `dni ${String(dni)}`];
     const shape = keysOf(node).find((k) => ['pillbox', 'gaussian', 'buie'].includes(k));
     parts.push(shape ?? 'point source');
     return parts.join(', ');
