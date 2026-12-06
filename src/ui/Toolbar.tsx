@@ -2,6 +2,8 @@ import { useRef } from 'react';
 import { useAppStore } from '../app/store';
 import { downloadText, readTextFile } from '../io/files';
 import { exportYaml } from '../yaml/load';
+// Bundled verbatim (`?raw`), so the demo page works without a local file.
+import exampleText from '../../examples/heliostat-field.yaml?raw';
 
 export function Toolbar() {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -25,6 +27,9 @@ export function Toolbar() {
           e.target.value = '';
         }}
       />
+      <button type="button" onClick={() => openText('heliostat-field.yaml', exampleText)}>
+        Load example
+      </button>
       <button
         type="button"
         disabled={!file}
