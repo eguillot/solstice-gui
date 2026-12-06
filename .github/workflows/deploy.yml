@@ -1,9 +1,12 @@
 name: Deploy to GitHub Pages
 
-# Publishes https://eguillot.github.io/solstice-gui/ on every push to main.
+# Publishes https://eguillot.github.io/solstice-gui/ once CI (lint, typecheck,
+# unit tests, build, e2e) has passed on main. Can also be run by hand.
 # One-time setup: Settings → Pages → Build and deployment → Source: "GitHub Actions".
 on:
-  push:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
     branches: [main]
   workflow_dispatch:
 
@@ -18,15 +21,18 @@ concurrency:
 
 jobs:
   build:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Deploy exactly the commit CI validated.
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm test
       - run: npm run build
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

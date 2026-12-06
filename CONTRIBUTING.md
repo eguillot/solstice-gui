@@ -38,9 +38,11 @@ npm run lint && npm run typecheck && npm test && npm run build
 ## Tests
 
 - `npm test` runs Vitest once; `npm run test:watch` in watch mode.
-- Every file in `tests/fixtures/` is automatically checked for byte-for-byte
-  round trip. Fixtures are excluded from Prettier and EditorConfig fixes on
-  purpose: do not reformat them.
+- Every YAML file in `tests/fixtures/` and `examples/` is automatically
+  checked for byte-for-byte round trip. The examples double as fixtures (no
+  copies to keep in sync). Both folders are excluded from Prettier and
+  EditorConfig fixes on purpose: do not reformat them.
+- `npm run e2e` runs the Playwright smoke tests against a production build.
 
 ## Adding a shape
 

@@ -8,7 +8,7 @@ Tick a box in the same PR that delivers it.
 - [x] Agent guide (`AGENTS.md`) and skills
 - [x] Tooling: Vite, TypeScript strict, ESLint, Prettier, Vitest
 - [x] CI (lint, typecheck, test, build)
-- [x] GitHub Pages deployment on push to `main`
+- [x] GitHub Pages deployment after a green CI on `main`
 - [x] Built-in example loadable from the toolbar
 - [x] Examples and fixtures (valid + invalid)
 - [x] Open a YAML file (picker + drag & drop), parse as YAML 1.1

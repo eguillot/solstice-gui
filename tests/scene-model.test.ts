@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { applyToPoint, multiply, type Mat34 } from '../src/geometry/transform';
 import { buildSceneModel, stlPaths, type SceneEntity } from '../src/model/scene';
 import { loadYaml } from '../src/yaml/load';
-import { readFixture } from './helpers';
+import { readExample } from './helpers';
 
 const model = (text: string) => buildSceneModel(loadYaml(text).doc);
 
@@ -16,7 +16,7 @@ function find(roots: readonly SceneEntity[], name: string): SceneEntity | undefi
 }
 
 describe('buildSceneModel — heliostat example', () => {
-  const m = buildSceneModel(loadYaml(readFixture('heliostat-field.yaml')).doc);
+  const m = buildSceneModel(loadYaml(readExample('heliostat-field.yaml')).doc);
 
   it('instantiates entities only (templates via their instances)', () => {
     expect(m.roots.map((e) => e.name)).toEqual(['tower', 'H1', 'H2', 'control_room']);

@@ -3,16 +3,16 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { boundingBox, triangleCount } from '../../src/geometry/mesh';
 import { parseStl } from '../../src/geometry/stl';
-import { FIXTURES } from '../helpers';
+import { EXAMPLES } from '../helpers';
 import { vertex } from './helpers';
 
 const buffer = (b: Buffer): ArrayBuffer =>
   b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
 
 describe('parseStl (spec: solstice-format.md#stl)', () => {
-  it('parses the ASCII fixture', () => {
+  it('parses the ASCII example mesh', () => {
     const { mesh, binary } = parseStl(
-      buffer(readFileSync(join(FIXTURES, 'assets/control-room.stl'))),
+      buffer(readFileSync(join(EXAMPLES, 'assets/control-room.stl'))),
     );
     expect(binary).toBe(false);
     expect(triangleCount(mesh)).toBe(8);
