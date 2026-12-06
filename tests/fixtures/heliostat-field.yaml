@@ -43,7 +43,8 @@
     geometry:
     - material: *concrete
       cylinder: {radius: 2, height: 40, slices: 32}
-      # TODO(verify): Q2 — is the cylinder centred on z = 0 or based at z = 0?
+      # The cylinder is centred on its origin (z in [-20, 20]): lift it by
+      # half its height to stand on the ground.
       transform: {translation: [0, 0, 20]}
     children:
     - name: receiver
@@ -81,6 +82,9 @@
     children: [*heliostat]
 
 # --- Control room from an external ASCII STL (path relative to the CWD) ------
+# Its triangles use the usual counter-clockwise order, so Solstice sees their
+# FRONT side inside the mesh (front = clockwise). Harmless here (same matte
+# material on both sides); the viewer's "Tint back faces" makes it visible.
 - entity:
     name: control_room
     primary: 0
