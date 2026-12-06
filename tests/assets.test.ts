@@ -33,13 +33,9 @@ describe('path helpers', () => {
 
 // spec: solstice-format.md#stl, OPEN_QUESTIONS Q5 — relative to the run folder (CWD)
 describe('defaultRunDir', () => {
-  it('is the opened folder', () => {
-    expect(defaultRunDir(['plant/yaml/s.yaml', 'plant/meshes/t.stl'])).toBe('plant');
-    expect(defaultRunDir(['plant/s.yaml'])).toBe('plant');
-  });
-  it('is the root for a flat selection', () => {
-    expect(defaultRunDir(['s.yaml', 't.stl'])).toBe('');
-    expect(defaultRunDir([])).toBe('');
+  it("is the YAML file's folder", () => {
+    expect(defaultRunDir('plant/yaml/scene.yaml')).toBe('plant/yaml');
+    expect(defaultRunDir('scene.yaml')).toBe('');
   });
 });
 

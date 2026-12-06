@@ -22,7 +22,7 @@ export interface OpenFile {
   outline: OutlineNode[];
   scene: SceneModel;
   assets: AssetFiles;
-  /** Folder standing for Solstice's working directory (Q5); `''` = selection root. */
+  /** Folder standing for Solstice's working directory (Q5); `''` = selection root. Defaults to the YAML's folder. */
   runDir: string;
   /** STL meshes by path as written in the YAML. */
   stl: ReadonlyMap<string, StlEntry>;
@@ -117,11 +117,11 @@ export const useAppStore = create<AppState>((set, get) => {
       const candidates = [...assets.keys()].filter(isYaml).sort();
       const path = prefer && assets.has(prefer) ? prefer : candidates[0];
       set({ candidates, folders: folders(assets.keys()) });
-      if (path) await show(path, assets, defaultRunDir(assets.keys()));
+      if (path) await show(path, assets, defaultRunDir(path));
     },
     switchTo: async (path) => {
       const file = get().file;
-      if (file) await show(path, file.assets, file.runDir);
+      if (file) await show(path, file.assets, defaultRunDir(path));
     },
     setRunDir: async (dir) => {
       const file = get().file;

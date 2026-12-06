@@ -96,9 +96,10 @@ because Solstice's front side is three.js's `BackSide`
 
 ## Assets
 
-STL (and later PPM) paths are resolved by `io/assets.ts` against the YAML's
-folder within the opened files, falling back to a unique file-name match.
-Solstice itself resolves them from its working directory (OPEN_QUESTIONS Q5).
+STL (and later PPM) paths are resolved by `io/assets.ts` the way Solstice
+does, from its working directory (OPEN_QUESTIONS Q5). The browser has none,
+so a *run folder* chosen in the toolbar ("Run from") stands for it; it
+defaults to the YAML file's folder. No file-name fallback.
 
 ## Selection
 
