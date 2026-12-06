@@ -38,9 +38,10 @@ deliberate sanity limit or a copy-paste from reflectivity? Ask upstream.
 
 ### Q5 — Relative STL / PPM paths
 Passed verbatim to the loaders → relative to the CWD of `solstice`, not the
-YAML file. Users usually run Solstice from the YAML folder. The tool resolves
-against a user-chosen base folder (default: the YAML's folder). Confirm the
-expectation with real users.
+YAML file. The tool follows Solstice: it resolves against a user-chosen *run
+folder* that stands for the CWD (default: the folder the user opened), with
+no file-name fallback. Open point: is the opened folder the right default, or
+do users mostly run Solstice from the YAML's folder?
 
 ### Q6 — `primary` semantics beyond validation
 Required iff the entity holds a geometry. The parser carries a FIXME about a
