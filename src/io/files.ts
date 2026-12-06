@@ -18,8 +18,3 @@ export function downloadText(filename: string, text: string): void {
   // Revoking synchronously can cancel the download in some browsers.
   setTimeout(() => URL.revokeObjectURL(url), 0);
 }
-
-/** True for file names we accept as Solstice scenes. */
-export function isYamlFile(name: string): boolean {
-  return /\.ya?ml$/i.test(name);
-}

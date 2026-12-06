@@ -212,3 +212,35 @@ button:disabled {
 .diag--warning strong {
   color: var(--warning);
 }
+
+.viewport__inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.viewport__overlay {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.75rem;
+  color: var(--muted);
+  font-size: 0.85em;
+  background: rgb(22 24 29 / 70%);
+  padding: 0.2rem 0.5rem;
+  border-radius: 4px;
+}
+
+.diag a {
+  color: #6cc4f0;
+}
+
+.diag--info strong {
+  color: #6cc4f0;
+}
+
+select {
+  background: #2b303a;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
