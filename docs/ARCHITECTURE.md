@@ -53,7 +53,7 @@ anchored text, then patch the copy).
 
 | Folder | Responsibility | Depends on |
 |---|---|---|
-| `src/io/` | Open file(s)/folder (picker, drag & drop, File System Access API when available, `webkitdirectory` fallback); resolve relative STL/PPM paths against a base folder | — |
+| `src/io/` | Open file(s)/folder (picker, drag & drop, File System Access API when available, `webkitdirectory` fallback); resolve relative STL/PPM paths against a run folder standing for Solstice's CWD | — |
 | `src/yaml/` | Parse (YAML 1.1), node lookup by path/offset, alias index, text patches, export | `yaml` |
 | `src/model/` | Read-only views over the Document: `outline.ts` (tree of every item, with source ranges and alias info) and `scene.ts` (instantiated entities with local transforms and validated shape params). Both use the same ids | `yaml/`, `schema/`, `geometry/transform` |
 | `src/schema/` | Declarative parameter definitions (type, bounds, default, spec anchor) → validation + generated forms | `model/` |

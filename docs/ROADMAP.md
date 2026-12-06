@@ -22,7 +22,7 @@ Tick a box in the same PR that delivers it.
 - [ ] Confirm the transform convention with a Solstice run (OPEN_QUESTIONS Q1)
 - [x] cuboid, cylinder, sphere meshers — ports of Star-3DUT (Q2 closed)
 - [x] Declarative schema for their parameters, with diagnostics and spec links
-- [x] STL loader (ASCII + binary), relative paths resolved from the YAML folder (open files or a folder)
+- [x] STL loader (ASCII + binary), relative paths resolved from a run folder standing for Solstice's CWD (Q5)
 - [x] Entity hierarchy and object transforms in the scene; template instances
 - [x] Colours by material type; front/back visualisation ("Tint back faces")
 - [x] Selection tree ⇄ 3D
