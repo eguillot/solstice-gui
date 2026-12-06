@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { basename, dirname, normalizePath, resolveAsset } from '../src/io/assets';
+import {
+  basename,
+  defaultRunDir,
+  dirname,
+  folders,
+  normalizePath,
+  resolveAsset,
+} from '../src/io/assets';
 
 const files = (...keys: string[]) => new Map(keys.map((k) => [k, new Blob([k])]));
 
@@ -14,39 +21,60 @@ describe('path helpers', () => {
     expect(dirname('scene.yaml')).toBe('');
     expect(basename('plant/assets/t.stl')).toBe('t.stl');
   });
+  it('lists every folder of the selection', () => {
+    expect(folders(['plant/yaml/s.yaml', 'plant/meshes/t.stl'])).toEqual([
+      '',
+      'plant',
+      'plant/meshes',
+      'plant/yaml',
+    ]);
+  });
 });
 
-// spec: solstice-format.md#stl, OPEN_QUESTIONS Q5
+// spec: solstice-format.md#stl, OPEN_QUESTIONS Q5 — relative to the run folder (CWD)
+describe('defaultRunDir', () => {
+  it('is the opened folder', () => {
+    expect(defaultRunDir(['plant/yaml/s.yaml', 'plant/meshes/t.stl'])).toBe('plant');
+    expect(defaultRunDir(['plant/s.yaml'])).toBe('plant');
+  });
+  it('is the root for a flat selection', () => {
+    expect(defaultRunDir(['s.yaml', 't.stl'])).toBe('');
+    expect(defaultRunDir([])).toBe('');
+  });
+});
+
 describe('resolveAsset', () => {
-  it('resolves relative to the YAML folder', () => {
-    const f = files('plant/scene.yaml', 'plant/assets/t.stl');
-    expect(resolveAsset(f, 'plant/scene.yaml', 'assets/t.stl')).toEqual({
-      key: 'plant/assets/t.stl',
-      how: 'path',
+  it('resolves relative to the run folder, not the YAML folder', () => {
+    const f = files('plant/yaml/scene.yaml', 'plant/meshes/t.stl');
+    expect(resolveAsset(f, 'plant', 'meshes/t.stl')).toEqual({ key: 'plant/meshes/t.stl' });
+    // The same reference from the YAML's folder would miss, as with Solstice.
+    expect(resolveAsset(f, 'plant/yaml', 'meshes/t.stl')).toEqual({
+      error: 'missing',
+      sameName: ['plant/meshes/t.stl'],
     });
   });
   it('handles ./ and ../', () => {
     const f = files('plant/yaml/scene.yaml', 'plant/meshes/t.stl');
-    expect(resolveAsset(f, 'plant/yaml/scene.yaml', '../meshes/./t.stl').key).toBe(
-      'plant/meshes/t.stl',
-    );
+    expect(resolveAsset(f, 'plant/yaml', '../meshes/./t.stl')).toEqual({
+      key: 'plant/meshes/t.stl',
+    });
   });
-  it('falls back to a unique file name (flat multi-file selection, absolute paths)', () => {
+  it('never guesses by file name', () => {
     const f = files('scene.yaml', 't.stl');
-    expect(resolveAsset(f, 'scene.yaml', 'assets/t.stl')).toEqual({ key: 't.stl', how: 'name' });
-    expect(resolveAsset(f, 'scene.yaml', '/home/me/plant/t.stl')).toEqual({
-      key: 't.stl',
-      how: 'name',
-    });
-    expect(resolveAsset(f, 'scene.yaml', 'C:\\plant\\t.stl')).toEqual({
-      key: 't.stl',
-      how: 'name',
-    });
+    expect(resolveAsset(f, '', 'assets/t.stl')).toEqual({ error: 'missing', sameName: ['t.stl'] });
   });
-  it('does not guess between several files with the same name', () => {
-    expect(resolveAsset(files('a/t.stl', 'b/t.stl'), 'scene.yaml', 'c/t.stl')).toEqual({});
+  it('reports absolute paths as unresolvable', () => {
+    const f = files('scene.yaml', 't.stl');
+    expect(resolveAsset(f, '', '/home/me/plant/t.stl')).toEqual({
+      error: 'absolute',
+      sameName: ['t.stl'],
+    });
+    expect(resolveAsset(f, '', 'C:\\plant\\t.stl')).toMatchObject({ error: 'absolute' });
   });
   it('reports missing files', () => {
-    expect(resolveAsset(files('scene.yaml'), 'scene.yaml', 't.stl')).toEqual({});
+    expect(resolveAsset(files('scene.yaml'), '', 't.stl')).toEqual({
+      error: 'missing',
+      sameName: [],
+    });
   });
 });

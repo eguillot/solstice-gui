@@ -123,9 +123,10 @@ Centred at the origin, front faces outward. [MAN5, PARSER]
   convention). [MAN5]
 - The path is passed verbatim to the loader: a **relative path is resolved
   against the working directory of the `solstice` process, not the YAML
-  file's directory**. [PARSER, `solstice_object.c`] The tool resolves relative
-  paths against a user-chosen base folder (default: the YAML's folder) and
-  says so.
+  file's directory**. [PARSER, `solstice_object.c`] The tool does the same
+  with a *run folder* standing for that working directory: the user picks it
+  among the opened folders (default: the opened folder itself). No file-name
+  fallback; absolute paths cannot be mapped to browser files and are reported.
 
 #### Quadrics (common rules)
 
@@ -424,6 +425,6 @@ applied after the first reflector.
 | D4 | Examples use `child:`, `anchor:`, `pivot: {x_pivot: …}`, `ref_point: {0, 0, 0}` (ENTITY and Anchor sections) | — | parser only knows `children`, `anchors`, `x_pivot`/`zx_pivot` directly; `{0, 0, 0}` is a mapping, not a list | treat as man page typos; error with a hint |
 | D5 | Top-level order | sun first, atmosphere last | any order; exactly one sun, ≤ 1 atmosphere | any order |
 | D6 | Atmosphere extinction | `[0, 1]` (grammar) vs m⁻¹ (prose) | parser enforces `[0, 1]` | validate `[0, 1]`; unit question stays open |
-| D7 | STL / PPM relative paths | not specified | relative to the process CWD | resolve against a user-chosen base folder |
+| D7 | STL / PPM relative paths | not specified | relative to the process CWD | resolve against a user-chosen run folder (stands for the CWD; default: the opened folder) |
 | D8 | Cuboid size bound | `]0, INF]^3` | — | `]0, INF)` |
 | D9 | Normal map on `matte` | grammar allows it | — | allow |

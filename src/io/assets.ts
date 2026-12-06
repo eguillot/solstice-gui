@@ -2,19 +2,24 @@
  * Files opened together with a scene (folder or multi-file selection), and
  * resolution of the relative paths found in it (`stl.path`, `normal_map.path`).
  *
- * spec: solstice-format.md#stl — Solstice resolves relative paths against the
- * working directory of the `solstice` process (OPEN_QUESTIONS Q5). We resolve
- * them against the YAML file's folder, the usual place to run Solstice from,
- * and fall back to a unique file-name match.
+ * spec: solstice-format.md#stl — Solstice passes the path verbatim to the
+ * loader, so a relative path is resolved against the working directory of
+ * the `solstice` process (OPEN_QUESTIONS Q5). A browser has no working
+ * directory: the caller picks a *run folder* among the opened files, which
+ * plays that role (default: the root of the selection, as if Solstice were
+ * launched from the opened folder). There is no fallback (no file-name
+ * guessing): a path Solstice would not find is reported as not found.
  */
 export type AssetFiles = ReadonlyMap<string, Blob>;
 
-export interface Resolution {
-  /** Key in the asset map, when found. */
-  key?: string;
-  /** How it was found: exact relative path, or by file name only. */
-  how?: 'path' | 'name';
-}
+export type Resolution =
+  | { key: string }
+  /**
+   * `absolute`: an absolute path cannot be mapped to the opened files.
+   * `missing`: no opened file at `runDir/ref`. `sameName` lists opened files
+   * with the same file name, as a hint only (never used to resolve).
+   */
+  | { error: 'absolute' | 'missing'; sameName: string[] };
 
 /** Normalise to forward slashes and resolve `.` / `..` segments. */
 export function normalizePath(path: string): string {
@@ -39,19 +44,43 @@ export function basename(path: string): string {
   return p.slice(p.lastIndexOf('/') + 1);
 }
 
-function isAbsolute(path: string): boolean {
+export function isAbsolute(path: string): boolean {
   return path.startsWith('/') || /^[A-Za-z]:[\\/]/.test(path);
 }
 
-/** Resolve `ref` (as written in the YAML) for the scene at `yamlPath`. */
-export function resolveAsset(files: AssetFiles, yamlPath: string, ref: string): Resolution {
-  if (!isAbsolute(ref)) {
-    const dir = dirname(yamlPath);
-    const key = normalizePath(dir ? `${dir}/${ref}` : ref);
-    if (files.has(key)) return { key, how: 'path' };
+/** Every folder of the selection, `''` (the selection root) first. */
+export function folders(keys: Iterable<string>): string[] {
+  const set = new Set<string>(['']);
+  for (const k of keys) {
+    for (let d = dirname(k); d !== '' && !set.has(d); d = dirname(d)) set.add(d);
   }
+  return [...set].sort();
+}
+
+/**
+ * Default run folder: the deepest folder containing every opened file, i.e.
+ * the folder the user opened (`webkitdirectory` keys start with its name),
+ * or `''` for a flat multi-file selection.
+ */
+export function defaultRunDir(keys: Iterable<string>): string {
+  let common: string[] | undefined;
+  for (const k of keys) {
+    const parts = dirname(k).split('/').filter(Boolean);
+    if (!common) common = parts;
+    else {
+      let i = 0;
+      while (i < common.length && i < parts.length && common[i] === parts[i]) i++;
+      common = common.slice(0, i);
+    }
+  }
+  return (common ?? []).join('/');
+}
+
+/** Resolve `ref` (as written in the YAML) as Solstice would if run from `runDir`. */
+export function resolveAsset(files: AssetFiles, runDir: string, ref: string): Resolution {
   const name = basename(ref);
-  const matches = [...files.keys()].filter((k) => basename(k) === name);
-  const [only, ...others] = matches;
-  return only !== undefined && others.length === 0 ? { key: only, how: 'name' } : {};
+  const sameName = () => [...files.keys()].filter((k) => basename(k) === name).sort();
+  if (isAbsolute(ref)) return { error: 'absolute', sameName: sameName() };
+  const key = normalizePath(runDir ? `${runDir}/${ref}` : ref);
+  return files.has(key) ? { key } : { error: 'missing', sameName: sameName() };
 }

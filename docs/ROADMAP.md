@@ -20,7 +20,7 @@ Tick a box in the same PR that delivers it.
 ## M1 — Simple shapes
 - [ ] `geometry/transform.ts` (Solstice convention) + tests; close OPEN_QUESTIONS Q1
 - [ ] cuboid, cylinder, sphere meshers (close Q2)
-- [ ] STL loader (ASCII + binary), relative path resolution with a base folder
+- [ ] STL loader (ASCII + binary), relative path resolution from a run folder (Solstice's CWD)
 - [ ] Entity hierarchy and object transforms in the scene; template instances
 - [ ] Colours by material type; front/back visualisation
 - [ ] Selection tree ⇄ 3D
