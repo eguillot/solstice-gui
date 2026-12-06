@@ -1,0 +1,137 @@
+import { isMap, isScalar, isSeq, type Document, type YAMLMap } from 'yaml';
+import { deref, getValue, keysOf, nodeRange } from '../yaml/nodes';
+import type { Diagnostic } from '../yaml/types';
+
+/**
+ * Declarative parameter definitions: one source for validation, defaults and
+ * (from M3) generated forms. Every definition cites the spec.
+ */
+export type ParamType = 'real' | 'int' | 'real2' | 'real3' | 'string';
+
+export interface Bound {
+  value: number;
+  /** Open bound: the value itself is excluded. */
+  open?: boolean;
+}
+
+export interface ParamSpec {
+  type: ParamType;
+  required?: boolean;
+  /** Applies to every component of real2/real3. */
+  min?: Bound;
+  max?: Bound;
+  default?: number | string | readonly number[];
+  /** Anchor in docs/solstice-format.md. */
+  spec: string;
+}
+
+export type ParamSchema = Readonly<Record<string, ParamSpec>>;
+export type ParamValue = number | string | number[];
+export type ParamValues = Record<string, ParamValue>;
+
+export interface ReadResult {
+  values: ParamValues;
+  diagnostics: Diagnostic[];
+}
+
+function interval(p: ParamSpec): string {
+  const lo = p.min ? `${p.min.open ? ']' : '['}${p.min.value}` : '(-INF';
+  const hi = p.max ? `${p.max.value}${p.max.open ? '[' : ']'}` : 'INF)';
+  return `${lo}, ${hi}`;
+}
+
+function inBounds(p: ParamSpec, v: number): boolean {
+  if (p.min && (p.min.open ? v <= p.min.value : v < p.min.value)) return false;
+  if (p.max && (p.max.open ? v >= p.max.value : v > p.max.value)) return false;
+  return true;
+}
+
+/**
+ * Read and validate the parameters of `map` against `schema`.
+ * Unknown keys, missing required keys, wrong types and out-of-bound values are
+ * errors (Solstice rejects them: spec: solstice-format.md#yaml-dialect).
+ * Defaults are filled in for absent optional keys.
+ */
+export function readParams(
+  doc: Document,
+  map: YAMLMap,
+  schema: ParamSchema,
+  context: string,
+): ReadResult {
+  const values: ParamValues = {};
+  const diagnostics: Diagnostic[] = [];
+  const err = (message: string, node: unknown, spec: string) => {
+    const d: Diagnostic = { severity: 'error', message: `${context}: ${message}`, spec };
+    const range = nodeRange(node);
+    if (range) d.range = range;
+    diagnostics.push(d);
+  };
+
+  for (const key of keysOf(map)) {
+    if (!(key in schema))
+      err(`unknown parameter \`${key}\``, map, Object.values(schema)[0]?.spec ?? '');
+  }
+
+  for (const [key, p] of Object.entries(schema)) {
+    const raw = getValue(map, key);
+    if (raw === undefined) {
+      if (p.required) err(`missing required parameter \`${key}\``, map, p.spec);
+      else if (p.default !== undefined) {
+        values[key] = Array.isArray(p.default)
+          ? [...(p.default as number[])]
+          : (p.default as number | string);
+      }
+      continue;
+    }
+    const { node } = deref(doc, raw);
+    const where = node ?? raw;
+
+    if (p.type === 'string') {
+      if (isScalar(node) && typeof node.value === 'string' && node.value !== '')
+        values[key] = node.value;
+      else err(`\`${key}\` must be a non-empty string`, where, p.spec);
+      continue;
+    }
+
+    if (p.type === 'real' || p.type === 'int') {
+      const v = isScalar(node) ? node.value : undefined;
+      if (typeof v !== 'number' || !Number.isFinite(v)) {
+        err(`\`${key}\` must be a number`, where, p.spec);
+      } else if (p.type === 'int' && !Number.isInteger(v)) {
+        err(`\`${key}\` must be an integer`, where, p.spec);
+      } else if (!inBounds(p, v)) {
+        err(`\`${key}\` = ${v} is out of ${interval(p)}`, where, p.spec);
+      } else values[key] = v;
+      continue;
+    }
+
+    const n = p.type === 'real2' ? 2 : 3;
+    const items = isSeq(node) ? node.items.map((it) => deref(doc, it).node) : undefined;
+    const nums = items?.map((it) => (isScalar(it) ? it.value : undefined));
+    if (
+      !nums ||
+      nums.length !== n ||
+      !nums.every((v) => typeof v === 'number' && Number.isFinite(v))
+    ) {
+      err(`\`${key}\` must be a list of ${n} numbers`, where, p.spec);
+    } else if (!(nums as number[]).every((v) => inBounds(p, v))) {
+      err(`\`${key}\` components must be in ${interval(p)}`, where, p.spec);
+    } else values[key] = nums as number[];
+  }
+  return { values, diagnostics };
+}
+
+/** Narrow an unknown node to a mapping (after alias resolution), or report. */
+export function asMap(
+  doc: Document,
+  raw: unknown,
+  context: string,
+  spec: string,
+): { map?: YAMLMap; diagnostics: Diagnostic[] } {
+  const { node } = deref(doc, raw);
+  if (isMap(node)) return { map: node, diagnostics: [] };
+  const d: Diagnostic = { severity: 'error', message: `${context}: expected a mapping`, spec };
+  const range = nodeRange(node ?? raw);
+  if (range) d.range = range;
+  return { diagnostics: [d] };
+}
