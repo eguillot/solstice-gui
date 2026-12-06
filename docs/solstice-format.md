@@ -1,0 +1,429 @@
+# Solstice input format — reference
+
+This is the project's reference for the Solstice solar plant description
+format. **Every validation rule, mesher and form in this repository must cite a
+section of this file** (e.g. `spec: solstice-format.md#cylinder`).
+
+## Sources
+
+| Ref | Source | Version checked |
+|---|---|---|
+| **[MAN5]** | `solstice-input(5)` man page — `doc/solstice-input.5` in <https://gitlab.com/meso-star/solstice> | commit `bad949dd`, 2026-09-07 |
+| **[MAN1]** | `solstice(1)` man page — `doc/solstice.1.in`, same repository | same commit |
+| **[PARSER]** | Reference parser — `src/parser/solparser*.c`, same repository | same commit |
+| **[ANIM]** | Entity transforms and pivots — `src/sanim_node.c` in <https://gitlab.com/meso-star/solstice-anim> | `master`, 2026-12 |
+| **[RSYS]** | Matrix helpers — `src/real33.h` in <https://gitlab.com/vaplv/rsys> (column-major storage) | `master`, 2026-12 |
+
+Where the man page and the code disagree, the divergence is listed in
+[Divergences](#divergences-between-man5-and-the-code) and tracked in
+[`OPEN_QUESTIONS.md`](OPEN_QUESTIONS.md). The **code is authoritative** for what
+Solstice actually accepts; the man page for intent. Anything not yet confirmed
+by running Solstice is marked **TODO(verify)**.
+
+Units: lengths are free (consistent with the scene, usually metres); angles in
+**degrees**; DNI in W/m²; wavelengths in µm in the man page examples.
+
+---
+
+## YAML dialect
+
+- **YAML 1.1** (Solstice uses libyaml). All YAML features are allowed: flow
+  ("compact") notation, anchors `&name`, aliases `*name`. [MAN5 DESCRIPTION]
+- Aliases are the *only* reuse mechanism: templates, shared geometries,
+  materials, media and spectra are referenced with `*name`.
+- **Duplicate keys are rejected** by the parser at every level ("… is already
+  defined"). [PARSER]
+- Unknown keys are rejected ("unknown … parameter"). [PARSER]
+- Merge keys (`<<:`) are not mentioned anywhere — **TODO(verify)** whether
+  libyaml/solparser resolve them (most likely *not*: libyaml does not
+  implement merge keys).
+
+## Top level
+
+```
+<solar-plant> ::= - <sun>
+                  - <item>
+                [ - <item> ... ]
+                [ - <atmosphere> ]
+<item>        ::= <entity> | <geometry> | <material> | <medium> | <spectrum> | <template>
+```
+[MAN5 GRAMMAR]
+
+What the parser actually enforces [PARSER `solparser.c`, `solparser_sun.c`,
+`solparser_atmosphere.c`]:
+
+- The document is a **sequence of single-key mappings** ("expect only one
+  key:value pair").
+- **Exactly one `sun`** is required ("no sun definition", "a sun is already
+  defined"); **at most one `atmosphere`**.
+- **Order is not enforced**: the man page's own last example declares spectra
+  and media *before* the sun. The tool must accept any order.
+- `template` and `spectrum` items are **not parsed** until referenced by an
+  alias ("deferred"). An unreferenced invalid template is therefore silently
+  accepted by Solstice; the tool should still report it as a *warning*.
+- Top-level `geometry`, `material`, `medium` are parsed (so they are
+  validated) but only exist in the plant when an entity references them.
+
+## Geometry
+
+```
+<geometry> ::= geometry:
+                 - <object>
+               [ - <object> ... ]
+<object>   ::= <shape>
+               <material>
+             [ <transform> ]
+```
+A geometry is a list of objects. An object is a shape + a material + an
+optional transform (relative to the owning entity). [MAN5 GRAMMAR]
+
+A shape is defined in its own local frame; it cannot carry a transform by
+itself. [MAN5 SHAPE]
+
+### Shapes
+
+Bounds use interval notation: `]0, INF)` means strictly positive.
+
+#### cuboid
+| Param | Type | Bounds | Default |
+|---|---|---|---|
+| `size` | real3 | each in `]0, INF)` | required |
+
+Axis-aligned, **centred at the origin**. Front side faces outward. [MAN5 SHAPE / Triangular mesh]
+
+#### cylinder
+| Param | Type | Bounds | Default |
+|---|---|---|---|
+| `height` | real | `]0, INF)` | required |
+| `radius` | real | `]0, INF)` | required |
+| `slices` | int | `[4, 4096]` | 16 |
+| `stacks` | int | `[1, 4096]` | 1 |
+
+"Centred at the origin whose height is along the positive Z axis", top and
+bottom capped, front faces outward. **TODO(verify)**: does it span
+`z ∈ [-h/2, h/2]` or `z ∈ [0, h]`? (see OPEN_QUESTIONS). `slices` = divisions
+around Z, `stacks` = along Z.
+
+#### sphere
+| Param | Type | Bounds | Default |
+|---|---|---|---|
+| `radius` | real | `]0, INF)` | required |
+| `slices` | int | `[4, 4096]` | 16 |
+| `stacks` | int | `[2, 4096]` | `slices / 2` (integer division; 8 if `slices` unset) |
+
+Centred at the origin, front faces outward. [MAN5, PARSER]
+
+#### stl
+| Param | Type | Bounds | Default |
+|---|---|---|---|
+| `path` | string | — | required |
+
+- **ASCII STL only** per [MAN5]. **TODO(verify)** whether Star-STL also reads binary.
+- **Front side = clockwise vertex order** (the opposite of the usual STL
+  convention). [MAN5]
+- The path is passed verbatim to the loader: a **relative path is resolved
+  against the working directory of the `solstice` process, not the YAML
+  file's directory**. [PARSER, `solstice_object.c`] The tool resolves relative
+  paths against a user-chosen base folder (default: the YAML's folder) and
+  says so.
+
+#### Quadrics (common rules)
+
+`hemisphere`, `hyperbol`, `parabol`, `parabolic-cylinder`, `plane` are
+quadrics: an analytic surface clipped in its local **{X, Y} plane** by a list
+of [polyclips](#clip). The **front side looks toward +Z**. Solstice meshes the
+clipped surface as an acceleration proxy but computes exact positions and
+normals analytically. [MAN5 SHAPE / Quadric]
+
+Quadric parameterisation (used by normal maps):
+`u = (x − lowerX)/(upperX − lowerX)`, `v = (y − lowerY)/(upperY − lowerY)`
+with lower/upper the bounds of the clipped surface. [MAN5]
+
+When `slices` is unset on `hyperbol`, `parabol`, `parabolic-cylinder`, it is
+"automatically computed from the curvature". [MAN5] The exact formula is in
+the solver (Solstice-Solver), **TODO(verify)**; the tool may use its own
+display resolution in that case.
+
+#### plane
+| Param | Type | Bounds | Default |
+|---|---|---|---|
+| `clip` | polyclip list | — | required |
+| `slices` | int | `[1, 4096]` | 1 |
+
+Surface `z = 0`, normal +Z.
+
+#### hemisphere
+| Param | Type | Bounds | Default |
+|---|---|---|---|
+| `radius` | real | `]0, INF)` | required |
+| `clip` | polyclip list | — | optional |
+| `slices` | int | `[4, 4096]` | **TODO(verify)** |
+
+`x² + y² + (z − radius)² = radius²`, minimum at the origin (the bowl opens
+toward +Z). `slices` = divisions along Z.
+
+#### parabol
+| Param | Type | Bounds | Default |
+|---|---|---|---|
+| `focal` | real | `]0, INF)` | required |
+| `clip` | polyclip list | — | required |
+| `slices` | int | `[4, 4096]` | auto |
+
+`x² + y² − 4·focal·z = 0`, i.e. `z = (x² + y²) / (4·focal)`; vertex at the
+origin, focal point at `(0, 0, focal)`.
+
+#### parabolic-cylinder
+| Param | Type | Bounds | Default |
+|---|---|---|---|
+| `focal` | real | `]0, INF)` | required |
+| `clip` | polyclip list | — | required |
+| `slices` | int | `[4, 4096]` | auto |
+
+`y² − 4·focal·z = 0`; generatrix along **X**, focal line at `z = focal`.
+
+#### hyperbol
+| Param | Type | Bounds | Default |
+|---|---|---|---|
+| `focals.real` | real | `]0, INF)` | required |
+| `focals.image` | real | `]0, INF)` | required |
+| `clip` | polyclip list | — | required |
+| `slices` | int | `[4, 4096]` | auto |
+
+```
+(x² + y²)/a² − (z + z0 − g/2)²/b² + 1 = 0
+g  = focals.real + focals.image
+f  = focals.real / g
+a² = g²(f − f²)
+b  = g(f − 1/2)
+z0 = |b| + g/2
+```
+Minimum at the origin. [MAN5] The anchor form
+[`hyperboloid_image_focals`](#anchors) places the image focal point at
+`(0, 0, focals.image)` in the entity frame. [PARSER]
+
+### Clip
+
+```
+<polyclip-list>      ::= - <polyclip> [ - <polyclip> ... ]
+<polyclip>           ::= operation: <AND|SUB>
+                         <contour-descriptor>
+<contour-descriptor> ::= circle: {radius, [center], [segments]}
+                       | vertices: [ [x,y], [x,y], [x,y], ... ]
+```
+
+| Param | Type | Bounds | Default |
+|---|---|---|---|
+| `operation` | enum | `AND` \| `SUB` | required |
+| `circle.radius` | real | `]0, INF)` | required |
+| `circle.center` | real2 | — | `[0, 0]` |
+| `circle.segments` | int | `[3, 4096]` | 64 |
+| `vertices` | list of real2 | **≥ 3 vertices**, not self-intersecting | — |
+
+- Contours are expressed in the shape's local **{X, Y}** plane (same frame as
+  the quadric equation, before any transform). [MAN5 Clipping]
+- `AND` keeps the part of the surface inside the contour; `SUB` removes it.
+- Polyclips are applied **successively in declaration order**.
+- The polygon is closed automatically (last → first). Self-intersection is
+  not checked by Solstice: the tool should detect and warn.
+- **TODO(verify)**: the result of a first `SUB` (nothing to subtract from), and
+  the vertex winding requirements (none documented).
+
+## Material
+
+```
+<material>         ::= material: <material-descriptor> | <double-sided-mtl>
+<double-sided-mtl> ::= front: <material-descriptor>
+                       back:  <material-descriptor>
+```
+
+`<mtl-data>` = a real **or** a spectrum data list.
+
+| Descriptor | Params | Notes |
+|---|---|---|
+| `mirror` | `reflectivity`: mtl-data in `[0,1]` (req.); `slope_error`: mtl-data in `[0,1]` (req., enforced by [PARSER]); `microfacet`: `BECKMANN` (default) \| `PILLBOX`; `normal_map` | specular if `slope_error = 0`, glossy otherwise. |
+| `matte` | `reflectivity`: mtl-data in `[0,1]` (req.); `normal_map` | Lambertian. |
+| `dielectric` | `medium_i`, `medium_t`: medium-descriptor (req.); `normal_map` | Must be double-sided with inverted media for consistency. |
+| `thin_dielectric` | `thickness`: real in `[0, INF)`; `medium_i`, `medium_t` (req.); `normal_map` | `medium_t` is the slab medium. |
+| `virtual` | empty value (`virtual:` or `virtual: ""`) | Fully transparent; typically for receivers. |
+
+### Normal map
+`normal_map: {path: PATH}` — PPM (8 or 16 bits, ASCII or binary), normals in
+tangent space, default `{0,0,1}`. Allowed on **every descriptor except
+`virtual`** (grammar and prose agree). Only *meaningful* on `hemisphere`,
+`hyperbol`, `parabol`, `plane`, `parabolic-cylinder` (mapped in {X,Y});
+undefined behaviour on mesh shapes → tool warning, not error. Relative path
+resolution: same as [stl](#stl). [MAN5 Normal map]
+
+### Medium
+```
+<medium>            ::= medium: <medium-descriptor>
+<medium-descriptor> ::= refractive_index: <mtl-data>   # ]0, INF)
+                        extinction:       <mtl-data>   # [0, INF)
+```
+Default surrounding medium: vacuum (`refractive_index: 1`, `extinction: 0`),
+or the atmosphere's extinction if one is defined. A ray in medium A may only
+meet interfaces whose `medium_i` is A — the tool can check this statically for
+simple cases (M3+).
+
+## Entity
+
+```
+<entity>        ::= entity: <entity-data>
+<template>      ::= template: <entity-data>
+<entity-data>   ::= name: STRING
+                  [ <geometry-data> | <x_pivot> | <zx_pivot> ]
+                  [ <anchors> ]
+                  [ <transform> ]
+                  [ <children> ]
+<geometry-data> ::= primary: INTEGER   # in [0, 1]
+                    <geometry>
+<children>      ::= children: - <entity-data> [ - <entity-data> ... ]
+```
+
+Rules [MAN5 ENTITY, PARSER `solparser_entity.c`]:
+
+- `name` is **required**; must not contain `.`, space or tab; must be unique
+  among siblings; **`self` is reserved**.
+- The payload is **optional**: an entity may hold a geometry, an `x_pivot`, a
+  `zx_pivot`, or **nothing** (a pure grouping node — used by every template
+  instantiation example). At most one payload.
+- `primary` is **required with `geometry` and forbidden otherwise**
+  ("the entity primary parameter is invalid in this context").
+- Entity identifiers are dotted paths: `level0.level1.level2`.
+- Only entities instantiate geometry into the plant.
+- Child transforms are relative to the parent. Default transform = identity.
+- A pivot cannot be a child of another pivot. **TODO(verify)** whether this
+  means direct child only or any descendant.
+
+### Template
+A top-level entity that does not exist in the plant. It is instantiated by
+referencing it with a YAML alias in another entity's `children`
+(`children: [*my-template]`). Each instantiation is a full copy. Inside a
+template, `self` designates the (unknown) root entity name in anchor
+identifiers: `self.level0.anchor0`.
+
+### Anchors
+```
+<anchors>             ::= anchors: - <anchor-data> [ ... ]
+<anchor-data>         ::= name: STRING
+                          <position-descriptor>
+<position-descriptor> ::= position: <real3>
+                        | hyperboloid_image_focals: {real: REAL, image: REAL}
+<anchor-identifier>   ::= <self|STRING>[.STRING ...].STRING
+```
+- Name rules as for entities; unique within the entity.
+- `hyperboloid_image_focals` sets the anchor position to `(0, 0, image)` in
+  the entity frame; `real` is validated (`> 0`) but otherwise unused. [PARSER]
+- Identifier: entity identifier + `.` + anchor name.
+
+### Pivots
+```
+<x_pivot>  ::= x_pivot:
+                 <target>
+               [ ref_point: <real3> ]      # default [0,0,0]
+<zx_pivot> ::= zx_pivot:
+                 <target>
+               [ spacing: REAL ]           # [0, INF), default 0
+               [ ref_point: <real3> ]      # default [0,0,0]
+<target>   ::= target:
+                 anchor: <anchor-identifier>
+               | direction: <real3>
+               | position: <real3>
+               | sun: <sun-descriptor>     # usually an alias: {sun: *sun}
+```
+- `x_pivot`: rotation about local **+X**; aims so that a specular reflection at
+  `ref_point` with **+Z** as local normal hits the target.
+- `zx_pivot`: rotation about local **+Z**, then **+X** of the rotated frame;
+  `spacing` is a translation along **+Y** applied after the first rotation;
+  the reflecting normal is local **+Y**. [MAN5 Pivot]
+- `ref_point` is expressed in the frame of the pivot's children.
+- `position` and `direction` are in **world** coordinates.
+- `sun` target: the value is a full sun descriptor, in practice an alias to
+  the top-level sun: `target: {sun: *sun}` (the parser re-parses it; there is
+  only one sun per file). [PARSER `solparser_pivot.c`, `test_ko_0.yaml`]
+- Code: `pivot = Rx(angleX)·[0, spacing, 0]` composed with `Rz(angleZ)` on the
+  left, i.e. `Pzx = Rz · Tspacing·Rx`. [ANIM `get_ZXpivot_transform`]
+
+## Transform
+
+```
+<transform> ::= transform:
+                  translation: <real3>
+                  rotation:    <real3>    # degrees about X, Y, Z
+```
+Both keys are **optional** in practice (each defaults to zero). [PARSER]
+
+[MAN5] states `p' = Rx·Ry·Rz·(T + p)`. **The code does something else**:
+
+- `R = Rx(rx)·Ry(ry)·Rz(rz)` — confirmed by the RSys `d33_rotation` matrix
+  (column-major), with the standard right-handed matrices printed in [MAN5].
+- The 3×4 affine is stored as `[R | T]` and applied as **`p' = R·p + T`**
+  (rotate in the local frame, then translate). [RSYS, `solstice_object.c`,
+  ANIM `d34_muld34`]
+- Entity chain: `world = M_parent · [R|T]_entity · P_pivot` (pivot rotation
+  applied innermost, after the entity's own transform). [ANIM `node_get_own_transform`]
+- Object transform inside a geometry: applied to the shape before the entity
+  transform: `p_world = M_entity · [R|T]_object · p_shape`.
+
+**Project convention:** implement `p' = Rx·Ry·Rz·p + T` and keep a
+`TODO(verify)` until confirmed with `solstice -g format=obj` on
+`tests/fixtures/` (see the `verify-geometry` skill). Tracked in OPEN_QUESTIONS Q1.
+
+## Sun
+
+```
+<sun>       ::= sun:
+                  dni: REAL               # ]0, INF), W/m²
+                [ spectrum: <spectrum-data-list> ]   # default: SMARTS 0.28–4 µm
+                [ <sun-shape> ]           # default: Dirac (point source)
+<sun-shape> ::= pillbox:  {half_angle: REAL}   # ]0, 90] degrees (typ. 0.2664)
+              | gaussian: {std_dev: REAL}      # ]0, INF) degrees (typ. 0.2)
+              | buie:     {csr: REAL}          # [1e-6, 0.849]
+```
+- **The sun direction is not in the file.** It is given on the command line:
+  `solstice -D azimuth,elevation` (degrees). [MAN1]
+- Convention [MAN1]: right-handed, **Z up**; azimuth counter-clockwise from
+  **+X**; elevation 0 in the XY plane, 90 at zenith. The resulting vector is
+  the **direction of propagation** of sunlight:
+  `d = −(cos el·cos az, cos el·sin az, sin el)`.
+  Checks: `-D0,0 → (−1,0,0)`, `-D90,0 → (0,−1,0)`, `-Daz,90 → (0,0,−1)`.
+- `dni` can be overridden on the command line.
+
+## Atmosphere
+```
+<atmosphere> ::= atmosphere:
+                   extinction: <mtl-data>
+```
+Extinction coefficient in **m⁻¹** (prose). The parser **enforces `[0, 1]`**
+(`parse_mtl_data(..., 0, 1, ...)`), which bounds a physical coefficient
+oddly (OPEN_QUESTIONS Q4). The tool validates `[0, 1]` like Solstice. Only
+applied after the first reflector.
+
+## Spectrum
+```
+<spectrum>           ::= spectrum: <spectrum-data-list>
+<spectrum-data-list> ::= - {wavelength: REAL, data: REAL} [ ... ]   # both [0, INF)
+```
+**TODO(verify)**: whether wavelengths must be strictly increasing.
+
+## Coordinate system summary (for the viewer)
+
+- Right-handed, **Z up** (sun elevation, cylinder axis, quadric front side).
+  three.js is Y-up by default: the scene sets `camera.up = (0,0,1)` and
+  puts the grid in the XY plane instead of rotating the content.
+
+---
+
+## Divergences between [MAN5] and the code
+
+| # | Topic | [MAN5] says | Code / other source says | Tool behaviour |
+|---|---|---|---|---|
+| D1 | Transform composition | `p' = Rx·Ry·Rz·(T + p)` | `p' = Rx·Ry·Rz·p + T` | follow the code, TODO(verify) |
+| D2 | Entity payload | grammar shows it optional; summaries often say "exactly one" | optional: empty grouping entities are valid | optional, at most one |
+| D3 | `primary` | listed with geometry | required iff geometry, forbidden otherwise | error both ways |
+| D4 | Examples use `child:`, `anchor:`, `pivot: {x_pivot: …}`, `ref_point: {0, 0, 0}` (ENTITY and Anchor sections) | — | parser only knows `children`, `anchors`, `x_pivot`/`zx_pivot` directly; `{0, 0, 0}` is a mapping, not a list | treat as man page typos; error with a hint |
+| D5 | Top-level order | sun first, atmosphere last | any order; exactly one sun, ≤ 1 atmosphere | any order |
+| D6 | Atmosphere extinction | `[0, 1]` (grammar) vs m⁻¹ (prose) | parser enforces `[0, 1]` | validate `[0, 1]`; unit question stays open |
+| D7 | STL / PPM relative paths | not specified | relative to the process CWD | resolve against a user-chosen base folder |
+| D8 | Cuboid size bound | `]0, INF]^3` | — | `]0, INF)` |
+| D9 | Normal map on `matte` | grammar allows it | — | allow |

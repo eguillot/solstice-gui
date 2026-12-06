@@ -1,0 +1,108 @@
+# Architecture
+
+## Goals and constraints
+
+- **100 % static** web app (GitHub Pages). Files never leave the user's machine.
+- **Faithful YAML round trip**: an unmodified file exports byte for byte;
+  an edit changes only the edited span (aliases, comments, order, quoting and
+  flow style preserved everywhere else).
+- **The Solstice spec is authoritative**: [`solstice-format.md`](solstice-format.md).
+
+## Data flow
+
+```mermaid
+flowchart LR
+  F[File / folder<br/>io/] -->|text| S[(Source text<br/>+ yaml Document)]
+  S -->|derive| M[Typed model<br/>model/]
+  M --> V[Validation<br/>schema/]
+  M --> G[Meshers<br/>geometry/]
+  G --> SC[three.js scene<br/>scene/]
+  M --> UI[Tree / properties / diagnostics<br/>ui/]
+  V --> UI
+  SC --> UI
+  UI -->|user intent| C[Commands<br/>edit/]
+  C -->|text patch| S
+  S -->|source text| E[Export]
+```
+
+**Single source of truth = the source text and its parsed `yaml` Document.**
+Everything else (model, diagnostics, meshes, three.js objects) is derived and
+recomputed. Nothing writes back into the model.
+
+## Round-trip strategy (see ADR 0002)
+
+`yaml`'s `Document.toString()` is *not* byte-identical in general (it may
+re-quote scalars, re-flow collections, re-indent and re-space comments). So:
+
+1. **Read**: `parseDocument(text, { version: '1.1', keepSourceTokens: true })`.
+   Every node carries `range = [start, valueEnd, nodeEnd]` offsets into the text.
+2. **Export without edits**: return the original text (BOM and line endings included).
+3. **Edit** (M3): a command computes a minimal **text patch** — replace the
+   source span of one scalar/collection with a freshly stringified fragment
+   matching the local style (flow vs block, indentation) — then the text is
+   re-parsed. Undo = inverse patch. Tests assert that the diff is limited to
+   the edited span.
+4. `doc.toJS()` + re-serialisation is forbidden for export.
+
+Shared nodes: an edit targeting a node reached through an alias (`*name`)
+reports the number of alias usages and offers **edit for all** (patch the
+anchored node) or **duplicate locally** (replace the alias with a copy of the
+anchored text, then patch the copy).
+
+## Modules
+
+| Folder | Responsibility | Depends on |
+|---|---|---|
+| `src/io/` | Open file(s)/folder (picker, drag & drop, File System Access API when available, `webkitdirectory` fallback); resolve relative STL/PPM paths against a base folder | — |
+| `src/yaml/` | Parse (YAML 1.1), node lookup by path/offset, alias index, text patches, export | `yaml` |
+| `src/model/` | Read-only typed view over the Document: `Scene`, `Entity`, `Template`, `GeometryObject`, `Material`… plus the outline tree; each element keeps its node + source range | `yaml/` |
+| `src/schema/` | Declarative parameter definitions (type, bounds, default, spec anchor) → validation + generated forms | `model/` |
+| `src/geometry/` | Pure meshers per shape (params → positions/indices), 2D clip engine, transforms, pivot solver. **No React, no three.js scene objects** (typed arrays only) | — |
+| `src/scene/` | Build the three.js graph from the model, material colours, selection highlight, anchors | `three`, `geometry/` |
+| `src/edit/` | Command pattern (do/undo) producing text patches; alias policy | `yaml/` |
+| `src/ui/` | React components: outline tree, properties, YAML editor (M3), sun control (M4), toolbar, diagnostics | everything above |
+| `src/app/` | Composition root, Zustand store | everything |
+
+Dependency direction is strictly downward in this table; `geometry/` is a
+leaf so meshers stay unit-testable in Node.
+
+## State (Zustand)
+
+```ts
+{
+  file: { name, text, doc, diagnostics } | null,
+  selection: NodeId | null,      // id = YAML path, e.g. "3.entity.children.0"
+  sun: { azimuth, elevation },   // not in the file (solstice -D)
+  history: { undo: Patch[], redo: Patch[] }   // M3
+}
+```
+Derived data (`model`, `tree`, meshes) is memoised from `file.text`.
+
+## Selection
+
+One `NodeId` shared by the tree, the 3D view (via `userData.nodeId` on meshes)
+and the YAML editor (via the node's source range). Nodes reached through an
+alias keep a distinct id per usage path so a template instance can be selected
+individually, while edits resolve to the anchored node.
+
+## Coordinate system
+
+Solstice is right-handed **Z-up**. The viewer keeps world = Solstice frame:
+`camera.up = (0,0,1)`, grid in the XY plane, axes helper X red / Y green /
+Z blue. No global rotation hack.
+
+Transforms follow [solstice-format.md#transform](solstice-format.md#transform):
+`p' = Rx·Ry·Rz·p + T` (TODO(verify), OPEN_QUESTIONS Q1).
+
+## Diagnostics
+
+`{ severity: 'error'|'warning'|'info', message, range: [start, end], spec?: anchor }`.
+Phase 0: YAML syntax errors/warnings only. M3: every schema rule, each linked
+to a section of `solstice-format.md`.
+
+## Testing
+
+- **Vitest** for `yaml/`, `model/`, `schema/`, `geometry/`, `edit/` (Node).
+- `tests/roundtrip.test.ts`: every fixture exports byte for byte.
+- Mesher tests compare to analytic values (`verify-geometry` skill).
+- Playwright smoke tests later (M1+).
