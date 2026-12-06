@@ -32,6 +32,16 @@ test('loads the example, renders, selects and exports byte for byte', async ({ p
   const exported = readFileSync((await download.path()) ?? '');
   expect(exported.equals(readFileSync('examples/heliostat-field.yaml'))).toBe(true);
 
+  // STL paths follow Solstice: relative to the run folder (Q5), no guessing.
+  const runDir = page.getByLabel('Run folder');
+  await expect(runDir).toHaveValue('examples');
+  await runDir.selectOption('examples/assets');
+  await expect(page.locator('.diag--warning')).toContainText(
+    'looked for "examples/assets/assets/control-room.stl"',
+  );
+  await runDir.selectOption('examples');
+  await expect(page.locator('.diag--warning')).toHaveCount(0);
+
   expect(errors).toEqual([]);
 });
 

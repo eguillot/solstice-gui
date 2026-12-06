@@ -26,6 +26,8 @@ export function Toolbar() {
   const candidates = useAppStore((s) => s.candidates);
   const openFiles = useAppStore((s) => s.openFiles);
   const switchTo = useAppStore((s) => s.switchTo);
+  const folders = useAppStore((s) => s.folders);
+  const setRunDir = useAppStore((s) => s.setRunDir);
 
   const onPick = (e: ChangeEvent<HTMLInputElement>) => {
     void openFiles(inputFiles(e));
@@ -94,6 +96,25 @@ export function Toolbar() {
           (file?.path ?? 'No file')
         )}
       </span>
+      {file && folders.length > 1 ? (
+        <label
+          className="toolbar__run"
+          title="Folder Solstice would be run from: relative STL paths are resolved from it"
+        >
+          Run from{' '}
+          <select
+            value={file.runDir}
+            onChange={(e) => void setRunDir(e.target.value)}
+            aria-label="Run folder"
+          >
+            {folders.map((d) => (
+              <option key={d} value={d}>
+                {d === '' ? '(selection root)' : `${d}/`}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : null}
     </header>
   );
 }

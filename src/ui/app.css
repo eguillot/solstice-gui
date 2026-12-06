@@ -61,6 +61,10 @@ body {
   color: var(--muted);
 }
 
+.toolbar__run {
+  color: var(--muted);
+}
+
 button {
   background: #2b303a;
   color: var(--text);
