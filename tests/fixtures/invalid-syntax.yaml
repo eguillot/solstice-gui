@@ -1,0 +1,6 @@
+# Broken YAML: unclosed flow sequence and a bad indentation.
+- sun: {dni: 1000}
+- entity:
+    name: broken
+    transform: {translation: [0, 0, 1}
+   primary: 0

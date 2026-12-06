@@ -1,0 +1,31 @@
+# Valid YAML, INVALID Solstice scene. Each problem is tagged with the rule it
+# breaks (docs/solstice-format.md). Used by diagnostics tests from M3 on; in
+# M0 it must still load, build a tree and round-trip byte for byte.
+
+# E1 (#top-level): no sun at all.
+
+- material: &m {matte: {reflectivity: 1.5}}   # E2 (#material): reflectivity > 1
+
+- entity:
+    name: bad.name                            # E3 (#entity): dot in name
+    primary: 1
+    geometry:
+    - material: *m
+      cylinder: {height: 0, radius: 1, slices: 2}   # E4 (#cylinder): height <= 0, slices < 4
+
+- entity:
+    name: group
+    primary: 0                                # E5 (#entity): primary without geometry
+    x_pivot:
+      target: {position: [0, 0, 10]}
+    children:
+    - name: inner
+      zx_pivot:                               # E6 (#entity): pivot child of a pivot
+        target: {direction: [1, 0, 0]}
+
+- entity:
+    name: self                                # E7 (#entity): reserved name
+    primary: 0
+    geometry:
+    - material: *m
+      parabol: {focal: 2}                     # E8 (#parabol): clip is required
