@@ -1,0 +1,204 @@
+import { isMap, isSeq, type Document, type YAMLMap } from 'yaml';
+import { fromTransform, IDENTITY, type Mat34, type Vec3 } from '../geometry/transform';
+import { asMap, readParams, type ParamValues } from '../schema/params';
+import { isSupportedShape, readShapeParams, type SupportedShape } from '../schema/shapes';
+import { TRANSFORM } from '../schema/transform';
+import { deref, getScalar, getValue, keysOf } from '../yaml/nodes';
+import type { Diagnostic } from '../yaml/types';
+import { MATERIAL_KEYS, SHAPE_KEYS } from './outline';
+
+/**
+ * Renderable view of a Solstice document: the instantiated entity tree
+ * (templates only through their instances), with local transforms and
+ * validated shape parameters. Ids match the outline ids so that selection is
+ * shared between the tree and the 3D view.
+ * spec: solstice-format.md#entity
+ */
+
+export type MaterialKind = (typeof MATERIAL_KEYS)[number] | 'unknown';
+
+export interface SceneObject {
+  id: string;
+  shape: string;
+  /** Validated parameters when the shape is supported and valid. */
+  params?: ParamValues & { shape: SupportedShape };
+  /** Solstice front/back material kinds (equal for single-sided materials). */
+  front: MaterialKind;
+  back: MaterialKind;
+  /** Object transform, relative to the entity. */
+  transform: Mat34;
+}
+
+export interface SceneEntity {
+  id: string;
+  name: string;
+  /** Entity transform, relative to its parent. */
+  transform: Mat34;
+  pivot?: 'x_pivot' | 'zx_pivot';
+  primary: boolean;
+  objects: SceneObject[];
+  children: SceneEntity[];
+}
+
+export interface SceneModel {
+  roots: SceneEntity[];
+  diagnostics: Diagnostic[];
+}
+
+class SceneBuilder {
+  readonly diagnostics: Diagnostic[] = [];
+  private readonly unsupported = new Map<string, number>();
+  private pivots = 0;
+  private readonly stack = new Set<unknown>();
+
+  constructor(private readonly doc: Document) {}
+
+  build(): SceneModel {
+    const roots: SceneEntity[] = [];
+    const root = this.doc.contents;
+    if (isSeq(root)) {
+      root.items.forEach((item, i) => {
+        if (!isMap(item) || item.items.length !== 1) return;
+        const value = getValue(item, 'entity');
+        if (value === undefined) return;
+        const e = this.entity(value, `${i}/entity`);
+        if (e) roots.push(e);
+      });
+    }
+    if (this.unsupported.size > 0) {
+      const list = [...this.unsupported].map(([s, n]) => `${s} ×${n}`).join(', ');
+      this.diagnostics.push({
+        severity: 'info',
+        message: `Not rendered yet (clipped surfaces arrive in M2): ${list}.`,
+      });
+    }
+    if (this.pivots > 0) {
+      this.diagnostics.push({
+        severity: 'info',
+        message: `${this.pivots} pivot(s) shown in their rest orientation: pivot solving needs the sun direction (M4).`,
+        spec: 'pivots',
+      });
+    }
+    return { roots, diagnostics: this.diagnostics };
+  }
+
+  private transform(map: YAMLMap, context: string): Mat34 {
+    const raw = getValue(map, 'transform');
+    if (raw === undefined) return IDENTITY;
+    const { map: t, diagnostics } = asMap(this.doc, raw, `${context} transform`, 'transform');
+    this.diagnostics.push(...diagnostics);
+    if (!t) return IDENTITY;
+    const r = readParams(this.doc, t, TRANSFORM, `${context} transform`);
+    this.diagnostics.push(...r.diagnostics);
+    return fromTransform(
+      r.values.translation as number[] | undefined as Vec3 | undefined,
+      r.values.rotation as number[] | undefined as Vec3 | undefined,
+    );
+  }
+
+  private entity(raw: unknown, id: string): SceneEntity | undefined {
+    const { node } = deref(this.doc, raw);
+    if (!isMap(node) || this.stack.has(node)) return undefined;
+    this.stack.add(node);
+    try {
+      const name = String(getScalar(this.doc, node, 'name') ?? '(unnamed)');
+      const out: SceneEntity = {
+        id,
+        name,
+        transform: this.transform(node, `entity ${name}`),
+        primary: getScalar(this.doc, node, 'primary') === 1,
+        objects: [],
+        children: [],
+      };
+      for (const pivot of ['x_pivot', 'zx_pivot'] as const) {
+        if (getValue(node, pivot) !== undefined) {
+          out.pivot = pivot;
+          this.pivots++;
+        }
+      }
+      const geometry = deref(this.doc, getValue(node, 'geometry')).node;
+      if (isSeq(geometry)) {
+        geometry.items.forEach((obj, j) => {
+          const o = this.object(obj, `${id}/geometry/${j}`, name);
+          if (o) out.objects.push(o);
+        });
+      }
+      const children = deref(this.doc, getValue(node, 'children')).node;
+      if (isSeq(children)) {
+        children.items.forEach((c, k) => {
+          const e = this.entity(c, `${id}/children/${k}`);
+          if (e) out.children.push(e);
+        });
+      }
+      return out;
+    } finally {
+      this.stack.delete(node);
+    }
+  }
+
+  private object(raw: unknown, id: string, entityName: string): SceneObject | undefined {
+    const { node } = deref(this.doc, raw);
+    if (!isMap(node)) return undefined;
+    const shape = keysOf(node).find((k) => (SHAPE_KEYS as readonly string[]).includes(k));
+    if (!shape) return undefined;
+    const [front, back] = this.materialKinds(getValue(node, 'material'));
+    const out: SceneObject = {
+      id,
+      shape,
+      front,
+      back,
+      transform: this.transform(node, `${entityName} object`),
+    };
+    if (!isSupportedShape(shape)) {
+      this.unsupported.set(shape, (this.unsupported.get(shape) ?? 0) + 1);
+      return out;
+    }
+    const { map, diagnostics } = asMap(
+      this.doc,
+      getValue(node, shape),
+      `${entityName} ${shape}`,
+      shape,
+    );
+    this.diagnostics.push(...diagnostics);
+    if (!map) return out;
+    const r = readShapeParams(this.doc, shape, map);
+    r.diagnostics.forEach((d) => (d.message = `${entityName}: ${d.message}`));
+    this.diagnostics.push(...r.diagnostics);
+    if (r.diagnostics.length === 0) out.params = { ...r.values, shape };
+    return out;
+  }
+
+  /** spec: solstice-format.md#material */
+  private materialKinds(raw: unknown): [MaterialKind, MaterialKind] {
+    const { node } = deref(this.doc, raw);
+    if (!isMap(node)) return ['unknown', 'unknown'];
+    const kindOf = (descriptor: unknown): MaterialKind => {
+      const d = deref(this.doc, descriptor).node;
+      const key = isMap(d) ? keysOf(d)[0] : undefined;
+      return key && (MATERIAL_KEYS as readonly string[]).includes(key)
+        ? (key as MaterialKind)
+        : 'unknown';
+    };
+    const keys = keysOf(node);
+    if (keys.includes('front') || keys.includes('back')) {
+      return [kindOf(getValue(node, 'front')), kindOf(getValue(node, 'back'))];
+    }
+    const k = kindOf(node);
+    return [k, k];
+  }
+}
+
+export function buildSceneModel(doc: Document): SceneModel {
+  return new SceneBuilder(doc).build();
+}
+
+/** All STL paths referenced by rendered objects (for asset loading). */
+export function stlPaths(model: SceneModel): string[] {
+  const out = new Set<string>();
+  const walk = (e: SceneEntity) => {
+    e.objects.forEach((o) => o.params?.shape === 'stl' && out.add(String(o.params.path)));
+    e.children.forEach(walk);
+  };
+  model.roots.forEach(walk);
+  return [...out];
+}
