@@ -14,7 +14,7 @@ import {
   type PolyPath64,
 } from 'clipper2-ts';
 import { ShapeUtils, Vector2 } from 'three';
-import { CLIP_RANGE, type Bounds2, type Polyclip, type Vec2 } from './polyclip';
+import { TOOL_CLIP_RANGE, type Bounds2, type Polyclip, type Vec2 } from './polyclip';
 
 /** Indexed 2D triangle mesh. Triangles are clockwise seen from +Z (Solstice front = +Z). */
 export interface Sheet {
@@ -63,11 +63,18 @@ export function triangulatedPlane(bounds: Bounds2, nslices: number): Sheet {
 
 /** Fixed-point scale of Star-CliPpeR's default device (precision 6): 2^20. */
 const SCALE = 2 ** 20;
+const llround = (v: number) => Math.sign(v) * Math.round(Math.abs(v)); // std::llround
 
 function toInt(v: number): number {
-  if (!(Math.abs(v) <= CLIP_RANGE)) throw new Error(`clip coordinate ${v} out of range`);
-  return Math.sign(v) * Math.round(Math.abs(v) * SCALE); // std::llround
+  if (!(Math.abs(v) <= TOOL_CLIP_RANGE)) throw new Error(`clip coordinate ${v} out of range`);
+  return llround(v * SCALE);
 }
+
+/**
+ * Round trip through `float` that [SCPR] `register_paths` applies to the
+ * vertices of a clipped polygon before triangulating it.
+ */
+const viaFloat = (v: number) => llround(Math.fround(v / SCALE) * SCALE);
 
 const toPath = (pts: readonly Vec2[]): Path64 =>
   pts.map(([x, y]) => ({ x: toInt(x), y: toInt(y) }));
@@ -109,14 +116,17 @@ class SheetBuilder {
   }
 }
 
-/** Triangulate a polygon with holes (fixed-point) into `out`. */
+/**
+ * Triangulate a polygon with holes (fixed-point) into `out`. Like [SCPR],
+ * a 3-vertex path is kept as is; larger ones go through `float`.
+ */
 function addPolygon(out: SheetBuilder, outer: Path64, holes: Path64[]) {
   if (outer.length === 3 && holes.length === 0) {
     const [a, b, c] = outer.map((p) => [p.x, p.y] as const);
     if (a && b && c) out.triangle(a, b, c);
     return;
   }
-  const v = (p: { x: number; y: number }) => new Vector2(p.x, p.y);
+  const v = (p: { x: number; y: number }) => new Vector2(viaFloat(p.x), viaFloat(p.y));
   const contour = outer.map(v);
   const holeVecs = holes.map((h) => h.map(v));
   const all = [...contour, ...holeVecs.flat()];
@@ -128,9 +138,12 @@ function addPolygon(out: SheetBuilder, outer: Path64, holes: Path64[]) {
   }
 }
 
-function addTree(out: SheetBuilder, node: PolyPath64) {
+/** Adds the regions of a clipped triangle; returns true when one has a hole. */
+function addTree(out: SheetBuilder, node: PolyPath64): boolean {
+  let holed = false;
   for (let i = 0; i < node.count; i++) {
     const outer = node.child(i);
+    if (outer.count > 0) holed = true;
     const holes: Path64[] = [];
     for (let j = 0; j < outer.count; j++) {
       const hole = outer.child(j);
@@ -139,6 +152,17 @@ function addTree(out: SheetBuilder, node: PolyPath64) {
     }
     if (outer.polygon) addPolygon(out, outer.polygon, holes);
   }
+  return holed;
+}
+
+/** Clipped sheet, with the polyclips Solstice would not cut as the tool does. */
+export interface ClippedSheet extends Sheet {
+  /**
+   * Indices of polyclips leaving a hole strictly inside one triangle of the
+   * sheet. Star-CliPpeR covers such a hole twice instead of cutting it, so
+   * the hole does not exist in Solstice (D10).
+   */
+  readonly uncut: readonly number[];
 }
 
 /**
@@ -148,14 +172,15 @@ function addTree(out: SheetBuilder, node: PolyPath64) {
  * contour's bounds are dropped by `AND` and kept by `SUB`. Port of
  * `clip_triangulated_sheet` / `scpr_mesh_clip`.
  *
- * Deliberate divergence: holes falling inside a single triangle are kept as
- * holes (Star-CliPpeR triangulates each output path separately). See
- * solstice-format.md#clip.
+ * Deliberate divergence: a hole falling inside a single triangle is kept as a
+ * hole and reported in `uncut` (Star-CliPpeR triangulates each output path
+ * separately, so it covers the hole twice). See solstice-format.md#clip, D10.
  */
-export function clipSheet(sheet: Sheet, clips: readonly Polyclip[]): Sheet {
+export function clipSheet(sheet: Sheet, clips: readonly Polyclip[]): ClippedSheet {
   let coords = Array.from(sheet.coords, toInt);
   let indices = Array.from(sheet.indices);
-  for (const clip of clips) {
+  const uncut: number[] = [];
+  for (const [ci, clip] of clips.entries()) {
     const path = toPath(clip.contour);
     let [px0, py0, px1, py1] = [Infinity, Infinity, -Infinity, -Infinity];
     for (const p of path) {
@@ -187,7 +212,7 @@ export function clipSheet(sheet: Sheet, clips: readonly Polyclip[]): Sheet {
       clipper.addClip([path]);
       const tree = new PolyTree64();
       clipper.execute(type, FillRule.EvenOdd, tree);
-      addTree(out, tree);
+      if (addTree(out, tree) && !uncut.includes(ci)) uncut.push(ci);
     }
     const built = out.build();
     coords = Array.from(built.coords, (v) => Math.round(v * SCALE));
@@ -196,6 +221,7 @@ export function clipSheet(sheet: Sheet, clips: readonly Polyclip[]): Sheet {
   return {
     coords: Float64Array.from(coords, (v) => v / SCALE),
     indices: Uint32Array.from(indices),
+    uncut,
   };
 }
 

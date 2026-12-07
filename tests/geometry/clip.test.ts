@@ -8,7 +8,13 @@ import {
   type Polyclip,
   type Vec2,
 } from '../../src/geometry/clip/polyclip';
-import { clipSheet, sheetArea, triangulatedPlane, type Sheet } from '../../src/geometry/clip/sheet';
+import {
+  clipSheet,
+  sheetArea,
+  triangulatedPlane,
+  type ClippedSheet,
+  type Sheet,
+} from '../../src/geometry/clip/sheet';
 
 // spec: solstice-format.md#clip — ports of solstice_object.c / ssol_shape.c / scpr_mesh.c
 
@@ -22,7 +28,7 @@ const AND = (contour: Vec2[]): Polyclip => ({ operation: 'AND', contour });
 const SUB = (contour: Vec2[]): Polyclip => ({ operation: 'SUB', contour });
 
 /** Grid sheet over the AND bounds, then clipped: the pipeline Solstice runs. */
-function carve(clips: Polyclip[], nslices = 8): Sheet {
+function carve(clips: Polyclip[], nslices = 8): ClippedSheet {
   const b = andBounds(clips);
   if (!b) throw new Error('degenerate');
   return clipSheet(triangulatedPlane(b, nslices), clips);
@@ -193,5 +199,94 @@ describe('clipSheet', () => {
   it('quantises like Star-CliPpeR (2^-20 grid)', () => {
     const s = carve([AND(square(0, 0, 1 / 3, 1 / 3))], 1);
     for (const v of s.coords) expect(Number.isInteger(v * 2 ** 20)).toBe(true);
+  });
+});
+
+describe('D10 — holes inside a single grid triangle', () => {
+  it('reports a SUB contour lying strictly inside one triangle', () => {
+    const s = clipSheet(triangulatedPlane({ lower: [0, 0], upper: [1, 1] }, 1), [
+      AND(square(0, 0, 1, 1)),
+      SUB(square(0.6, 0.1, 0.7, 0.2)),
+    ]);
+    expect(s.uncut).toEqual([1]);
+  });
+  it('does not report a hole that crosses grid edges (cut by Solstice too)', () => {
+    const s = clipSheet(triangulatedPlane({ lower: [-1, -1], upper: [1, 1] }, 4), [
+      AND(square(-1, -1, 1, 1)),
+      SUB(circleContour(0.3, [0, 0], 16)),
+    ]);
+    expect(s.uncut).toEqual([]);
+  });
+});
+
+describe('contours on grid vertices and edges', () => {
+  it('keeps the exact area when the AND contour is the grid boundary', () => {
+    expect(sheetArea(carve([AND(square(0, 0, 2, 2))], 2))).toBeCloseTo(4, 9);
+  });
+  it('cuts a SUB square sharing grid edges and vertices', () => {
+    // Grid of 1×1 cells on [0, 2]²: the hole is exactly one cell.
+    const s = carve([AND(square(0, 0, 2, 2)), SUB(square(1, 1, 2, 2))], 2);
+    expect(sheetArea(s)).toBeCloseTo(3, 9);
+    expect(s.uncut).toEqual([]);
+  });
+  it('handles a hole touching a triangle edge at one point', () => {
+    // Diamond hole whose left vertex lies on the cell edge x = 0.
+    const diamond: Vec2[] = [
+      [0, 0.5],
+      [0.2, 0.3],
+      [0.4, 0.5],
+      [0.2, 0.7],
+    ];
+    const s = carve([AND(square(0, 0, 1, 1)), SUB(diamond)], 1);
+    expect(sheetArea(s)).toBeCloseTo(1 - 0.08, 6); // float32 rounding of the polygon
+  });
+});
+
+describe('isSelfIntersecting — degenerate input', () => {
+  it('ignores repeated consecutive vertices and a repeated closing vertex', () => {
+    expect(
+      isSelfIntersecting([
+        [0, 0],
+        [1, 0],
+        [1, 0],
+        [1, 1],
+        [0, 1],
+      ]),
+    ).toBe(false);
+    expect(
+      isSelfIntersecting([
+        [0, 0],
+        [1, 0],
+        [1, 1],
+        [0, 1],
+        [0, 0],
+      ]),
+    ).toBe(false);
+  });
+  it('still reports a collinear back-and-forth (overlapping edges)', () => {
+    expect(
+      isSelfIntersecting([
+        [0, 0],
+        [2, 0],
+        [1, 0],
+        [1, 1],
+      ]),
+    ).toBe(true);
+  });
+});
+
+describe('float rounding of clipped polygons (register_paths)', () => {
+  it('rounds the vertices of polygons > 3 vertices through float32', () => {
+    const contour = circleContour(1, [1000, 1000], 32);
+    const s = carve([AND(contour)], 1);
+    let onRim = 0;
+    for (let i = 0; i < s.coords.length; i += 2) {
+      const [x, y] = [s.coords[i]!, s.coords[i + 1]!];
+      if (Math.abs(Math.hypot(x - 1000, y - 1000) - 1) > 1e-3) continue;
+      onRim++;
+      expect(Math.fround(x)).toBe(x);
+      expect(Math.fround(y)).toBe(y);
+    }
+    expect(onRim).toBeGreaterThan(0);
   });
 });

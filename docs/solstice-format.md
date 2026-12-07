@@ -261,13 +261,16 @@ Minimum at the origin. [MAN5] The anchor form
   winding does not matter and a self-intersecting polygon is filled
   even-odd. Coordinates are rounded to a 2⁻²⁰ grid (`llround(x·2²⁰)`, Star-CliPpeR
   precision 6) and must stay within ±2⁴⁰. [SCPR `scpr_mesh_clip`, `scpr_device_scale`]
+  Clipped polygons of more than 3 vertices go through `float` before being
+  triangulated (`register_paths`); the tool reproduces that rounding but not
+  the triangulation itself (Star-Polygon vs earcut).
 - The polygon is closed automatically (last → first). Self-intersection is
   not checked by Solstice: the tool warns.
 - A leading `SUB` subtracts from the grid built over the `AND` bounds; a clip
   list made of `SUB` only has no `AND` bounds and fails (above), except for
   `hemisphere`.
-- The tool ports this pipeline (`src/geometry/clip/`, ADR 0005), with one
-  deliberate divergence: D10.
+- The tool ports this pipeline (`src/geometry/clip/`, ADR 0005), with the
+  divergences D10 (holes inside one triangle) and D12 (range).
 
 ## Material
 
@@ -478,5 +481,6 @@ counter-clockwise order appears tinted from outside.
 | D7 | STL / PPM relative paths | not specified | relative to the process CWD | resolve against a user-chosen run folder (stands for the CWD; default: the YAML's folder) |
 | D8 | Cuboid size bound | `]0, INF]^3` | — | `]0, INF)` |
 | D9 | Normal map on `matte` | grammar allows it | — | allow |
-| D10 | Hole inside one grid triangle | — | [SCPR] triangulates each Clipper output path on its own, so a `SUB` contour lying strictly inside one triangle of the sheet is filled instead of cut | keep the hole (triangulate with holes) |
+| D10 | Hole inside one grid triangle | — | [SCPR] `register_paths` triangulates each Clipper output path on its own: for a contour lying strictly inside one triangle of the sheet, the outer triangle is kept and the hole path is triangulated as a filled polygon, so the area is **covered twice** (a 3-vertex hole with reversed orientation). Rays hit the surface there: **the hole does not exist in Solstice** | draw the hole and **warn** that Solstice does not cut it (raise `slices`) |
 | D11 | Polyclip that is not a mapping | — | [PARSER] `parse_polyclip` logs an error but returns success | error |
+| D12 | Clip coordinate range | — | [SCPR] accepts up to ±2⁴⁰ | the tool clips up to ±2³³ (clipper2-ts uses JS numbers, safe to 2⁵³ once scaled by 2²⁰); beyond, it warns and does not draw |
