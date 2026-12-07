@@ -24,7 +24,14 @@ export interface MeshResult {
  */
 const quadricCache = new Map<
   string,
-  { mesh?: Mesh; slices: number; drawn: number; uncut: readonly number[]; error?: string }
+  {
+    mesh?: Mesh;
+    slices: number;
+    drawn: number;
+    uncut: readonly number[];
+    unchecked: readonly number[];
+    error?: string;
+  }
 >();
 const MAX_CACHED_VERTICES = 4_000_000;
 let cachedVertices = 0;
@@ -54,9 +61,21 @@ function cachedQuadric(object: SceneObject, surface: QuadricSurface): MeshResult
         slices === undefined ? { surface, clips } : { surface, clips, slices },
         MAX_DISPLAY_CELLS,
       );
-      entry = { mesh: r.mesh, slices: r.slices, drawn: r.drawnSlices, uncut: r.uncut };
+      entry = {
+        mesh: r.mesh,
+        slices: r.slices,
+        drawn: r.drawnSlices,
+        uncut: r.uncut,
+        unchecked: r.unchecked,
+      };
     } catch (e) {
-      entry = { slices: 0, drawn: 0, uncut: [], error: e instanceof Error ? e.message : String(e) };
+      entry = {
+        slices: 0,
+        drawn: 0,
+        uncut: [],
+        unchecked: [],
+        error: e instanceof Error ? e.message : String(e),
+      };
     }
     while (quadricCache.size > 0 && cachedVertices + verticesOf(entry.mesh) > MAX_CACHED_VERTICES) {
       const [oldest, old] = quadricCache.entries().next().value ?? [];
@@ -81,28 +100,26 @@ function cachedQuadric(object: SceneObject, surface: QuadricSurface): MeshResult
     });
   }
   const capped = entry.drawn < entry.slices;
+  // `uncut` is on the solver's grid (worked out analytically when capped).
   for (const i of entry.uncut) {
-    // `uncut` is found on the drawn grid: under the display cap its cells are
-    // larger than the solver's, so it says nothing about Solstice (no D10).
-    diagnostics.push(
-      capped
-        ? {
-            severity: 'info',
-            message:
-              `${object.label}: clip[${i}] is smaller than a drawn grid cell; whether ` +
-              'Solstice cuts it (D10) cannot be checked at display resolution.',
-            spec: 'clip',
-            ...at(i),
-          }
-        : {
-            severity: 'warning',
-            message:
-              `${object.label}: clip[${i}] leaves a hole inside a single grid triangle; ` +
-              'Solstice does not cut it (D10). Raise `slices`.',
-            spec: 'clip',
-            ...at(i),
-          },
-    );
+    diagnostics.push({
+      severity: 'warning',
+      message:
+        `${object.label}: clip[${i}] leaves a hole inside a single grid triangle; ` +
+        'Solstice does not cut it (D10). Raise `slices`.',
+      spec: 'clip',
+      ...at(i),
+    });
+  }
+  for (const i of entry.unchecked) {
+    diagnostics.push({
+      severity: 'info',
+      message:
+        `${object.label}: clip[${i}] may lie inside a single solver grid triangle; ` +
+        'whether Solstice cuts it (D10) cannot be checked at display resolution.',
+      spec: 'clip',
+      ...at(i),
+    });
   }
   if (capped) {
     diagnostics.push({

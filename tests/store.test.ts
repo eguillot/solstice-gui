@@ -38,14 +38,19 @@ describe('run folder', () => {
 
   it('keeps a folder chosen with "Run from" when switching scenes', async () => {
     await state().openFiles(
-      [...PROJECT, file('p/sub/c.yaml', yaml('meshes/t.stl'))],
+      [
+        ...PROJECT,
+        file('p/sub/c.yaml', yaml('meshes/t.stl')),
+        file('p/sub/d.yaml', yaml('meshes/t.stl')),
+      ],
       'p/sub/c.yaml',
     );
     expect(stlStatus()).toBe('missing'); // p/sub/meshes/t.stl does not exist
     await state().setRunDir('p');
     expect(state().runDirPinned).toBe(true);
     expect(stlStatus()).not.toBe('missing');
-    await state().switchTo('p/a.yaml');
+    // Switch to a YAML whose own folder is not `p`, so only pinning keeps `p`.
+    await state().switchTo('p/sub/d.yaml');
     expect(state().file?.runDir).toBe('p');
   });
 

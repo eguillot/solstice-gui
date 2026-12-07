@@ -187,7 +187,8 @@ function addTree(out: SheetBuilder, node: PolyPath64): boolean {
     for (let j = 0; j < outer.count; j++) {
       const hole = outer.child(j);
       if (hole.polygon) holes.push(hole.polygon);
-      addTree(out, hole); // islands inside holes
+      // Islands inside holes, which may be holed themselves (at any depth).
+      if (addTree(out, hole)) holed = true;
     }
     if (outer.polygon) addPolygon(out, outer.polygon, holes);
   }
