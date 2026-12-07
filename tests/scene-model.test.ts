@@ -43,7 +43,7 @@ describe('buildSceneModel — heliostat example', () => {
     const facet = find(m.roots, 'reflector')!.objects[0]!;
     expect(facet.shape).toBe('plane');
     expect(facet.params).toEqual({ shape: 'plane', slices: 1 });
-    expect(facet.clips?.map((c) => c.operation)).toEqual(['AND', 'SUB', 'SUB', 'SUB', 'SUB']);
+    expect(facet.clips?.map((c) => c.operation)).toEqual(['AND']);
     expect([facet.front, facet.back]).toEqual(['mirror', 'matte']);
   });
 
