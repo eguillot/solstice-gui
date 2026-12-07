@@ -58,7 +58,7 @@ anchored text, then patch the copy).
 | `src/model/` | Read-only views over the Document: `outline.ts` (tree of every item, with source ranges and alias info) and `scene.ts` (instantiated entities with local transforms and validated shape params and anchors). Both use the same ids | `yaml/`, `schema/`, `geometry/transform` |
 | `src/schema/` | Declarative parameter definitions (type, bounds, default, spec anchor) → validation + generated forms | `model/` |
 | `src/geometry/` | Pure meshers per shape (params → positions/indices), 2D clip engine (`clip/`: polyclips, carved sheets on clipper2-ts, ADR 0005), transforms, pivot solver. **No React, no three.js scene objects** (typed arrays only) | — |
-| `src/scene/` | Build the three.js graph from the model, material colours, selection highlight, anchors; quadric meshes cached by parameters (template instances share one; bounded by vertex count, reset per scene); meshing diagnostics (D10 holes, display cap) reported back to the store | `three`, `geometry/` |
+| `src/scene/` | Build the three.js graph from the model, material colours, selection highlight, anchors; quadric meshes cached by parameters (template instances share one; keys hold only mesh inputs; least-recently-used, bounded by vertex count); meshing diagnostics (D10 holes, display cap, with the clip's source range) reported back to the store in batches, dropped on unmount | `three`, `geometry/` |
 | `src/edit/` | Command pattern (do/undo) producing text patches; alias policy | `yaml/` |
 | `src/ui/` | React components: outline tree, properties, YAML editor (M3), sun control (M4), toolbar, diagnostics | everything above |
 | `src/app/` | Composition root, Zustand store | everything |

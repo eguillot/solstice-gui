@@ -21,8 +21,9 @@ describe('meshOf diagnostics', () => {
     const o = firstObject(
       'plane: {clip: [{operation: AND, circle: {radius: 2}}, {operation: SUB, circle: {radius: 0.05, center: [1, 0]}}]}',
     );
-    const r = meshOf(o, {});
+    const r = meshOf(o);
     expect(r.mesh).toBeDefined();
+    expect(r.diagnostics[0]!.range).toEqual(o.clips![1]!.range); // points at clip[1]
     expect(r.diagnostics.map((d) => [d.severity, d.message])).toEqual([
       [
         'warning',
@@ -34,7 +35,7 @@ describe('meshOf diagnostics', () => {
     const o = firstObject(
       'parabolic-cylinder: {focal: 1, slices: 256, clip: [{operation: AND, vertices: [[-50,-0.5],[50,-0.5],[50,0.5],[-50,0.5]]}]}',
     );
-    const r = meshOf(o, {});
+    const r = meshOf(o);
     expect(r.diagnostics).toHaveLength(1);
     expect(r.diagnostics[0]!.severity).toBe('info');
     expect(r.diagnostics[0]!.message).toMatch(
@@ -42,9 +43,28 @@ describe('meshOf diagnostics', () => {
     );
     expect(r.mesh!.indices.length / 3).toBeLessThanOrEqual(2 * MAX_DISPLAY_CELLS);
   });
+  it('does not claim D10 under the display cap: the solver grid is finer (review #8)', () => {
+    // 1000 × 10 at 400 slices: solver cell 0.025 < hole 0.06, so Solstice cuts it;
+    // the drawn grid (capped) is coarser and keeps the hole inside one triangle.
+    const o = firstObject(
+      'plane: {slices: 400, clip: [{operation: AND, vertices: [[0,0],[1000,0],[1000,10],[0,10]]}, {operation: SUB, circle: {radius: 0.03, center: [500.2, 5.1]}}]}',
+    );
+    const r = meshOf(o);
+    expect(r.diagnostics.some((d) => d.message.includes('Solstice does not cut it'))).toBe(false);
+    expect(r.diagnostics.map((d) => d.severity)).toEqual(['info', 'info']);
+    expect(r.diagnostics[0]!.message).toMatch(/cannot be checked at display resolution/);
+  });
+  it('applies the same rule to the hemisphere disc', () => {
+    const o = firstObject(
+      'hemisphere: {radius: 1, slices: 4096, clip: [{operation: SUB, circle: {radius: 0.0001, center: [0.5, 0.1]}}]}',
+    );
+    const r = meshOf(o);
+    expect(r.diagnostics.map((d) => d.severity)).toEqual(['info', 'info']);
+    expect(r.diagnostics[0]!.message).toMatch(/cannot be checked at display resolution/);
+  });
   it('is silent for a regular quadric', () => {
     expect(
-      meshOf(firstObject('parabol: {focal: 2, clip: [{operation: AND, circle: {radius: 1}}]}'), {})
+      meshOf(firstObject('parabol: {focal: 2, clip: [{operation: AND, circle: {radius: 1}}]}'))
         .diagnostics,
     ).toEqual([]);
   });

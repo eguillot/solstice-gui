@@ -9,6 +9,8 @@ export interface Polyclip {
   operation: ClipOperation;
   /** Closed contour (last → first implied), in the shape's local {X, Y}. */
   contour: readonly Vec2[];
+  /** Source range of the polyclip node, to point diagnostics at it (not a mesh input). */
+  range?: readonly [number, number];
 }
 
 /**

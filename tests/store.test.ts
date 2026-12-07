@@ -57,3 +57,32 @@ describe('run folder', () => {
     expect(state().file?.runDir).toBe('p');
   });
 });
+
+describe('mesh diagnostics', () => {
+  const warn = (message: string) => [{ severity: 'warning' as const, message }];
+  beforeEach(async () => {
+    await state().openFiles([file('x.yaml', '[]')]);
+  });
+
+  it('applies the reports of one render in a single store update (large fields)', async () => {
+    let updates = 0;
+    const off = useAppStore.subscribe(() => updates++);
+    for (let i = 0; i < 1000; i++) state().reportMeshDiagnostics(`o${i}`, warn('D10'));
+    expect(updates).toBe(0);
+    await Promise.resolve();
+    off();
+    expect(updates).toBe(1);
+    expect(state().file?.meshDiagnostics.size).toBe(1000);
+  });
+  it('drops the diagnostics of an object reported empty (unmounted), and skips no-op reports', async () => {
+    state().reportMeshDiagnostics('o', warn('D10'));
+    await Promise.resolve();
+    const before = state().file;
+    state().reportMeshDiagnostics('o', warn('D10'));
+    await Promise.resolve();
+    expect(state().file).toBe(before);
+    state().reportMeshDiagnostics('o', []);
+    await Promise.resolve();
+    expect(state().file?.meshDiagnostics.has('o')).toBe(false);
+  });
+});

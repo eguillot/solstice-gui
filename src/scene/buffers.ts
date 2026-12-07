@@ -18,8 +18,9 @@ export interface MeshResult {
 
 /**
  * Quadric meshes by parameters: template instances and aliased shapes share
- * one mesh instead of re-clipping it. Bounded by the total vertex count
- * (oldest evicted first) and cleared when another scene is shown.
+ * one mesh instead of re-clipping it. Keys hold only mesh inputs, so an entry
+ * is never stale; the cache is least-recently-used, bounded by its total
+ * vertex count, so the current scene's meshes stay while older ones go.
  */
 const quadricCache = new Map<
   string,
@@ -30,12 +31,8 @@ let cachedVertices = 0;
 
 const verticesOf = (m?: Mesh) => (m ? m.positions.length / 3 : 0);
 
-let cacheScope: unknown;
-
-/** Empty the cache when meshing for another scene (`scope`: e.g. the loaded document). */
-function setCacheScope(scope: unknown): void {
-  if (scope === cacheScope) return;
-  cacheScope = scope;
+/** Empty the quadric mesh cache (tests). */
+export function clearMeshCache(): void {
   quadricCache.clear();
   cachedVertices = 0;
 }
@@ -43,11 +40,15 @@ function setCacheScope(scope: unknown): void {
 function cachedQuadric(object: SceneObject, surface: QuadricSurface): MeshResult {
   const { params } = object;
   if (!params) return { diagnostics: [] };
-  const clips = object.clips ?? [];
+  // `range` points diagnostics at the source; it is not a mesh input.
+  const clips = (object.clips ?? []).map(({ operation, contour }) => ({ operation, contour }));
   const slices = typeof params.slices === 'number' ? params.slices : undefined;
   const key = JSON.stringify([surface, slices, clips]);
   let entry = quadricCache.get(key);
-  if (!entry) {
+  if (entry) {
+    quadricCache.delete(key); // most recently used last
+    quadricCache.set(key, entry);
+  } else {
     try {
       const r = meshQuadric(
         slices === undefined ? { surface, clips } : { surface, clips, slices },
@@ -67,6 +68,10 @@ function cachedQuadric(object: SceneObject, surface: QuadricSurface): MeshResult
     cachedVertices += verticesOf(entry.mesh);
   }
   const diagnostics: Diagnostic[] = [];
+  const at = (i: number) => {
+    const range = object.clips?.[i]?.range;
+    return range ? { range } : {};
+  };
   if (entry.error) {
     // Expected cases are reported by the schema; anything else must not be silent.
     diagnostics.push({
@@ -75,16 +80,31 @@ function cachedQuadric(object: SceneObject, surface: QuadricSurface): MeshResult
       spec: 'clip',
     });
   }
+  const capped = entry.drawn < entry.slices;
   for (const i of entry.uncut) {
-    diagnostics.push({
-      severity: 'warning',
-      message:
-        `${object.label}: clip[${i}] leaves a hole inside a single grid triangle; ` +
-        'Solstice does not cut it (D10). Raise `slices`.',
-      spec: 'clip',
-    });
+    // `uncut` is found on the drawn grid: under the display cap its cells are
+    // larger than the solver's, so it says nothing about Solstice (no D10).
+    diagnostics.push(
+      capped
+        ? {
+            severity: 'info',
+            message:
+              `${object.label}: clip[${i}] is smaller than a drawn grid cell; whether ` +
+              'Solstice cuts it (D10) cannot be checked at display resolution.',
+            spec: 'clip',
+            ...at(i),
+          }
+        : {
+            severity: 'warning',
+            message:
+              `${object.label}: clip[${i}] leaves a hole inside a single grid triangle; ` +
+              'Solstice does not cut it (D10). Raise `slices`.',
+            spec: 'clip',
+            ...at(i),
+          },
+    );
   }
-  if (entry.drawn < entry.slices) {
+  if (capped) {
     diagnostics.push({
       severity: 'info',
       message:
@@ -100,10 +120,9 @@ const plain = (mesh: Mesh): MeshResult => ({ mesh, diagnostics: [] });
 const none: MeshResult = { diagnostics: [] };
 
 /** Mesh of a supported object (none when unsupported, invalid or STL), with meshing diagnostics. */
-export function meshOf(object: SceneObject, scope?: unknown): MeshResult {
+export function meshOf(object: SceneObject): MeshResult {
   const params = object.params;
   if (!params) return none;
-  if (scope !== undefined) setCacheScope(scope);
   const n = (k: string) => Number(params[k]);
   switch (params.shape) {
     case 'cuboid':
