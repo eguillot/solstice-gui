@@ -78,6 +78,11 @@ describe('readAnchors', () => {
     expect(errors(read('[{name: "", position: [0, 0, 0]}]'))).toEqual([
       'entity e anchor: `name` must be a non-empty string',
     ]);
+    // `~` is a non-empty scalar for libyaml; an empty `name:` is not.
+    expect(read('[{name: ~, position: [0, 0, 0]}]').anchors.map((a) => a.name)).toEqual(['~']);
+    expect(errors(read('[{name: , position: [0, 0, 0]}]'))).toEqual([
+      'entity e anchor: `name` must be a non-empty string',
+    ]);
     expect(errors(read('[{name: [a], position: [0, 0, 0]}]'))).toEqual([
       'entity e anchor: `name` must be a non-empty string',
     ]);

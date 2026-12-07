@@ -67,7 +67,14 @@ test('selects an anchor hidden inside geometry (markers are drawn on top)', asyn
     .setInputFiles({ name: 'inside.yaml', mimeType: 'text/yaml', buffer: Buffer.from(yaml) });
   await expect(page.locator('.tree__label', { hasText: 'aim' })).toBeVisible();
   // The camera frames the cuboid: its centre, where the anchor is, is the canvas centre.
-  await page.waitForTimeout(500);
-  await page.locator('canvas').click(); // clicks the centre
-  await expect(page.locator('.props__source')).toContainText('name: aim');
+  // Retry the click until the camera has framed the scene (no fixed wait).
+  await expect
+    .poll(async () => {
+      await page.locator('canvas').click(); // clicks the centre
+      return page
+        .locator('.props__source')
+        .textContent({ timeout: 500 })
+        .catch(() => '');
+    })
+    .toContain('name: aim');
 });
