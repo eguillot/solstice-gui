@@ -167,9 +167,14 @@ the surface (`z = f(x, y)`) and applies the shape transform.
   projected on {X, Y}, of radius `r = min(radius, max |AND vertex|)` (`radius`
   when there is no clip or no `AND` contour).
 
-The tool draws quadrics with this pipeline (`src/geometry/shapes/quadric.ts`),
-capping the grid at 256 slices for display (an info diagnostic says so);
-Solstice itself accepts up to 4096.
+- The smaller side of the AND bounds must exceed 1e-6, otherwise
+  `build_triangulated_plane` fails (`eq_eps(size_min, 0, 1e-6)`). [SSOL]
+
+The tool draws quadrics with this pipeline (`src/geometry/shapes/quadric.ts`).
+For display it caps the grid at 100 000 **cells**, lowering `slices` as needed
+(an info diagnostic says so): with elongated bounds the cell count is
+`slices² × long/short side`, e.g. 6.5 M cells for a 100 × 1 trough at 256
+slices. Solstice itself has no cap.
 
 #### plane
 | Param | Type | Bounds | Default |
@@ -177,7 +182,8 @@ Solstice itself accepts up to 4096.
 | `clip` | polyclip list | — | required |
 | `slices` | int | `[1, 4096]` | 1 |
 
-Surface `z = 0`, normal +Z.
+Surface `z = 0`, normal +Z. `slices` is the only quadric parameter allowed
+down to 1, and always set (default 1). [PARSER `parse_plane`]
 
 #### hemisphere
 | Param | Type | Bounds | Default |

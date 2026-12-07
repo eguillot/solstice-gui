@@ -51,6 +51,8 @@ Tick a box in the same PR that delivers it.
 - [ ] Project folder (YAML + STL + PPM)
 - [ ] Add / remove / duplicate entities, instantiate templates
 - [ ] Distance measurement, screenshots
+- [ ] Mesh quadrics in a Web Worker (clipping runs on the main thread today;
+      the display cell cap keeps it bounded)
 - [ ] Rendering for large heliostat fields: one double-sided mesh per object
       (front/back colour from `gl_FrontFacing`, inverted since Solstice's
       front is clockwise) and instancing of shared geometries (aliases,
