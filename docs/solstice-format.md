@@ -376,11 +376,18 @@ identifiers: `self.level0.anchor0`.
 - `hyperboloid_image_focals` sets the anchor position to `(0, 0, image)` in
   the entity frame; `real` is validated (`> 0`) but otherwise unused (Q7).
 - Identifier: entity identifier + `.` + anchor name.
+- Names are read with `parse_string`: any non-empty scalar, by its text
+  (libyaml has no types), so `name: 2025` or `name: yes` are valid names
+  "2025" and "yes"; `name: 1.0` is rejected for its `.`. The tool uses the
+  scalar's source text, not its YAML 1.1 value, for every `string` parameter.
+- Solstice stops at the first invalid anchor (`parse_anchors` → `goto error`)
+  and the whole file fails to load; the tool lists every invalid anchor.
 - [PARSER `solparser_entity.c` `parse_anchor`, `parse_anchors`, at bad949d]
 
 The tool draws each valid anchor of an instantiated entity (template anchors
 through their instances) as a marker of constant screen size, selectable in
-the 3D view and in the tree.
+the 3D view and in the tree. Markers are drawn on top of the geometry, so a
+click on a surface selects an anchor behind it when the ray crosses one.
 
 ### Pivots
 ```
