@@ -167,6 +167,10 @@ the surface (`z = f(x, y)`) and applies the shape transform.
   projected on {X, Y}, of radius `r = min(radius, max |AND vertex|)` (`radius`
   when there is no clip or no `AND` contour).
 
+The tool draws quadrics with this pipeline (`src/geometry/shapes/quadric.ts`),
+capping the grid at 256 slices for display (an info diagnostic says so);
+Solstice itself accepts up to 4096.
+
 #### plane
 | Param | Type | Bounds | Default |
 |---|---|---|---|

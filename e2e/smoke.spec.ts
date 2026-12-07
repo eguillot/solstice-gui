@@ -20,7 +20,7 @@ test('loads the example, renders, selects and exports byte for byte', async ({ p
     'stl: {path: assets/control-room.stl}',
   );
 
-  // Diagnostics: the example only has informational messages (M2/M4 pending).
+  // Diagnostics: the example only has informational messages (M4 pending).
   await expect(page.locator('.diag--error')).toHaveCount(0);
   await expect(page.locator('.diag--warning')).toHaveCount(0);
 
