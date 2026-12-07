@@ -50,6 +50,22 @@ Tick a box in the same PR that delivers it.
 - [ ] Project folder (YAML + STL + PPM)
 - [ ] Add / remove / duplicate entities, instantiate templates
 - [ ] Distance measurement, screenshots
+- [ ] Rendering for large heliostat fields: one double-sided mesh per object
+      (front/back colour from `gl_FrontFacing`, inverted since Solstice's
+      front is clockwise) and instancing of shared geometries (aliases,
+      templates)
+
+## Phones and tablets (cross-cutting)
+The UI must work on a smartphone (reference: iPhone 16 Pro) and a tablet, not
+only on laptop and desktop screens.
+- [ ] Focus mode: hide the text panes (tree, properties/YAML) or the 3D view
+      entirely, to give the whole screen to the other
+- [ ] 3D view on a phone: overlays and the diagnostics list must not cover
+      the scene (today they hide about half of it on an iPhone)
+- [ ] Touch: orbit/pan/zoom gestures, tap to select, controls sized for
+      fingers
+- [ ] Playwright smoke test on phone and tablet viewports (iPhone 16 Pro,
+      iPad)
 
 ## Later
 - [ ] Compare with `solstice -g` OBJ dumps

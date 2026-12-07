@@ -31,13 +31,6 @@ and compare the OBJ to our meshes (see `.claude/skills/verify-geometry`).
 Prose: m⁻¹. Grammar and parser: bounded to `[0, 1]`. Is the bound a
 deliberate sanity limit or a copy-paste from reflectivity? Ask upstream.
 
-### Q5 — Relative STL / PPM paths
-Passed verbatim to the loaders → relative to the CWD of `solstice`, not the
-YAML file. The tool follows Solstice: it resolves against a user-chosen *run
-folder* that stands for the CWD (default: the folder the user opened), with
-no file-name fallback. Open point: is the opened folder the right default, or
-do users mostly run Solstice from the YAML's folder?
-
 ### Q6 — `primary` semantics beyond validation
 Required iff the entity holds a geometry. The parser carries a FIXME about a
 future `NONE/FRONT/BACK/FRONT_AND_BACK` qualifier. Visual cue only in the tool
@@ -86,3 +79,7 @@ does not implement merge keys; likely rejected as an unknown key.
 - **Top-level order** — free; exactly one sun, at most one atmosphere. [PARSER]
 - **Empty entities** — valid (grouping nodes); `primary` forbidden there. [PARSER]
 - **Transform keys** — `translation` and `rotation` are each optional. [PARSER]
+- **Q5 — Relative STL / PPM paths** — Solstice passes them verbatim to the
+  loaders, so they are relative to its CWD. The tool resolves them from a
+  user-chosen *run folder* standing for the CWD, with no file-name fallback.
+  Default: the YAML file's folder (maintainer's decision).

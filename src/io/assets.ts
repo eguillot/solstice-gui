@@ -6,8 +6,7 @@
  * loader, so a relative path is resolved against the working directory of
  * the `solstice` process (OPEN_QUESTIONS Q5). A browser has no working
  * directory: the caller picks a *run folder* among the opened files, which
- * plays that role (default: the root of the selection, as if Solstice were
- * launched from the opened folder). There is no fallback (no file-name
+ * plays that role (default: the YAML file's folder). There is no fallback (no file-name
  * guessing): a path Solstice would not find is reported as not found.
  */
 export type AssetFiles = ReadonlyMap<string, Blob>;
@@ -58,22 +57,11 @@ export function folders(keys: Iterable<string>): string[] {
 }
 
 /**
- * Default run folder: the deepest folder containing every opened file, i.e.
- * the folder the user opened (`webkitdirectory` keys start with its name),
- * or `''` for a flat multi-file selection.
+ * Default run folder: the YAML file's folder, i.e. as if `solstice` were run
+ * from there (OPEN_QUESTIONS Q5, decided by the maintainer).
  */
-export function defaultRunDir(keys: Iterable<string>): string {
-  let common: string[] | undefined;
-  for (const k of keys) {
-    const parts = dirname(k).split('/').filter(Boolean);
-    if (!common) common = parts;
-    else {
-      let i = 0;
-      while (i < common.length && i < parts.length && common[i] === parts[i]) i++;
-      common = common.slice(0, i);
-    }
-  }
-  return (common ?? []).join('/');
+export function defaultRunDir(yamlPath: string): string {
+  return dirname(yamlPath);
 }
 
 /** Resolve `ref` (as written in the YAML) as Solstice would if run from `runDir`. */
