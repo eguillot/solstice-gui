@@ -29,7 +29,7 @@ Tick a box in the same PR that delivers it.
 - [x] Playwright smoke test (ADR 0004)
 
 ## M2 — Clipped surfaces
-- [ ] 2D clip engine (AND/SUB, circles, polygons) + area tests
+- [x] 2D clip engine (AND/SUB, circles, polygons) + area tests — port of the solver's sheet clipping (ADR 0005)
 - [ ] Grid-refined triangulation lifted onto quadrics
 - [ ] plane, parabol, parabolic-cylinder, hemisphere, hyperbol
 - [ ] Anchors displayed and selectable
