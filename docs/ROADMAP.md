@@ -32,7 +32,7 @@ Tick a box in the same PR that delivers it.
 - [x] 2D clip engine (AND/SUB, circles, polygons) + area tests — port of the solver's sheet clipping (ADR 0005)
 - [x] Grid-refined triangulation lifted onto quadrics (solver's grid and automatic slices)
 - [x] plane, parabol, parabolic-cylinder, hyperbol
-- [ ] hemisphere (Star-3DUT disc sheet)
+- [x] hemisphere (Star-3DUT disc sheet)
 - [ ] Anchors displayed and selectable
 
 ## M3 — Editing
@@ -51,6 +51,8 @@ Tick a box in the same PR that delivers it.
 - [ ] Project folder (YAML + STL + PPM)
 - [ ] Add / remove / duplicate entities, instantiate templates
 - [ ] Distance measurement, screenshots
+- [ ] Report the upstream findings to Méso-Star (D10, D11, hemisphere disc
+      return code — see OPEN_QUESTIONS)
 - [ ] Mesh quadrics in a Web Worker (clipping runs on the main thread today;
       the display cell cap keeps it bounded)
 - [ ] Rendering for large heliostat fields: one double-sided mesh per object

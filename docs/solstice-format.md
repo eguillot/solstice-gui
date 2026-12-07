@@ -165,14 +165,17 @@ the surface (`z = f(x, y)`) and applies the shape transform.
   "infinite or null punched surface".
 - Sheet of `hemisphere`: the Star-3DUT hemisphere mesh (`slices` × `slices`)
   projected on {X, Y}, of radius `r = min(radius, max |AND vertex|)` (`radius`
-  when there is no clip or no `AND` contour).
+  when there is no clip or no `AND` contour). That radius must be positive:
+  `AND` contours whose vertices all sit at the origin give an empty disc
+  (the tool reports an error). [SSOL `build_triangulated_disk`]
 
 - The smaller side of the AND bounds must exceed 1e-6, otherwise
   `build_triangulated_plane` fails (`eq_eps(size_min, 0, 1e-6)`). [SSOL]
 
 The tool draws quadrics with this pipeline (`src/geometry/shapes/quadric.ts`).
 For display it caps the grid at 100 000 **cells**, lowering `slices` as needed
-(an info diagnostic says so): with elongated bounds the cell count is
+(an info diagnostic says so; a hemisphere disc of `n` slices counts as `n²`
+cells, about `2n²` triangles like a grid): with elongated bounds the cell count is
 `slices² × long/short side`, e.g. 6.5 M cells for a 100 × 1 trough at 256
 slices. Solstice itself has no cap.
 
@@ -190,10 +193,11 @@ down to 1, and always set (default 1). [PARSER `parse_plane`]
 |---|---|---|---|
 | `radius` | real | `]0, INF)` | required |
 | `clip` | polyclip list | — | optional |
-| `slices` | int | `[4, 4096]` | **TODO(verify)** |
+| `slices` | int | `[4, 4096]` | auto |
 
 `x² + y² + (z − radius)² = radius²`, minimum at the origin (the bowl opens
-toward +Z). `slices` = divisions along Z.
+toward +Z). `slices` = divisions of the disc sheet (below); unset (the parser
+stores −1) means automatic. [PARSER `solparser_shape_hemisphere_init`]
 
 #### parabol
 | Param | Type | Bounds | Default |

@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { circleContour, signedArea, type Polyclip } from '../../src/geometry/clip/polyclip';
-import { sheetArea } from '../../src/geometry/clip/sheet';
+import { sheetArea, triangulatedDisk } from '../../src/geometry/clip/sheet';
 import { boundingBox } from '../../src/geometry/mesh';
 import {
   autoSlices,
+  capDiscSlices,
   capSlices,
   gridCells,
+  hemisphereDisc,
   meshQuadric,
   quadricZ,
   type QuadricSurface,
@@ -140,6 +142,73 @@ describe('errors', () => {
         clips: [{ operation: 'SUB', contour: circleContour(1, [0, 0], 8) }],
       }),
     ).toThrow('infinite or null punched surface');
+  });
+});
+
+describe('hemisphere (spec: solstice-format.md#hemisphere)', () => {
+  const surface: QuadricSurface = { kind: 'hemisphere', radius: 2 };
+  it('projects the Star-3DUT hemisphere: n² ring vertices + pole, 2n(n−1) + n triangles', () => {
+    const s = triangulatedDisk(1, 6);
+    expect(s.coords.length / 2).toBe(37);
+    expect(s.indices.length / 3).toBe(2 * 6 * 5 + 6);
+    // Rim ring (φ = 0) at the full radius, θ from −π; pole last.
+    expect(Math.hypot(s.coords[0]!, s.coords[1]!)).toBeCloseTo(1, 12);
+    expect(s.coords[0]).toBeCloseTo(-1, 12);
+    expect([s.coords[72], s.coords[73]]).toEqual([0, 0]);
+  });
+  it('puts every vertex on the bowl x² + y² + (z − R)² = R², minimum at the origin', () => {
+    const { verts } = allVertices(surface, []);
+    for (const [x, y, z] of verts) expect(x * x + y * y + (z - 2) ** 2).toBeCloseTo(4, 5);
+    expect(quadricZ(surface)(0, 0)).toBe(0);
+    expect(quadricZ(surface)(5, 0)).toBe(2); // beyond the rim
+  });
+  it('defaults to floor(5.5 + 11·r/R) slices, r = min(R, max |AND vertex|)', () => {
+    expect(hemisphereDisc(2, [])).toEqual({ r: 2, slices: 16 });
+    expect(hemisphereDisc(2, [{ operation: 'AND', contour: circleContour(1, [0, 0], 8) }])).toEqual(
+      {
+        r: 1,
+        slices: 11,
+      },
+    );
+    expect(hemisphereDisc(2, [square(5)]).r).toBe(2);
+    expect(hemisphereDisc(2, [{ operation: 'SUB', contour: circleContour(1, [0, 0], 8) }]).r).toBe(
+      2,
+    );
+    expect(meshQuadric({ surface, clips: [] }).mesh.indices.length / 3).toBe(2 * 16 * 15 + 16);
+  });
+  it('accepts SUB-only clips: the disc minus the hole', () => {
+    const hole = circleContour(0.5, [0, 0], 16);
+    const { mesh, verts } = allVertices(surface, [{ operation: 'SUB', contour: hole }], 12);
+    const xy = {
+      coords: Float64Array.from(verts.flatMap(([x, y]) => [x, y])),
+      indices: mesh.indices,
+    };
+    expect(sheetArea(xy)).toBeCloseTo(sheetArea(triangulatedDisk(2, 12)) - signedArea(hole), 5);
+  });
+  it('faces +Z (inside of the bowl), with or without clips', () => {
+    for (const clips of [[], [square(1)]]) {
+      const { mesh } = allVertices(surface, clips, 8);
+      expect(triangles(mesh).every((t) => ccwNormal(t)[2] < 0)).toBe(true);
+    }
+  });
+  it('caps the disc at n² ≤ maxCells, at least 4 slices', () => {
+    expect(capDiscSlices(16, 100_000)).toBe(16);
+    expect(capDiscSlices(4096, 100_000)).toBe(316);
+    expect(capDiscSlices(100, 1)).toBe(4);
+    const r = meshQuadric({ surface, clips: [], slices: 400 }, 10_000);
+    expect([r.slices, r.drawnSlices]).toEqual([400, 100]);
+    expect(r.mesh.indices.length / 3).toBe(2 * 100 * 99 + 100);
+  });
+  it('throws on a null disc radius (AND contours at the origin)', () => {
+    const point: Polyclip = {
+      operation: 'AND',
+      contour: [
+        [0, 0],
+        [0, 0],
+        [0, 0],
+      ],
+    };
+    expect(() => meshQuadric({ surface, clips: [point] })).toThrow('null hemisphere disc radius');
   });
 });
 

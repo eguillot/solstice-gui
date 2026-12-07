@@ -96,13 +96,14 @@ describe('buildSceneModel — validation', () => {
 
 describe('buildSceneModel — quadrics example', () => {
   const m = model(readExample('quadrics.yaml'));
-  it('validates the four quadrics without diagnostics', () => {
+  it('validates the five quadrics without diagnostics', () => {
     expect(m.diagnostics).toEqual([]);
     expect(m.roots.map((e) => e.objects[0]!.params?.shape)).toEqual([
       'plane',
       'parabol',
       'parabolic-cylinder',
       'hyperbol',
+      'hemisphere',
     ]);
     expect(m.roots.every((e) => e.objects[0]!.clips!.length > 0)).toBe(true);
   });

@@ -173,3 +173,32 @@ describe('quadric params (spec: solstice-format.md#quadrics-common-rules)', () =
     expect(r.clips).toHaveLength(16);
   });
 });
+
+describe('hemisphere params (spec: solstice-format.md#hemisphere)', () => {
+  it('radius > 0 required; clip optional; slices unset = automatic, in [4, 4096]', () => {
+    const r = read('hemisphere', '{radius: 2}');
+    expect(r.diagnostics).toEqual([]);
+    expect(r.values).toEqual({ radius: 2 });
+    expect(r.clips).toBeUndefined();
+    expect(errors(read('hemisphere', '{}'))).toEqual([
+      'hemisphere: missing required parameter `radius`',
+    ]);
+    expect(errors(read('hemisphere', '{radius: 1, slices: 3}'))).toEqual([
+      'hemisphere: `slices` = 3 is out of [4, 4096]',
+    ]);
+  });
+  it('accepts SUB-only clips (the sheet is a disc, not the AND bounds)', () => {
+    const r = read('hemisphere', '{radius: 1, clip: [{operation: SUB, circle: {radius: 0.2}}]}');
+    expect(r.diagnostics).toEqual([]);
+    expect(r.clips).toHaveLength(1);
+  });
+  it('rejects AND contours giving a null disc radius (all vertices at the origin)', () => {
+    const r = read(
+      'hemisphere',
+      '{radius: 1, clip: [{operation: AND, vertices: [[0, 0], [0, 0], [0, 0]]}]}',
+    );
+    expect(errors(r)).toContain(
+      'hemisphere: the AND contours give a null disc radius: Solstice cannot mesh it',
+    );
+  });
+});

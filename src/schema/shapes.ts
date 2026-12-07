@@ -1,5 +1,11 @@
 import type { Document, YAMLMap } from 'yaml';
-import { andBounds, CLIP_RANGE, TOOL_CLIP_RANGE, type Polyclip } from '../geometry/clip/polyclip';
+import {
+  andBounds,
+  andRadius,
+  CLIP_RANGE,
+  TOOL_CLIP_RANGE,
+  type Polyclip,
+} from '../geometry/clip/polyclip';
 import { getValue, nodeRange } from '../yaml/nodes';
 import { readClips } from './clip';
 import { asMap, readParams, type ParamSchema, type ReadResult } from './params';
@@ -61,13 +67,20 @@ export const HYPERBOL: ParamSchema = {
   slices: { ...QUADRIC_SLICES, spec: 'hyperbol' },
 };
 
+/** spec: solstice-format.md#hemisphere — `clip` optional, `slices` unset = automatic. */
+export const HEMISPHERE: ParamSchema = {
+  radius: { type: 'real', required: true, min: POSITIVE, spec: 'hemisphere' },
+  clip: { type: 'external', spec: 'clip' },
+  slices: { ...QUADRIC_SLICES, spec: 'hemisphere' },
+};
+
 /** spec: solstice-format.md#hyperbol — `focals` mapping. */
 export const FOCALS: ParamSchema = {
   real: { type: 'real', required: true, min: POSITIVE, spec: 'hyperbol' },
   image: { type: 'real', required: true, min: POSITIVE, spec: 'hyperbol' },
 };
 
-/** Shapes rendered so far. `hemisphere` arrives with its own mesher. */
+/** Shapes the tool validates and draws. */
 export const SHAPE_SCHEMAS = {
   cuboid: CUBOID,
   cylinder: CYLINDER,
@@ -77,9 +90,16 @@ export const SHAPE_SCHEMAS = {
   parabol: PARABOL,
   'parabolic-cylinder': PARABOLIC_CYLINDER,
   hyperbol: HYPERBOL,
+  hemisphere: HEMISPHERE,
 } as const;
 
-export const QUADRICS = ['plane', 'parabol', 'parabolic-cylinder', 'hyperbol'] as const;
+export const QUADRICS = [
+  'plane',
+  'parabol',
+  'parabolic-cylinder',
+  'hyperbol',
+  'hemisphere',
+] as const;
 export type QuadricShape = (typeof QUADRICS)[number];
 export const isQuadric = (s: string): s is QuadricShape =>
   (QUADRICS as readonly string[]).includes(s);
@@ -139,19 +159,27 @@ function readQuadric(doc: Document, shape: QuadricShape, map: YAMLMap, result: S
     const range = nodeRange(rawClip);
     result.diagnostics.push(range ? { ...d, range } : d);
   };
-  // spec: solstice-format.md#quadrics-common-rules — sheet over the AND bounds,
-  // whose smaller side must exceed 1e-6 (`build_triangulated_plane`).
-  const bounds = andBounds(c.clips);
-  if (!bounds) {
-    report(
-      'error',
-      'infinite or null punched surface: the clip list needs an AND contour with a non-empty area',
-    );
-  } else if (
-    Math.min(bounds.upper[0] - bounds.lower[0], bounds.upper[1] - bounds.lower[1]) <=
-    MIN_BOUNDS_SIZE
-  ) {
-    report('error', 'the AND contours are too thin (≤ 1e-6 across): Solstice cannot mesh them');
+  if (shape === 'hemisphere') {
+    // spec: solstice-format.md#hemisphere — disc of radius min(R, max |AND vertex|);
+    // the solver needs it > 0 (`build_triangulated_disk`).
+    if (!(andRadius(c.clips) > 0)) {
+      report('error', 'the AND contours give a null disc radius: Solstice cannot mesh it');
+    }
+  } else {
+    // spec: solstice-format.md#quadrics-common-rules — sheet over the AND bounds,
+    // whose smaller side must exceed 1e-6 (`build_triangulated_plane`).
+    const bounds = andBounds(c.clips);
+    if (!bounds) {
+      report(
+        'error',
+        'infinite or null punched surface: the clip list needs an AND contour with a non-empty area',
+      );
+    } else if (
+      Math.min(bounds.upper[0] - bounds.lower[0], bounds.upper[1] - bounds.lower[1]) <=
+      MIN_BOUNDS_SIZE
+    ) {
+      report('error', 'the AND contours are too thin (≤ 1e-6 across): Solstice cannot mesh them');
+    }
   }
   // spec: solstice-format.md#clip — Star-CliPpeR range; the tool's is smaller (D12).
   // A loop, not Math.max(...coords): 16 × 4096 vertices overflow the call stack.

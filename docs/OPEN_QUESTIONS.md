@@ -61,6 +61,15 @@ diverges where noted in [format: divergences](solstice-format.md#divergences-bet
   with its holes (Clipper `PolyTree`).
 - **D11 — non-mapping polyclip accepted**: `parse_polyclip` returns `RES_OK`
   on its "expect a mapping" error path (`res = RES_OK; goto error;`).
+- **Hemisphere disc: ignored return code** — `build_triangulated_disk`
+  ([SSOL] `ssol_shape.c` l. 416-421) does not keep the result of
+  `s3dut_create_hemisphere` (`res` stays `RES_OK`). With a null disc radius
+  (`AND` contours all at the origin) Star-3DUT fails
+  (`s3dut_create_truncated_sphere`: `z_range[0] >= z_range[1]`) and leaves the
+  mesh NULL; `s3dut_mesh_get_data(NULL, …)` then returns `RES_BAD_ARG`, also
+  unchecked, so release builds read `data` uninitialised (undefined
+  behaviour), while debug builds stop on `ASSERT(radius > 0)`. The tool
+  reports an error in that case.
 
 ## Resolved
 

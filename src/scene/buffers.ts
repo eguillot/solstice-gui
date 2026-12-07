@@ -109,7 +109,7 @@ function cachedQuadric(object: SceneObject, surface: QuadricSurface): MeshResult
       severity: 'info',
       message:
         `${object.label}: drawn with ${entry.drawn} slices instead of ${entry.slices} ` +
-        `(display limit: ${MAX_DISPLAY_CELLS.toLocaleString('en')} grid cells).`,
+        `(display limit: ${MAX_DISPLAY_CELLS.toLocaleString('en')} cells).`,
       spec: 'quadrics-common-rules',
     });
   }
@@ -146,6 +146,8 @@ export function meshOf(object: SceneObject): MeshResult {
       return cachedQuadric(object, { kind: 'parabol', focal: n('focal') });
     case 'parabolic-cylinder':
       return cachedQuadric(object, { kind: 'parabolic-cylinder', focal: n('focal') });
+    case 'hemisphere':
+      return cachedQuadric(object, { kind: 'hemisphere', radius: n('radius') });
     case 'hyperbol': {
       const [real, image] = params.focals as number[];
       return real !== undefined && image !== undefined

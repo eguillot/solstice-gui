@@ -1,18 +1,19 @@
 /**
- * Clipped quadrics: plane, parabol, parabolic-cylinder, hyperbol. The 2D
- * sheet over the AND bounds is clipped, then every vertex is lifted onto
- * `z = f(x, y)`. Port of `ssol_punched_surface_setup` [SSOL].
+ * Clipped quadrics: plane, parabol, parabolic-cylinder, hyperbol, hemisphere.
+ * The 2D sheet (grid over the AND bounds, or a disc for the hemisphere) is
+ * clipped, then every vertex is lifted onto `z = f(x, y)`. Port of `ssol_punched_surface_setup` [SSOL].
  * spec: solstice-format.md#quadrics-common-rules
  */
-import { andBounds, type Bounds2, type Polyclip } from '../clip/polyclip';
-import { clipSheet, triangulatedPlane } from '../clip/sheet';
+import { andBounds, andRadius, type Bounds2, type Polyclip } from '../clip/polyclip';
+import { clipSheet, triangulatedDisk, triangulatedPlane, type Sheet } from '../clip/sheet';
 import type { Mesh } from '../mesh';
 
 export type QuadricSurface =
   | { kind: 'plane' }
   | { kind: 'parabol'; focal: number }
   | { kind: 'parabolic-cylinder'; focal: number }
-  | { kind: 'hyperbol'; real: number; image: number };
+  | { kind: 'hyperbol'; real: number; image: number }
+  | { kind: 'hemisphere'; radius: number };
 
 export interface QuadricParams {
   surface: QuadricSurface;
@@ -46,6 +47,15 @@ export function quadricZ(surface: QuadricSurface): (x: number, y: number) => num
       const absB = g * Math.abs(f - 0.5);
       return (x, y) => absB * (Math.sqrt(1 + (x * x + y * y) / a2) - 1);
     }
+    case 'hemisphere': {
+      // spec: solstice-format.md#hemisphere — bowl x² + y² + (z − R)² = R²,
+      // z = R − sqrt(R² − r²), R at and beyond the rim (`hemisphere_z`).
+      const r2max = surface.radius * surface.radius;
+      return (x, y) => {
+        const z2 = r2max - (x * x + y * y);
+        return z2 > 0 ? surface.radius - Math.sqrt(z2) : surface.radius;
+      };
+    }
   }
 }
 
@@ -58,7 +68,10 @@ export function quadricZ(surface: QuadricSurface): (x: number, y: number) => num
  * peaks at `(2, −2)`). Do not "fix" it.
  * spec: solstice-format.md#quadrics-common-rules
  */
-export function autoSlices(surface: QuadricSurface, bounds: Bounds2): number {
+export function autoSlices(
+  surface: Exclude<QuadricSurface, { kind: 'hemisphere' }>,
+  bounds: Bounds2,
+): number {
   if (surface.kind === 'plane') return 1;
   const z = quadricZ(surface);
   const zmax = Math.max(z(...bounds.lower), z(...bounds.upper));
@@ -90,6 +103,16 @@ export function capSlices(bounds: Bounds2, slices: number, maxCells: number): nu
   return s;
 }
 
+/**
+ * Largest disc slice count ≤ `slices` with `n² ≤ maxCells`, but never below
+ * 4, the schema minimum (so `n² > maxCells` when `maxCells < 16`): the disc
+ * counterpart of `capSlices`.
+ */
+export function capDiscSlices(slices: number, maxCells: number): number {
+  if (slices * slices <= maxCells) return slices;
+  return Math.max(4, Math.floor(Math.sqrt(maxCells)));
+}
+
 export interface QuadricMesh {
   mesh: Mesh;
   /** Slices the solver would use (`slices` or automatic). */
@@ -101,24 +124,55 @@ export interface QuadricMesh {
 }
 
 /**
+ * Hemisphere disc radius `min(radius, max |AND vertex|)` and default slices
+ * `floor(5.5 + 11·r/radius)`. Port of `ssol_punched_surface_setup` /
+ * `hemisphere_compute_slices_count`. spec: solstice-format.md#quadrics-common-rules
+ */
+export function hemisphereDisc(radius: number, clips: readonly Polyclip[]) {
+  const r = Math.min(andRadius(clips), radius);
+  return { r, slices: Math.floor(5.5 + (11 * r) / radius) };
+}
+
+/**
  * Mesh of a clipped quadric in its local frame, front side (+Z) clockwise.
- * `maxCells` caps the grid for display (the solver has no such cap).
- * Throws when the AND bounds are empty ("infinite or null punched surface")
- * or too thin; the schema reports those cases beforehand.
+ * `maxCells` caps the sheet for display (the solver has no such cap): grid
+ * cells for the plane, `n²` for an `n`-slice disc (about `2n²` triangles,
+ * like a grid of `n²` cells).
+ * Throws when the AND bounds are empty ("infinite or null punched surface",
+ * not for the hemisphere) or too thin, or when the hemisphere disc has a null
+ * radius; the schema reports those cases beforehand.
  */
 export function meshQuadric(p: QuadricParams, maxCells = Infinity): QuadricMesh {
-  const bounds = andBounds(p.clips);
-  if (!bounds) throw new Error('infinite or null punched surface');
-  const slices = p.slices ?? autoSlices(p.surface, bounds);
-  const drawnSlices = capSlices(bounds, slices, maxCells);
-  const sheet = clipSheet(triangulatedPlane(bounds, drawnSlices), p.clips);
+  let sheet: Sheet;
+  let slices: number;
+  let drawnSlices: number;
+  if (p.surface.kind === 'hemisphere') {
+    const disc = hemisphereDisc(p.surface.radius, p.clips);
+    if (!(disc.r > 0)) throw new Error('null hemisphere disc radius');
+    slices = p.slices ?? disc.slices;
+    drawnSlices = capDiscSlices(slices, maxCells);
+    sheet = triangulatedDisk(disc.r, drawnSlices);
+  } else {
+    const bounds = andBounds(p.clips);
+    if (!bounds) throw new Error('infinite or null punched surface');
+    slices = p.slices ?? autoSlices(p.surface, bounds);
+    drawnSlices = capSlices(bounds, slices, maxCells);
+    sheet = triangulatedPlane(bounds, drawnSlices);
+  }
+  // No polyclip, no clipping (hemisphere only): keep the exact disc.
+  const clipped = p.clips.length > 0 ? clipSheet(sheet, p.clips) : { ...sheet, uncut: [] };
   const z = quadricZ(p.surface);
-  const n = sheet.coords.length / 2;
+  const n = clipped.coords.length / 2;
   const positions = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) {
-    const x = sheet.coords[2 * i] ?? 0;
-    const y = sheet.coords[2 * i + 1] ?? 0;
+    const x = clipped.coords[2 * i] ?? 0;
+    const y = clipped.coords[2 * i + 1] ?? 0;
     positions.set([x, y, z(x, y)], 3 * i);
   }
-  return { mesh: { positions, indices: sheet.indices }, slices, drawnSlices, uncut: sheet.uncut };
+  return {
+    mesh: { positions, indices: clipped.indices },
+    slices,
+    drawnSlices,
+    uncut: clipped.uncut,
+  };
 }
