@@ -165,4 +165,11 @@ describe('quadric params (spec: solstice-format.md#quadrics-common-rules)', () =
       'plane: clip coordinates must stay within ±2^40',
     ]);
   });
+  it('accepts the largest valid clip list: 16 circles of 4096 segments (review #8)', () => {
+    const circle = '{operation: AND, circle: {radius: 1, segments: 4096}}';
+    const flow = `{clip: [${Array(16).fill(circle).join(', ')}]}`;
+    const r = read('plane', flow);
+    expect(r.diagnostics).toEqual([]);
+    expect(r.clips).toHaveLength(16);
+  });
 });
