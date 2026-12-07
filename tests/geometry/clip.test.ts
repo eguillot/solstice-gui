@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  andBounds,
+  andRadius,
   circleContour,
   isSelfIntersecting,
   signedArea,
@@ -7,8 +9,6 @@ import {
   type Vec2,
 } from '../../src/geometry/clip/polyclip';
 import {
-  andBounds,
-  andRadius,
   clipSheet,
   sheetArea,
   triangulatedPlane,

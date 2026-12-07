@@ -93,3 +93,83 @@ describe('diagnostic positions', () => {
     expect(text.slice(start, end)).toBe('-2');
   });
 });
+
+describe('quadric params (spec: solstice-format.md#quadrics-common-rules)', () => {
+  const AND = '{operation: AND, circle: {radius: 1}}';
+  it('plane: clip required, slices defaults to 1 in [1, 4096]', () => {
+    const r = read('plane', `{clip: [${AND}]}`);
+    expect(r.diagnostics).toEqual([]);
+    expect(r.values).toEqual({ slices: 1 });
+    expect(r.clips).toHaveLength(1);
+    expect(errors(read('plane', '{}'))).toEqual(['plane: missing required parameter `clip`']);
+    expect(errors(read('plane', `{clip: [${AND}], slices: 0}`))).toEqual([
+      'plane: `slices` = 0 is out of [1, 4096]',
+    ]);
+  });
+  it('parabol: focal > 0, slices unset means automatic, in [4, 4096]', () => {
+    expect(read('parabol', `{focal: 2, clip: [${AND}]}`).values).toEqual({ focal: 2 });
+    expect(errors(read('parabol', `{focal: 0, clip: [${AND}]}`))).toEqual([
+      'parabol: `focal` = 0 is out of ]0, INF)',
+    ]);
+    expect(errors(read('parabol', `{focal: 1, clip: [${AND}], slices: 3}`))).toEqual([
+      'parabol: `slices` = 3 is out of [4, 4096]',
+    ]);
+  });
+  it('parabolic-cylinder: focal and clip required', () => {
+    expect(errors(read('parabolic-cylinder', '{}'))).toEqual([
+      'parabolic-cylinder: missing required parameter `focal`',
+      'parabolic-cylinder: missing required parameter `clip`',
+    ]);
+  });
+  it('hyperbol: focals.real and focals.image > 0', () => {
+    const r = read('hyperbol', `{focals: {real: 3, image: 1}, clip: [${AND}]}`);
+    expect(r.diagnostics).toEqual([]);
+    expect(r.values).toEqual({ focals: [3, 1] });
+    expect(errors(read('hyperbol', `{focals: {real: 3}, clip: [${AND}]}`))).toEqual([
+      'hyperbol focals: missing required parameter `image`',
+    ]);
+    expect(errors(read('hyperbol', `{focals: {real: 3, image: 0}, clip: [${AND}]}`))).toEqual([
+      'hyperbol focals: `image` = 0 is out of ]0, INF)',
+    ]);
+  });
+  it('rejects a clip list made of SUB only (infinite or null punched surface)', () => {
+    expect(errors(read('plane', '{clip: [{operation: SUB, circle: {radius: 1}}]}'))).toEqual([
+      'plane: infinite or null punched surface: the clip list needs an AND contour with a non-empty area',
+    ]);
+  });
+  it('reports clip errors with the shape name', () => {
+    expect(errors(read('plane', '{clip: [{operation: XOR, circle: {radius: 1}}]}'))).toEqual([
+      'plane: clip[0]: `operation` must be AND or SUB',
+    ]);
+  });
+  it('rejects AND bounds thinner than 1e-6 (build_triangulated_plane)', () => {
+    expect(
+      errors(
+        read('plane', '{clip: [{operation: AND, vertices: [[0,0],[1,0],[1,1e-7],[0,1e-7]]}]}'),
+      ),
+    ).toEqual(['plane: the AND contours are too thin (≤ 1e-6 across): Solstice cannot mesh them']);
+    expect(
+      read('plane', '{clip: [{operation: AND, vertices: [[0,0],[1,0],[1,1e-5],[0,1e-5]]}]}')
+        .diagnostics,
+    ).toEqual([]);
+  });
+  it('warns and does not draw beyond the tool range ±2^33 (D12)', () => {
+    const r = read('plane', '{clip: [{operation: AND, circle: {radius: 1e10}}]}');
+    expect(r.diagnostics.map((d) => [d.severity, d.message])).toEqual([
+      ['warning', 'plane: not drawn: clip coordinates beyond ±2^33, the tool limit (D12)'],
+    ]);
+    expect(r.notDrawable).toBe(true);
+  });
+  it('rejects coordinates beyond Star-CliPpeR range', () => {
+    expect(errors(read('plane', '{clip: [{operation: AND, circle: {radius: 2e12}}]}'))).toEqual([
+      'plane: clip coordinates must stay within ±2^40',
+    ]);
+  });
+  it('accepts the largest valid clip list: 16 circles of 4096 segments (review #8)', () => {
+    const circle = '{operation: AND, circle: {radius: 1, segments: 4096}}';
+    const flow = `{clip: [${Array(16).fill(circle).join(', ')}]}`;
+    const r = read('plane', flow);
+    expect(r.diagnostics).toEqual([]);
+    expect(r.clips).toHaveLength(16);
+  });
+});

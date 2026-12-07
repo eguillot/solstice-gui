@@ -30,8 +30,9 @@ Tick a box in the same PR that delivers it.
 
 ## M2 — Clipped surfaces
 - [x] 2D clip engine (AND/SUB, circles, polygons) + area tests — port of the solver's sheet clipping (ADR 0005)
-- [ ] Grid-refined triangulation lifted onto quadrics
-- [ ] plane, parabol, parabolic-cylinder, hemisphere, hyperbol
+- [x] Grid-refined triangulation lifted onto quadrics (solver's grid and automatic slices)
+- [x] plane, parabol, parabolic-cylinder, hyperbol
+- [ ] hemisphere (Star-3DUT disc sheet)
 - [ ] Anchors displayed and selectable
 
 ## M3 — Editing
@@ -50,6 +51,8 @@ Tick a box in the same PR that delivers it.
 - [ ] Project folder (YAML + STL + PPM)
 - [ ] Add / remove / duplicate entities, instantiate templates
 - [ ] Distance measurement, screenshots
+- [ ] Mesh quadrics in a Web Worker (clipping runs on the main thread today;
+      the display cell cap keeps it bounded)
 - [ ] Rendering for large heliostat fields: one double-sided mesh per object
       (front/back colour from `gl_FrontFacing`, inverted since Solstice's
       front is clockwise) and instancing of shared geometries (aliases,

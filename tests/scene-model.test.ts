@@ -42,7 +42,8 @@ describe('buildSceneModel — heliostat example', () => {
   it('reads double-sided materials through aliases', () => {
     const facet = find(m.roots, 'reflector')!.objects[0]!;
     expect(facet.shape).toBe('plane');
-    expect(facet.params).toBeUndefined(); // M2
+    expect(facet.params).toEqual({ shape: 'plane', slices: 1 });
+    expect(facet.clips?.map((c) => c.operation)).toEqual(['AND']);
     expect([facet.front, facet.back]).toEqual(['mirror', 'matte']);
   });
 
@@ -56,9 +57,8 @@ describe('buildSceneModel — heliostat example', () => {
     expect(applyToPoint(tower.objects[0]!.transform, [0, 0, -20])).toEqual([0, 0, 0]);
   });
 
-  it('reports unrendered shapes and pivots as info', () => {
+  it('reports pivots as info', () => {
     expect(m.diagnostics.map((d) => [d.severity, d.message])).toEqual([
-      ['info', 'Not rendered yet (clipped surfaces arrive in M2): plane ×3.'],
       [
         'info',
         '2 pivot(s) shown in their rest orientation: pivot solving needs the sun direction (M4).',
@@ -91,5 +91,19 @@ describe('buildSceneModel — validation', () => {
 
   it('does not loop on a self-referencing template', () => {
     expect(() => model('- entity: &t\n    name: a\n    children: [*t]\n')).not.toThrow();
+  });
+});
+
+describe('buildSceneModel — quadrics example', () => {
+  const m = model(readExample('quadrics.yaml'));
+  it('validates the four quadrics without diagnostics', () => {
+    expect(m.diagnostics).toEqual([]);
+    expect(m.roots.map((e) => e.objects[0]!.params?.shape)).toEqual([
+      'plane',
+      'parabol',
+      'parabolic-cylinder',
+      'hyperbol',
+    ]);
+    expect(m.roots.every((e) => e.objects[0]!.clips!.length > 0)).toBe(true);
   });
 });

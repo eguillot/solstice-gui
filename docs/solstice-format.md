@@ -167,13 +167,23 @@ the surface (`z = f(x, y)`) and applies the shape transform.
   projected on {X, Y}, of radius `r = min(radius, max |AND vertex|)` (`radius`
   when there is no clip or no `AND` contour).
 
+- The smaller side of the AND bounds must exceed 1e-6, otherwise
+  `build_triangulated_plane` fails (`eq_eps(size_min, 0, 1e-6)`). [SSOL]
+
+The tool draws quadrics with this pipeline (`src/geometry/shapes/quadric.ts`).
+For display it caps the grid at 100 000 **cells**, lowering `slices` as needed
+(an info diagnostic says so): with elongated bounds the cell count is
+`slices² × long/short side`, e.g. 6.5 M cells for a 100 × 1 trough at 256
+slices. Solstice itself has no cap.
+
 #### plane
 | Param | Type | Bounds | Default |
 |---|---|---|---|
 | `clip` | polyclip list | — | required |
 | `slices` | int | `[1, 4096]` | 1 |
 
-Surface `z = 0`, normal +Z.
+Surface `z = 0`, normal +Z. `slices` is the only quadric parameter allowed
+down to 1, and always set (default 1). [PARSER `parse_plane`]
 
 #### hemisphere
 | Param | Type | Bounds | Default |
@@ -477,6 +487,6 @@ counter-clockwise order appears tinted from outside.
 | D7 | STL / PPM relative paths | not specified | relative to the process CWD | resolve against a user-chosen run folder (stands for the CWD; default: the YAML's folder) |
 | D8 | Cuboid size bound | `]0, INF]^3` | — | `]0, INF)` |
 | D9 | Normal map on `matte` | grammar allows it | — | allow |
-| D10 | Hole inside one grid triangle | — | [SCPR] `register_paths` triangulates each Clipper output path on its own: for a contour lying strictly inside one triangle of the sheet, the outer triangle is kept and the hole path is triangulated as a filled polygon, so the area is **covered twice** (a 3-vertex hole with reversed orientation). Rays hit the surface there: **the hole does not exist in Solstice** | draw the hole and **warn** that Solstice does not cut it (raise `slices`) |
+| D10 | Hole inside one grid triangle | — | [SCPR] `register_paths` triangulates each Clipper output path on its own: for a contour lying strictly inside one triangle of the sheet, the outer triangle is kept and the hole path is triangulated as a filled polygon, so the area is **covered twice** (a 3-vertex hole with reversed orientation). Rays hit the surface there: **the hole does not exist in Solstice** | draw the hole and **warn** that Solstice does not cut it (raise `slices`). Under the display cap the drawn grid is coarser than the solver's, so the check is not conclusive: an info says so instead |
 | D11 | Polyclip that is not a mapping | — | [PARSER] `parse_polyclip` logs an error but returns success | error |
 | D12 | Clip coordinate range | — | [SCPR] accepts up to ±2⁴⁰ | the tool clips up to ±2³³ (clipper2-ts uses JS numbers, safe to 2⁵³ once scaled by 2²⁰); beyond, it warns and does not draw |

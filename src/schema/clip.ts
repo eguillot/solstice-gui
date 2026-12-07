@@ -96,7 +96,10 @@ export function readClips(doc: Document, raw: unknown, context: string): ClipRes
         );
       }
     }
-    if (contour && (op === 'AND' || op === 'SUB')) clips.push({ operation: op, contour });
+    if (contour && (op === 'AND' || op === 'SUB')) {
+      const range = nodeRange(map);
+      clips.push(range ? { operation: op, contour, range } : { operation: op, contour });
+    }
   });
   return { clips, diagnostics };
 }

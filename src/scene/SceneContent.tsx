@@ -21,17 +21,26 @@ function ObjectMesh({ object, showBack }: { object: SceneObject; showBack: boole
     object.params?.shape === 'stl' ? s.file?.stl.get(String(object.params.path)) : undefined,
   );
 
-  const geometry: BufferGeometry | undefined = useMemo(() => {
-    if (!object.params) return undefined;
-    const mesh =
-      object.params.shape === 'stl'
-        ? stl?.status === 'ok'
-          ? stl.mesh
-          : undefined
-        : meshOf(object.params);
-    return mesh ? toBufferGeometry(mesh) : undefined;
-  }, [object.params, stl]);
+  const report = useAppStore((s) => s.reportMeshDiagnostics);
+  const { params, clips } = object;
+  // Depends on the shape only: when M3 rebuilds the model on each edit, the
+  // geometry should be rebuilt for the edited objects only (stable params).
+  const built = useMemo(() => {
+    if (!params) return { diagnostics: [] };
+    if (params.shape === 'stl')
+      return { mesh: stl?.status === 'ok' ? stl.mesh : undefined, diagnostics: [] };
+    return meshOf({ ...object, params, ...(clips ? { clips } : {}) });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `object` identity is not a mesh input
+  }, [params, clips, stl]);
+  const geometry: BufferGeometry | undefined = useMemo(
+    () => (built.mesh ? toBufferGeometry(built.mesh) : undefined),
+    [built],
+  );
   useEffect(() => () => geometry?.dispose(), [geometry]);
+  useEffect(() => {
+    report(object.id, built.diagnostics);
+    return () => report(object.id, []); // removed or re-meshed: drop its diagnostics
+  }, [report, object.id, built]);
 
   const matrix = useMemo(() => toMatrix(object.transform), [object.transform]);
   if (!geometry) return null;

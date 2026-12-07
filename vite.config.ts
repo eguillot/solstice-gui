@@ -6,8 +6,9 @@ import react from '@vitejs/plugin-react';
 export default defineConfig({
   base: './',
   plugins: [react()],
-  // The lazily loaded three.js chunk is ~0.9 MB by nature (ADR 0003).
-  build: { chunkSizeWarningLimit: 1000 },
+  // The lazily loaded 3D chunk is ~1 MB by nature: three.js (ADR 0003) and
+  // clipper2-ts (ADR 0005).
+  build: { chunkSizeWarningLimit: 1100 },
   test: {
     environment: 'node',
     include: ['tests/**/*.test.{ts,tsx}', 'src/**/*.test.{ts,tsx}'],

@@ -27,6 +27,8 @@ export interface OpenFile {
    * root. Defaults to the YAML's folder unless the user pinned one.
    */
   runDir: string;
+  /** Diagnostics found while meshing, by object id (reported by the 3D view). */
+  meshDiagnostics: ReadonlyMap<string, readonly Diagnostic[]>;
   /** STL meshes by path as written in the YAML. */
   stl: ReadonlyMap<string, StlEntry>;
 }
@@ -52,12 +54,18 @@ interface AppState {
   /** Pin the run folder and re-resolve the STL paths. */
   setRunDir: (dir: string) => Promise<void>;
   select: (id: string | null) => void;
+  /** Record the diagnostics of meshing one object (D10 holes, display caps…); applied in batches. */
+  reportMeshDiagnostics: (objectId: string, diagnostics: readonly Diagnostic[]) => void;
 }
 
 const isYaml = (p: string) => /\.ya?ml$/i.test(p);
 const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 
 let generation = 0;
+
+/** Mesh diagnostics waiting to be applied in one store update (see reportMeshDiagnostics). */
+const pendingMeshReports = new Map<string, readonly Diagnostic[]>();
+let flushScheduled = false;
 
 export const useAppStore = create<AppState>((set, get) => {
   async function show(path: string, assets: AssetFiles, runDir: string): Promise<void> {
@@ -92,6 +100,7 @@ export const useAppStore = create<AppState>((set, get) => {
         assets,
         runDir,
         stl,
+        meshDiagnostics: new Map(),
       },
       selection: null,
     });
@@ -137,6 +146,31 @@ export const useAppStore = create<AppState>((set, get) => {
       await show(file.path, file.assets, dir);
     },
     select: (id) => set({ selection: id }),
+    reportMeshDiagnostics: (objectId, diagnostics) => {
+      // Batched: every mesh of a large field reports in the same commit, so
+      // apply them in one update (one map copy) instead of one per instance.
+      pendingMeshReports.set(objectId, diagnostics);
+      if (flushScheduled) return;
+      flushScheduled = true;
+      queueMicrotask(() => {
+        flushScheduled = false;
+        const reports = [...pendingMeshReports];
+        pendingMeshReports.clear();
+        const file = get().file;
+        if (!file) return;
+        let meshDiagnostics: Map<string, readonly Diagnostic[]> | undefined;
+        for (const [id, list] of reports) {
+          const before = (meshDiagnostics ?? file.meshDiagnostics).get(id) ?? [];
+          const same =
+            before.length === list.length && before.every((d, i) => d.message === list[i]?.message);
+          if (same) continue;
+          meshDiagnostics ??= new Map(file.meshDiagnostics);
+          if (list.length > 0) meshDiagnostics.set(id, list);
+          else meshDiagnostics.delete(id);
+        }
+        if (meshDiagnostics) set({ file: { ...file, meshDiagnostics } });
+      });
+    },
   };
 });
 
@@ -174,6 +208,26 @@ function stlDiagnostics(file: OpenFile): Diagnostic[] {
   return out;
 }
 
+/** Mesh diagnostics, once each: template instances repeat the same messages. */
+function meshDiagnostics(file: OpenFile): Diagnostic[] {
+  const seen = new Set<string>();
+  const out: Diagnostic[] = [];
+  for (const list of file.meshDiagnostics.values()) {
+    for (const d of list) {
+      const key = `${d.severity}|${d.message}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(d);
+    }
+  }
+  return out;
+}
+
 export function allDiagnostics(file: OpenFile): Diagnostic[] {
-  return [...file.yaml.diagnostics, ...file.scene.diagnostics, ...stlDiagnostics(file)];
+  return [
+    ...file.yaml.diagnostics,
+    ...file.scene.diagnostics,
+    ...stlDiagnostics(file),
+    ...meshDiagnostics(file),
+  ];
 }

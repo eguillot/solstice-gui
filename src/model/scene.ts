@@ -4,6 +4,7 @@ import { asMap, readParams, type ParamValues } from '../schema/params';
 import { isSupportedShape, readShapeParams, type SupportedShape } from '../schema/shapes';
 import { TRANSFORM } from '../schema/transform';
 import { deref, getScalar, getValue, keysOf } from '../yaml/nodes';
+import type { Polyclip } from '../geometry/clip/polyclip';
 import type { Diagnostic } from '../yaml/types';
 import { MATERIAL_KEYS, SHAPE_KEYS } from './outline';
 
@@ -19,9 +20,13 @@ export type MaterialKind = (typeof MATERIAL_KEYS)[number] | 'unknown';
 
 export interface SceneObject {
   id: string;
+  /** `<entity name> <shape>`, to prefix diagnostics found later (meshing). */
+  label: string;
   shape: string;
   /** Validated parameters when the shape is supported and valid. */
   params?: ParamValues & { shape: SupportedShape };
+  /** Polyclips of a valid quadric. */
+  clips?: readonly Polyclip[];
   /** Solstice front/back material kinds (equal for single-sided materials). */
   front: MaterialKind;
   back: MaterialKind;
@@ -69,7 +74,7 @@ class SceneBuilder {
       const list = [...this.unsupported].map(([s, n]) => `${s} ×${n}`).join(', ');
       this.diagnostics.push({
         severity: 'info',
-        message: `Not rendered yet (clipped surfaces arrive in M2): ${list}.`,
+        message: `Not rendered yet: ${list}.`,
       });
     }
     if (this.pivots > 0) {
@@ -144,6 +149,7 @@ class SceneBuilder {
     const [front, back] = this.materialKinds(getValue(node, 'material'));
     const out: SceneObject = {
       id,
+      label: `${entityName} ${shape}`,
       shape,
       front,
       back,
@@ -164,7 +170,10 @@ class SceneBuilder {
     const r = readShapeParams(this.doc, shape, map);
     r.diagnostics.forEach((d) => (d.message = `${entityName}: ${d.message}`));
     this.diagnostics.push(...r.diagnostics);
-    if (r.diagnostics.length === 0) out.params = { ...r.values, shape };
+    if (!r.notDrawable && !r.diagnostics.some((d) => d.severity === 'error')) {
+      out.params = { ...r.values, shape };
+      if (r.clips) out.clips = r.clips;
+    }
     return out;
   }
 

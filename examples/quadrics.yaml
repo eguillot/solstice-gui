@@ -1,0 +1,55 @@
+# Clipped quadrics (solstice-input(5), SHAPE / Quadric): each surface is
+# cut in its local {X,Y} plane by polyclips applied in order, then lifted
+# onto z = f(x, y). The front side looks toward +Z.
+
+- sun: {dni: 1000}
+
+- material: &mirror
+    front: {mirror: {reflectivity: 0.95, slope_error: 0.001}}
+    back: {matte: {reflectivity: 0.1}}
+
+# Flat facet: a square minus a centred hole, then minus a corner.
+- entity:
+    name: plane
+    primary: 1
+    geometry:
+    - material: *mirror
+      plane:
+        clip:
+        - {operation: AND, vertices: [[-2, -2], [2, -2], [2, 2], [-2, 2]]}
+        - {operation: SUB, circle: {radius: 0.6}}
+        - {operation: SUB, vertices: [[1, 1], [2.5, 1], [2.5, 2.5], [1, 2.5]]}
+
+# Dish: z = (x² + y²) / (4·focal); slices unset → automatic.
+- entity:
+    name: parabol
+    primary: 1
+    transform: {translation: [6, 0, 0]}
+    geometry:
+    - material: *mirror
+      parabol:
+        focal: 2
+        clip: [{operation: AND, circle: {radius: 2, segments: 48}}]
+
+# Trough: z = y² / (4·focal), generatrix along X.
+- entity:
+    name: parabolic-cylinder
+    primary: 1
+    transform: {translation: [12, 0, 0]}
+    geometry:
+    - material: *mirror
+      parabolic-cylinder:
+        focal: 1
+        clip: [{operation: AND, vertices: [[-2, -1.5], [2, -1.5], [2, 1.5], [-2, 1.5]]}]
+
+# Secondary reflector: lower sheet of a hyperboloid, minimum at the origin.
+- entity:
+    name: hyperbol
+    primary: 1
+    transform: {translation: [18, 0, 0]}
+    geometry:
+    - material: *mirror
+      hyperbol:
+        focals: {real: 3, image: 1}
+        clip: [{operation: AND, circle: {radius: 1.5}}]
+        slices: 16
