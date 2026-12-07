@@ -50,6 +50,18 @@ read only the first document? The tool loads the first document and warns.
 Does Solstice resolve `<<:` merge keys or explicit tags (`!!float`)? libyaml
 does not implement merge keys; likely rejected as an unknown key.
 
+## To report upstream (Méso-Star)
+
+Behaviours of Solstice that look like bugs, found while porting. The tool
+diverges where noted in [format: divergences](solstice-format.md#divergences-between-man5-and-the-code).
+
+- **D10 — holes inside one grid triangle are not cut**: Star-CliPpeR
+  `register_paths` triangulates each Clipper output path separately, so a hole
+  path is filled and the area covered twice. Fix: triangulate an outer path
+  with its holes (Clipper `PolyTree`).
+- **D11 — non-mapping polyclip accepted**: `parse_polyclip` returns `RES_OK`
+  on its "expect a mapping" error path (`res = RES_OK; goto error;`).
+
 ## Resolved
 
 - **Q2 — Cylinder vertical extent**: `z ∈ [-h/2, h/2]`. Star-3DUT
