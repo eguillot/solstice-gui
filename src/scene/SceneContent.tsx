@@ -1,10 +1,20 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { BackSide, FrontSide, Matrix4, Vector3, type BufferGeometry, type Mesh } from 'three';
+import {
+  BackSide,
+  FrontSide,
+  Matrix4,
+  MeshBasicMaterial,
+  OctahedronGeometry,
+  Vector3,
+  type BufferGeometry,
+  type Mesh,
+} from 'three';
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import { useAppStore } from '../app/store';
 import { toMatrix4Array, type Mat34 } from '../geometry/transform';
 import type { SceneAnchor, SceneEntity, SceneObject } from '../model/scene';
 import { meshOf, toBufferGeometry } from './buffers';
+import { clickTarget } from './pick';
 import { ANCHOR_COLOR, BACK_TINT, LOOKS, SELECTED } from './materials';
 
 const toMatrix = (m: Mat34) => new Matrix4().fromArray(toMatrix4Array(m));
@@ -47,7 +57,7 @@ function ObjectMesh({ object, showBack }: { object: SceneObject; showBack: boole
 
   const onClick = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation();
-    select(object.id);
+    select(clickTarget(e.intersections, object.id));
   };
   // Solstice front side = clockwise triangles = three.js BackSide.
   const sides = [
@@ -80,6 +90,12 @@ function ObjectMesh({ object, showBack }: { object: SceneObject; showBack: boole
 /** Marker height as a fraction of the distance to the camera (about 10 px). */
 const ANCHOR_SCREEN_SIZE = 0.012;
 const worldPos = new Vector3();
+/** Shared by every marker: a field of 1 000 heliostats has 1 000 anchors. */
+const markerGeometry = new OctahedronGeometry(0.5);
+const markerLook = (color: string) =>
+  new MeshBasicMaterial({ color, depthTest: false, transparent: true });
+const markerMaterial = markerLook(ANCHOR_COLOR);
+const markerSelected = markerLook(SELECTED);
 
 /** Anchor marker: an octahedron of constant screen size, selectable. */
 function AnchorMarker({ anchor }: { anchor: SceneAnchor }) {
@@ -96,6 +112,8 @@ function AnchorMarker({ anchor }: { anchor: SceneAnchor }) {
   return (
     <mesh
       ref={ref}
+      geometry={markerGeometry}
+      material={selected ? markerSelected : markerMaterial}
       position={anchor.position}
       renderOrder={10}
       userData={{ nodeId: anchor.id, anchor: true }}
@@ -103,10 +121,8 @@ function AnchorMarker({ anchor }: { anchor: SceneAnchor }) {
         e.stopPropagation();
         select(anchor.id);
       }}
-    >
-      <octahedronGeometry args={[0.5]} />
-      <meshBasicMaterial color={selected ? SELECTED : ANCHOR_COLOR} depthTest={false} transparent />
-    </mesh>
+      dispose={null} // shared geometry and materials: never disposed with one marker
+    />
   );
 }
 
