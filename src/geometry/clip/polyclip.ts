@@ -72,3 +72,45 @@ export function isSelfIntersecting(contour: readonly Vec2[]): boolean {
   }
   return false;
 }
+
+/** Largest coordinate Star-CliPpeR accepts at precision 6: 2^(46-6). spec: solstice-format.md#clip */
+export const CLIP_RANGE = 2 ** 40;
+
+export interface Bounds2 {
+  lower: Vec2;
+  upper: Vec2;
+}
+
+/**
+ * Bounds of the `AND` contours (`SUB` ones are ignored), or `undefined` when
+ * empty or degenerate — Solstice then fails with "infinite or null punched
+ * surface" (e.g. a clip list made of `SUB` only). Port of
+ * `carvings_compute_aabb` / `aabb_is_degenerated`.
+ */
+export function andBounds(clips: readonly Polyclip[]): Bounds2 | undefined {
+  let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const c of clips) {
+    if (c.operation === 'SUB') continue;
+    for (const [x, y] of c.contour) {
+      x0 = Math.min(x0, x);
+      y0 = Math.min(y0, y);
+      x1 = Math.max(x1, x);
+      y1 = Math.max(y1, y);
+    }
+  }
+  return x0 >= x1 || y0 >= y1 ? undefined : { lower: [x0, y0], upper: [x1, y1] };
+}
+
+/**
+ * Largest distance from the origin of an `AND` vertex; `Infinity` without
+ * clips or `AND` contours. Port of `carvings_compute_radius` (hemisphere).
+ */
+export function andRadius(clips: readonly Polyclip[]): number {
+  if (clips.length === 0) return Infinity;
+  let r2 = -Infinity;
+  for (const c of clips) {
+    if (c.operation === 'SUB') continue;
+    for (const [x, y] of c.contour) r2 = Math.max(r2, x * x + y * y);
+  }
+  return r2 >= 0 ? Math.sqrt(r2) : Infinity;
+}

@@ -1,0 +1,137 @@
+import { describe, expect, it } from 'vitest';
+import { circleContour, signedArea, type Polyclip } from '../../src/geometry/clip/polyclip';
+import { sheetArea } from '../../src/geometry/clip/sheet';
+import { boundingBox } from '../../src/geometry/mesh';
+import {
+  autoSlices,
+  meshQuadric,
+  quadricZ,
+  type QuadricSurface,
+} from '../../src/geometry/shapes/quadric';
+import { ccwNormal, triangles, vertex } from './helpers';
+
+const square = (h: number): Polyclip => ({
+  operation: 'AND',
+  contour: [
+    [-h, -h],
+    [h, -h],
+    [h, h],
+    [-h, h],
+  ],
+});
+
+function allVertices(surface: QuadricSurface, clips: Polyclip[], slices?: number) {
+  const mesh = meshQuadric(slices === undefined ? { surface, clips } : { surface, clips, slices });
+  return {
+    mesh,
+    verts: Array.from({ length: mesh.positions.length / 3 }, (_, i) => vertex(mesh, i)),
+  };
+}
+
+describe('plane (spec: solstice-format.md#plane)', () => {
+  it('lies in z = 0 and covers the clipped area', () => {
+    const disc = circleContour(1, [0, 0], 64);
+    const { mesh, verts } = allVertices(
+      { kind: 'plane' },
+      [{ operation: 'AND', contour: disc }],
+      1,
+    );
+    expect(verts.every((v) => v[2] === 0)).toBe(true);
+    const xy = {
+      coords: Float64Array.from(verts.flatMap(([x, y]) => [x, y])),
+      indices: mesh.indices,
+    };
+    expect(sheetArea(xy)).toBeCloseTo(signedArea(disc), 5);
+  });
+  it('uses 1 slice when unset (two triangles for a square)', () => {
+    expect(meshQuadric({ surface: { kind: 'plane' }, clips: [square(1)] }).indices.length / 3).toBe(
+      2,
+    );
+  });
+});
+
+describe('parabol (spec: solstice-format.md#parabol)', () => {
+  const surface: QuadricSurface = { kind: 'parabol', focal: 2 };
+  it('puts every vertex on z = (x² + y²) / 4f, vertex at the origin', () => {
+    const { verts } = allVertices(surface, [square(1)], 8);
+    for (const [x, y, z] of verts) expect(z).toBeCloseTo((x * x + y * y) / 8, 6);
+    expect(quadricZ(surface)(0, 0)).toBe(0);
+  });
+  it('has the sag r²/4f at the rim', () => {
+    const { mesh } = allVertices(
+      surface,
+      [{ operation: 'AND', contour: circleContour(2, [0, 0], 32) }],
+      8,
+    );
+    expect(boundingBox(mesh)[1][2]).toBeCloseTo(4 / 8, 6);
+  });
+});
+
+describe('parabolic-cylinder (spec: solstice-format.md#parabolic-cylinder)', () => {
+  it('is z = y² / 4f, constant along X', () => {
+    const { verts } = allVertices({ kind: 'parabolic-cylinder', focal: 0.5 }, [square(1)], 6);
+    for (const [, y, z] of verts) expect(z).toBeCloseTo((y * y) / 2, 6);
+  });
+});
+
+describe('hyperbol (spec: solstice-format.md#hyperbol)', () => {
+  it('satisfies the [MAN5] equation, minimum at the origin', () => {
+    const real = 3;
+    const image = 1;
+    const g = real + image;
+    const f = real / g;
+    const a2 = g * g * (f - f * f);
+    const b = g * (f - 0.5);
+    const z0 = Math.abs(b) + g / 2;
+    const { verts } = allVertices({ kind: 'hyperbol', real, image }, [square(2)], 8);
+    for (const [x, y, z] of verts) {
+      expect((x * x + y * y) / a2 - (z + z0 - g / 2) ** 2 / (b * b) + 1).toBeCloseTo(0, 5);
+      expect(z).toBeGreaterThanOrEqual(0);
+    }
+    expect(quadricZ({ kind: 'hyperbol', real, image })(0, 0)).toBe(0);
+  });
+});
+
+describe('front side (spec: solstice-format.md#quadrics-common-rules)', () => {
+  it('faces +Z: triangles are clockwise seen from above', () => {
+    const { mesh } = allVertices({ kind: 'parabol', focal: 1 }, [
+      square(1),
+      { operation: 'SUB', contour: circleContour(0.3, [0, 0], 12) },
+    ]);
+    // ccwNormal follows OpenGL; Solstice front is the opposite side.
+    expect(triangles(mesh).every((t) => ccwNormal(t)[2] < 0)).toBe(true);
+  });
+});
+
+describe('automatic slices (Q9: priv_quadric_data_compute_slices_count)', () => {
+  it('is min(50, floor(3 + 6·sqrt(zmax))) over the bounds corners', () => {
+    const b = { lower: [-1, -1], upper: [1, 1] } as const;
+    // z(±1, ±1) = 2 / (4·0.25) = 2 → floor(3 + 6·√2) = 11
+    expect(autoSlices({ kind: 'parabol', focal: 0.25 }, b)).toBe(11);
+    // parabolic cylinder: z = 1 / 1 = 1 → 9
+    expect(autoSlices({ kind: 'parabolic-cylinder', focal: 0.25 }, b)).toBe(9);
+    expect(autoSlices({ kind: 'parabol', focal: 0.001 }, b)).toBe(50);
+    expect(autoSlices({ kind: 'plane' }, b)).toBe(1);
+  });
+  it('uses the larger of z(lower) and z(upper), not the farthest corner', () => {
+    // Bounds [0, 1] × [-3, 0]: z(lower) = z(0, -3) = 9/4, z(upper) = z(1, 0) = 1/4.
+    expect(autoSlices({ kind: 'parabol', focal: 1 }, { lower: [0, -3], upper: [1, 0] })).toBe(
+      Math.floor(3 + 6 * 1.5),
+    );
+  });
+  it('is applied when slices is unset', () => {
+    const auto = meshQuadric({ surface: { kind: 'parabol', focal: 0.25 }, clips: [square(1)] });
+    expect(auto.indices.length / 3).toBe(11 * 11 * 2);
+  });
+});
+
+describe('errors', () => {
+  it('rejects a clip list without AND contour ("infinite or null punched surface")', () => {
+    expect(() =>
+      meshQuadric({
+        surface: { kind: 'plane' },
+        clips: [{ operation: 'SUB', contour: circleContour(1, [0, 0], 8) }],
+      }),
+    ).toThrow('infinite or null punched surface');
+  });
+});

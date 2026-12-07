@@ -1,19 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
+  andBounds,
+  andRadius,
   circleContour,
   isSelfIntersecting,
   signedArea,
   type Polyclip,
   type Vec2,
 } from '../../src/geometry/clip/polyclip';
-import {
-  andBounds,
-  andRadius,
-  clipSheet,
-  sheetArea,
-  triangulatedPlane,
-  type Sheet,
-} from '../../src/geometry/clip/sheet';
+import { clipSheet, sheetArea, triangulatedPlane, type Sheet } from '../../src/geometry/clip/sheet';
 
 // spec: solstice-format.md#clip — ports of solstice_object.c / ssol_shape.c / scpr_mesh.c
 
