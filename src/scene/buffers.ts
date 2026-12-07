@@ -4,56 +4,123 @@ import { meshCuboid } from '../geometry/shapes/cuboid';
 import { meshCylinder } from '../geometry/shapes/cylinder';
 import { meshQuadric, type QuadricSurface } from '../geometry/shapes/quadric';
 import { meshSphere } from '../geometry/shapes/sphere';
-import { MAX_DISPLAY_SLICES, type SceneObject } from '../model/scene';
+import type { SceneObject } from '../model/scene';
+import type { Diagnostic } from '../yaml/types';
+
+/** Display cap on the solver's grid: cells, not slices (elongated bounds multiply cells). */
+export const MAX_DISPLAY_CELLS = 100_000;
+
+export interface MeshResult {
+  mesh?: Mesh;
+  /** Found while meshing; prefixed with the object label. */
+  diagnostics: Diagnostic[];
+}
 
 /**
  * Quadric meshes by parameters: template instances and aliased shapes share
- * one mesh instead of re-clipping it (bounded, oldest evicted first).
+ * one mesh instead of re-clipping it. Bounded by the total vertex count
+ * (oldest evicted first) and cleared when another scene is shown.
  */
-const quadricCache = new Map<string, Mesh>();
-const QUADRIC_CACHE_SIZE = 256;
+const quadricCache = new Map<
+  string,
+  { mesh?: Mesh; slices: number; drawn: number; uncut: readonly number[]; error?: string }
+>();
+const MAX_CACHED_VERTICES = 4_000_000;
+let cachedVertices = 0;
 
-function cachedQuadric(object: SceneObject, surface: QuadricSurface): Mesh | undefined {
-  const { params, clips } = object;
-  if (!params || !clips) return undefined;
-  const slices =
-    typeof params.slices === 'number' ? Math.min(params.slices, MAX_DISPLAY_SLICES) : undefined;
-  const key = JSON.stringify([surface, slices, clips]);
-  let mesh = quadricCache.get(key);
-  if (!mesh) {
-    try {
-      mesh = meshQuadric(slices === undefined ? { surface, clips } : { surface, clips, slices });
-    } catch {
-      return undefined; // reported by the schema (empty AND bounds, range)
-    }
-    if (quadricCache.size >= QUADRIC_CACHE_SIZE) {
-      const oldest = quadricCache.keys().next().value;
-      if (oldest !== undefined) quadricCache.delete(oldest);
-    }
-    quadricCache.set(key, mesh);
-  }
-  return mesh;
+const verticesOf = (m?: Mesh) => (m ? m.positions.length / 3 : 0);
+
+let cacheScope: unknown;
+
+/** Empty the cache when meshing for another scene (`scope`: e.g. the loaded document). */
+function setCacheScope(scope: unknown): void {
+  if (scope === cacheScope) return;
+  cacheScope = scope;
+  quadricCache.clear();
+  cachedVertices = 0;
 }
 
-/** Mesh of a supported object, or undefined (unsupported, invalid or STL). */
-export function meshOf(object: SceneObject): Mesh | undefined {
+function cachedQuadric(object: SceneObject, surface: QuadricSurface): MeshResult {
+  const { params } = object;
+  if (!params) return { diagnostics: [] };
+  const clips = object.clips ?? [];
+  const slices = typeof params.slices === 'number' ? params.slices : undefined;
+  const key = JSON.stringify([surface, slices, clips]);
+  let entry = quadricCache.get(key);
+  if (!entry) {
+    try {
+      const r = meshQuadric(
+        slices === undefined ? { surface, clips } : { surface, clips, slices },
+        MAX_DISPLAY_CELLS,
+      );
+      entry = { mesh: r.mesh, slices: r.slices, drawn: r.drawnSlices, uncut: r.uncut };
+    } catch (e) {
+      entry = { slices: 0, drawn: 0, uncut: [], error: e instanceof Error ? e.message : String(e) };
+    }
+    while (quadricCache.size > 0 && cachedVertices + verticesOf(entry.mesh) > MAX_CACHED_VERTICES) {
+      const [oldest, old] = quadricCache.entries().next().value ?? [];
+      if (oldest === undefined) break;
+      quadricCache.delete(oldest);
+      cachedVertices -= verticesOf(old?.mesh);
+    }
+    quadricCache.set(key, entry);
+    cachedVertices += verticesOf(entry.mesh);
+  }
+  const diagnostics: Diagnostic[] = [];
+  if (entry.error) {
+    // Expected cases are reported by the schema; anything else must not be silent.
+    diagnostics.push({
+      severity: 'warning',
+      message: `${object.label}: not drawn (${entry.error}).`,
+      spec: 'clip',
+    });
+  }
+  for (const i of entry.uncut) {
+    diagnostics.push({
+      severity: 'warning',
+      message:
+        `${object.label}: clip[${i}] leaves a hole inside a single grid triangle; ` +
+        'Solstice does not cut it (D10). Raise `slices`.',
+      spec: 'clip',
+    });
+  }
+  if (entry.drawn < entry.slices) {
+    diagnostics.push({
+      severity: 'info',
+      message:
+        `${object.label}: drawn with ${entry.drawn} slices instead of ${entry.slices} ` +
+        `(display limit: ${MAX_DISPLAY_CELLS.toLocaleString('en')} grid cells).`,
+      spec: 'quadrics-common-rules',
+    });
+  }
+  return entry.mesh ? { mesh: entry.mesh, diagnostics } : { diagnostics };
+}
+
+const plain = (mesh: Mesh): MeshResult => ({ mesh, diagnostics: [] });
+const none: MeshResult = { diagnostics: [] };
+
+/** Mesh of a supported object (none when unsupported, invalid or STL), with meshing diagnostics. */
+export function meshOf(object: SceneObject, scope?: unknown): MeshResult {
   const params = object.params;
-  if (!params) return undefined;
+  if (!params) return none;
+  if (scope !== undefined) setCacheScope(scope);
   const n = (k: string) => Number(params[k]);
   switch (params.shape) {
     case 'cuboid':
-      return meshCuboid(params.size as [number, number, number]);
+      return plain(meshCuboid(params.size as [number, number, number]));
     case 'cylinder':
-      return meshCylinder({
-        radius: n('radius'),
-        height: n('height'),
-        slices: n('slices'),
-        stacks: n('stacks'),
-      });
+      return plain(
+        meshCylinder({
+          radius: n('radius'),
+          height: n('height'),
+          slices: n('slices'),
+          stacks: n('stacks'),
+        }),
+      );
     case 'sphere':
-      return meshSphere({ radius: n('radius'), slices: n('slices'), stacks: n('stacks') });
+      return plain(meshSphere({ radius: n('radius'), slices: n('slices'), stacks: n('stacks') }));
     case 'stl':
-      return undefined; // loaded asynchronously, see app/store.ts
+      return none; // loaded asynchronously, see app/store.ts
     case 'plane':
       return cachedQuadric(object, { kind: 'plane' });
     case 'parabol':
@@ -64,7 +131,7 @@ export function meshOf(object: SceneObject): Mesh | undefined {
       const [real, image] = params.focals as number[];
       return real !== undefined && image !== undefined
         ? cachedQuadric(object, { kind: 'hyperbol', real, image })
-        : undefined;
+        : none;
     }
   }
 }

@@ -27,6 +27,8 @@ export interface OpenFile {
    * root. Defaults to the YAML's folder unless the user pinned one.
    */
   runDir: string;
+  /** Diagnostics found while meshing, by object id (reported by the 3D view). */
+  meshDiagnostics: ReadonlyMap<string, readonly Diagnostic[]>;
   /** STL meshes by path as written in the YAML. */
   stl: ReadonlyMap<string, StlEntry>;
 }
@@ -52,6 +54,8 @@ interface AppState {
   /** Pin the run folder and re-resolve the STL paths. */
   setRunDir: (dir: string) => Promise<void>;
   select: (id: string | null) => void;
+  /** Record the diagnostics of meshing one object (D10 holes, display caps…). */
+  reportMeshDiagnostics: (objectId: string, diagnostics: readonly Diagnostic[]) => void;
 }
 
 const isYaml = (p: string) => /\.ya?ml$/i.test(p);
@@ -92,6 +96,7 @@ export const useAppStore = create<AppState>((set, get) => {
         assets,
         runDir,
         stl,
+        meshDiagnostics: new Map(),
       },
       selection: null,
     });
@@ -137,6 +142,19 @@ export const useAppStore = create<AppState>((set, get) => {
       await show(file.path, file.assets, dir);
     },
     select: (id) => set({ selection: id }),
+    reportMeshDiagnostics: (objectId, diagnostics) => {
+      const file = get().file;
+      if (!file) return;
+      const before = file.meshDiagnostics.get(objectId) ?? [];
+      const same =
+        before.length === diagnostics.length &&
+        before.every((d, i) => d.message === diagnostics[i]?.message);
+      if (same) return;
+      const meshDiagnostics = new Map(file.meshDiagnostics);
+      if (diagnostics.length > 0) meshDiagnostics.set(objectId, diagnostics);
+      else meshDiagnostics.delete(objectId);
+      set({ file: { ...file, meshDiagnostics } });
+    },
   };
 });
 
@@ -174,6 +192,26 @@ function stlDiagnostics(file: OpenFile): Diagnostic[] {
   return out;
 }
 
+/** Mesh diagnostics, once each: template instances repeat the same messages. */
+function meshDiagnostics(file: OpenFile): Diagnostic[] {
+  const seen = new Set<string>();
+  const out: Diagnostic[] = [];
+  for (const list of file.meshDiagnostics.values()) {
+    for (const d of list) {
+      const key = `${d.severity}|${d.message}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(d);
+    }
+  }
+  return out;
+}
+
 export function allDiagnostics(file: OpenFile): Diagnostic[] {
-  return [...file.yaml.diagnostics, ...file.scene.diagnostics, ...stlDiagnostics(file)];
+  return [
+    ...file.yaml.diagnostics,
+    ...file.scene.diagnostics,
+    ...stlDiagnostics(file),
+    ...meshDiagnostics(file),
+  ];
 }
