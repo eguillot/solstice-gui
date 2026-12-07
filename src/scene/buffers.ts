@@ -14,8 +14,9 @@ const quadricCache = new Map<string, Mesh>();
 const QUADRIC_CACHE_SIZE = 256;
 
 function cachedQuadric(object: SceneObject, surface: QuadricSurface): Mesh | undefined {
-  const { params, clips } = object;
-  if (!params || !clips) return undefined;
+  const { params } = object;
+  if (!params) return undefined;
+  const clips = object.clips ?? []; // `clip` is optional on hemisphere only
   const slices =
     typeof params.slices === 'number' ? Math.min(params.slices, MAX_DISPLAY_SLICES) : undefined;
   const key = JSON.stringify([surface, slices, clips]);
@@ -60,6 +61,8 @@ export function meshOf(object: SceneObject): Mesh | undefined {
       return cachedQuadric(object, { kind: 'parabol', focal: n('focal') });
     case 'parabolic-cylinder':
       return cachedQuadric(object, { kind: 'parabolic-cylinder', focal: n('focal') });
+    case 'hemisphere':
+      return cachedQuadric(object, { kind: 'hemisphere', radius: n('radius') });
     case 'hyperbol': {
       const [real, image] = params.focals as number[];
       return real !== undefined && image !== undefined

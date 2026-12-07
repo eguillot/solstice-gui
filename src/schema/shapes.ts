@@ -61,13 +61,20 @@ export const HYPERBOL: ParamSchema = {
   slices: { ...QUADRIC_SLICES, spec: 'hyperbol' },
 };
 
+/** spec: solstice-format.md#hemisphere — `clip` optional, `slices` unset = automatic. */
+export const HEMISPHERE: ParamSchema = {
+  radius: { type: 'real', required: true, min: POSITIVE, spec: 'hemisphere' },
+  clip: { type: 'external', spec: 'clip' },
+  slices: { ...QUADRIC_SLICES, spec: 'hemisphere' },
+};
+
 /** spec: solstice-format.md#hyperbol — `focals` mapping. */
 export const FOCALS: ParamSchema = {
   real: { type: 'real', required: true, min: POSITIVE, spec: 'hyperbol' },
   image: { type: 'real', required: true, min: POSITIVE, spec: 'hyperbol' },
 };
 
-/** Shapes rendered so far. `hemisphere` arrives with its own mesher. */
+/** Shapes the tool validates and draws. */
 export const SHAPE_SCHEMAS = {
   cuboid: CUBOID,
   cylinder: CYLINDER,
@@ -77,9 +84,16 @@ export const SHAPE_SCHEMAS = {
   parabol: PARABOL,
   'parabolic-cylinder': PARABOLIC_CYLINDER,
   hyperbol: HYPERBOL,
+  hemisphere: HEMISPHERE,
 } as const;
 
-export const QUADRICS = ['plane', 'parabol', 'parabolic-cylinder', 'hyperbol'] as const;
+export const QUADRICS = [
+  'plane',
+  'parabol',
+  'parabolic-cylinder',
+  'hyperbol',
+  'hemisphere',
+] as const;
 export type QuadricShape = (typeof QUADRICS)[number];
 export const isQuadric = (s: string): s is QuadricShape =>
   (QUADRICS as readonly string[]).includes(s);
@@ -137,8 +151,9 @@ function readQuadric(doc: Document, shape: QuadricShape, map: YAMLMap, result: S
     const range = nodeRange(rawClip);
     result.diagnostics.push(range ? { ...d, range } : d);
   };
-  // spec: solstice-format.md#quadrics-common-rules — sheet over the AND bounds.
-  if (!andBounds(c.clips)) {
+  // spec: solstice-format.md#quadrics-common-rules — sheet over the AND bounds
+  // (the hemisphere uses a disc instead).
+  if (shape !== 'hemisphere' && !andBounds(c.clips)) {
     err(
       'infinite or null punched surface: the clip list needs an AND contour with a non-empty area',
     );

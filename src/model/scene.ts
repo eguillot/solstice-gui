@@ -1,7 +1,12 @@
 import { isMap, isSeq, type Document, type YAMLMap } from 'yaml';
 import { fromTransform, IDENTITY, type Mat34, type Vec3 } from '../geometry/transform';
 import { asMap, readParams, type ParamValues } from '../schema/params';
-import { isSupportedShape, readShapeParams, type SupportedShape } from '../schema/shapes';
+import {
+  isQuadric,
+  isSupportedShape,
+  readShapeParams,
+  type SupportedShape,
+} from '../schema/shapes';
 import { TRANSFORM } from '../schema/transform';
 import { deref, getScalar, getValue, keysOf } from '../yaml/nodes';
 import type { Polyclip } from '../geometry/clip/polyclip';
@@ -174,7 +179,7 @@ class SceneBuilder {
       out.params = { ...r.values, shape };
       if (r.clips) out.clips = r.clips;
       const slices = r.values.slices;
-      if (typeof slices === 'number' && slices > MAX_DISPLAY_SLICES && r.clips) {
+      if (typeof slices === 'number' && slices > MAX_DISPLAY_SLICES && isQuadric(shape)) {
         this.diagnostics.push({
           severity: 'info',
           message: `${entityName} ${shape}: drawn with ${MAX_DISPLAY_SLICES} slices instead of ${slices} (display limit).`,
