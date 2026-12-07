@@ -54,6 +54,14 @@ describe('meshOf diagnostics', () => {
     expect(r.diagnostics.map((d) => d.severity)).toEqual(['info', 'info']);
     expect(r.diagnostics[0]!.message).toMatch(/cannot be checked at display resolution/);
   });
+  it('applies the same rule to the hemisphere disc', () => {
+    const o = firstObject(
+      'hemisphere: {radius: 1, slices: 4096, clip: [{operation: SUB, circle: {radius: 0.0001, center: [0.5, 0.1]}}]}',
+    );
+    const r = meshOf(o);
+    expect(r.diagnostics.map((d) => d.severity)).toEqual(['info', 'info']);
+    expect(r.diagnostics[0]!.message).toMatch(/cannot be checked at display resolution/);
+  });
   it('is silent for a regular quadric', () => {
     expect(
       meshOf(firstObject('parabol: {focal: 2, clip: [{operation: AND, circle: {radius: 1}}]}'))
