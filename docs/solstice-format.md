@@ -365,10 +365,22 @@ identifiers: `self.level0.anchor0`.
                         | hyperboloid_image_focals: {real: REAL, image: REAL}
 <anchor-identifier>   ::= <self|STRING>[.STRING ...].STRING
 ```
-- Name rules as for entities; unique within the entity.
+- `name` is required and must not contain `.`, space or tab
+  (`parse_identifier_string`); unique within the entity
+  (`anchor_register_name`). Unlike entity names, `self` is **not** reserved
+  for anchors (the parser only checks entity names).
+- Exactly one position descriptor: neither ("the anchor position description
+  is missing") or both ("… is already defined") is an error, as is any other
+  key ("unknown anchor parameter").
+- `position` is in the entity frame, any finite real3.
 - `hyperboloid_image_focals` sets the anchor position to `(0, 0, image)` in
-  the entity frame; `real` is validated (`> 0`) but otherwise unused. [PARSER]
+  the entity frame; `real` is validated (`> 0`) but otherwise unused (Q7).
 - Identifier: entity identifier + `.` + anchor name.
+- [PARSER `solparser_entity.c` `parse_anchor`, `parse_anchors`, at bad949d]
+
+The tool draws each valid anchor of an instantiated entity (template anchors
+through their instances) as a marker of constant screen size, selectable in
+the 3D view and in the tree.
 
 ### Pivots
 ```

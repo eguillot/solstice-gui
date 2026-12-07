@@ -55,7 +55,7 @@ anchored text, then patch the copy).
 |---|---|---|
 | `src/io/` | Open file(s)/folder (picker, drag & drop, File System Access API when available, `webkitdirectory` fallback); resolve relative STL/PPM paths against a run folder standing for Solstice's CWD | — |
 | `src/yaml/` | Parse (YAML 1.1), node lookup by path/offset, alias index, text patches, export | `yaml` |
-| `src/model/` | Read-only views over the Document: `outline.ts` (tree of every item, with source ranges and alias info) and `scene.ts` (instantiated entities with local transforms and validated shape params). Both use the same ids | `yaml/`, `schema/`, `geometry/transform` |
+| `src/model/` | Read-only views over the Document: `outline.ts` (tree of every item, with source ranges and alias info) and `scene.ts` (instantiated entities with local transforms and validated shape params and anchors). Both use the same ids | `yaml/`, `schema/`, `geometry/transform` |
 | `src/schema/` | Declarative parameter definitions (type, bounds, default, spec anchor) → validation + generated forms | `model/` |
 | `src/geometry/` | Pure meshers per shape (params → positions/indices), 2D clip engine (`clip/`: polyclips, carved sheets on clipper2-ts, ADR 0005), transforms, pivot solver. **No React, no three.js scene objects** (typed arrays only) | — |
 | `src/scene/` | Build the three.js graph from the model, material colours, selection highlight, anchors; quadric meshes cached by parameters (template instances share one; bounded by vertex count, reset per scene); meshing diagnostics (D10 holes, display cap) reported back to the store | `three`, `geometry/` |
