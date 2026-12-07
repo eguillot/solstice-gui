@@ -239,6 +239,9 @@ describe('contours on grid vertices and edges', () => {
     ];
     const s = carve([AND(square(0, 0, 1, 1)), SUB(diamond)], 1);
     expect(sheetArea(s)).toBeCloseTo(1 - 0.08, 6); // float32 rounding of the polygon
+    // Clipper still returns the diamond as a hole path (touching the outer at
+    // one point), which Star-CliPpeR triangulates on its own: D10 applies.
+    expect(s.uncut).toEqual([1]);
   });
 });
 
