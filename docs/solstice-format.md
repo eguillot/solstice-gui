@@ -184,10 +184,11 @@ Surface `z = 0`, normal +Z.
 |---|---|---|---|
 | `radius` | real | `]0, INF)` | required |
 | `clip` | polyclip list | — | optional |
-| `slices` | int | `[4, 4096]` | **TODO(verify)** |
+| `slices` | int | `[4, 4096]` | auto |
 
 `x² + y² + (z − radius)² = radius²`, minimum at the origin (the bowl opens
-toward +Z). `slices` = divisions along Z.
+toward +Z). `slices` = divisions of the disc sheet (below); unset (the parser
+stores −1) means automatic. [PARSER `solparser_shape_hemisphere_init`]
 
 #### parabol
 | Param | Type | Bounds | Default |

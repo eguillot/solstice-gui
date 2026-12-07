@@ -53,3 +53,15 @@
         focals: {real: 3, image: 1}
         clip: [{operation: AND, circle: {radius: 1.5}}]
         slices: 16
+
+# Bowl: x² + y² + (z − radius)² = radius², opening toward +Z. The clip is
+# optional; here a SUB-only list cuts a central hole (allowed on hemispheres).
+- entity:
+    name: hemisphere
+    primary: 1
+    transform: {translation: [24, 0, 0]}
+    geometry:
+    - material: *mirror
+      hemisphere:
+        radius: 2
+        clip: [{operation: SUB, circle: {radius: 0.4}}]

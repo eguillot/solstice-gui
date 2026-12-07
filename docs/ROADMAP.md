@@ -32,7 +32,7 @@ Tick a box in the same PR that delivers it.
 - [x] 2D clip engine (AND/SUB, circles, polygons) + area tests — port of the solver's sheet clipping (ADR 0005)
 - [x] Grid-refined triangulation lifted onto quadrics (solver's grid and automatic slices)
 - [x] plane, parabol, parabolic-cylinder, hyperbol
-- [ ] hemisphere (Star-3DUT disc sheet)
+- [x] hemisphere (Star-3DUT disc sheet)
 - [ ] Anchors displayed and selectable
 
 ## M3 — Editing
