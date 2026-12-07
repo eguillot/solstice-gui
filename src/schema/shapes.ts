@@ -1,5 +1,8 @@
 import type { Document, YAMLMap } from 'yaml';
-import { readParams, type ParamSchema, type ReadResult } from './params';
+import { andBounds, CLIP_RANGE, type Polyclip } from '../geometry/clip/polyclip';
+import { getValue, nodeRange } from '../yaml/nodes';
+import { readClips } from './clip';
+import { asMap, readParams, type ParamSchema, type ReadResult } from './params';
 
 const POSITIVE = { value: 0, open: true } as const;
 
@@ -28,21 +31,76 @@ export const STL: ParamSchema = {
   path: { type: 'string', required: true, spec: 'stl' },
 };
 
-/** Shapes rendered so far (M1). Quadrics arrive in M2. */
+const QUADRIC_SLICES = { type: 'int', min: { value: 4 }, max: { value: 4096 } } as const;
+const CLIP = { type: 'external', required: true, spec: 'clip' } as const;
+
+/** spec: solstice-format.md#plane */
+export const PLANE: ParamSchema = {
+  clip: CLIP,
+  slices: { type: 'int', min: { value: 1 }, max: { value: 4096 }, default: 1, spec: 'plane' },
+};
+
+/** spec: solstice-format.md#parabol — `slices` unset = automatic (see quadric mesher). */
+export const PARABOL: ParamSchema = {
+  focal: { type: 'real', required: true, min: POSITIVE, spec: 'parabol' },
+  clip: CLIP,
+  slices: { ...QUADRIC_SLICES, spec: 'parabol' },
+};
+
+/** spec: solstice-format.md#parabolic-cylinder */
+export const PARABOLIC_CYLINDER: ParamSchema = {
+  focal: { type: 'real', required: true, min: POSITIVE, spec: 'parabolic-cylinder' },
+  clip: CLIP,
+  slices: { ...QUADRIC_SLICES, spec: 'parabolic-cylinder' },
+};
+
+/** spec: solstice-format.md#hyperbol */
+export const HYPERBOL: ParamSchema = {
+  focals: { type: 'external', required: true, spec: 'hyperbol' },
+  clip: CLIP,
+  slices: { ...QUADRIC_SLICES, spec: 'hyperbol' },
+};
+
+/** spec: solstice-format.md#hyperbol — `focals` mapping. */
+export const FOCALS: ParamSchema = {
+  real: { type: 'real', required: true, min: POSITIVE, spec: 'hyperbol' },
+  image: { type: 'real', required: true, min: POSITIVE, spec: 'hyperbol' },
+};
+
+/** Shapes rendered so far. `hemisphere` arrives with its own mesher. */
 export const SHAPE_SCHEMAS = {
   cuboid: CUBOID,
   cylinder: CYLINDER,
   sphere: SPHERE,
   stl: STL,
+  plane: PLANE,
+  parabol: PARABOL,
+  'parabolic-cylinder': PARABOLIC_CYLINDER,
+  hyperbol: HYPERBOL,
 } as const;
+
+export const QUADRICS = ['plane', 'parabol', 'parabolic-cylinder', 'hyperbol'] as const;
+export type QuadricShape = (typeof QUADRICS)[number];
+export const isQuadric = (s: string): s is QuadricShape =>
+  (QUADRICS as readonly string[]).includes(s);
+
+export interface ShapeReadResult extends ReadResult {
+  /** Polyclips of a quadric, in declaration order. */
+  clips?: Polyclip[];
+}
 export type SupportedShape = keyof typeof SHAPE_SCHEMAS;
 
 export function isSupportedShape(key: string): key is SupportedShape {
   return key in SHAPE_SCHEMAS;
 }
 
-export function readShapeParams(doc: Document, shape: SupportedShape, map: YAMLMap): ReadResult {
-  const result = readParams(doc, map, SHAPE_SCHEMAS[shape], shape);
+export function readShapeParams(
+  doc: Document,
+  shape: SupportedShape,
+  map: YAMLMap,
+): ShapeReadResult {
+  const result: ShapeReadResult = readParams(doc, map, SHAPE_SCHEMAS[shape], shape);
+  if (isQuadric(shape)) readQuadric(doc, shape, map, result);
   if (
     shape === 'sphere' &&
     result.values.stacks === undefined &&
@@ -52,4 +110,45 @@ export function readShapeParams(doc: Document, shape: SupportedShape, map: YAMLM
     result.values.stacks = Math.floor(result.values.slices / 2);
   }
   return result;
+}
+
+/** Structured parts of a quadric: `clip` list and hyperbol `focals`. */
+function readQuadric(doc: Document, shape: QuadricShape, map: YAMLMap, result: ShapeReadResult) {
+  const rawFocals = getValue(map, 'focals');
+  if (shape === 'hyperbol' && rawFocals !== undefined) {
+    const f = asMap(doc, rawFocals, 'hyperbol focals', 'hyperbol');
+    result.diagnostics.push(...f.diagnostics);
+    if (f.map) {
+      const r = readParams(doc, f.map, FOCALS, 'hyperbol focals');
+      result.diagnostics.push(...r.diagnostics);
+      const { real, image } = r.values;
+      if (typeof real === 'number' && typeof image === 'number')
+        result.values.focals = [real, image];
+    }
+  }
+  const rawClip = getValue(map, 'clip');
+  if (rawClip === undefined) return;
+  const c = readClips(doc, rawClip, shape);
+  result.diagnostics.push(...c.diagnostics);
+  if (c.diagnostics.some((d) => d.severity === 'error')) return;
+  result.clips = c.clips;
+  const err = (message: string) => {
+    const d = { severity: 'error' as const, message: `${shape}: ${message}`, spec: 'clip' };
+    const range = nodeRange(rawClip);
+    result.diagnostics.push(range ? { ...d, range } : d);
+  };
+  // spec: solstice-format.md#quadrics-common-rules — sheet over the AND bounds.
+  if (!andBounds(c.clips)) {
+    err(
+      'infinite or null punched surface: the clip list needs an AND contour with a non-empty area',
+    );
+  }
+  // spec: solstice-format.md#clip — Star-CliPpeR range.
+  if (
+    c.clips.some((p) =>
+      p.contour.some(([x, y]) => Math.abs(x) > CLIP_RANGE || Math.abs(y) > CLIP_RANGE),
+    )
+  ) {
+    err('clip coordinates must stay within ±2^40');
+  }
 }

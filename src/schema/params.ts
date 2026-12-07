@@ -6,7 +6,8 @@ import type { Diagnostic } from '../yaml/types';
  * Declarative parameter definitions: one source for validation, defaults and
  * (from M3) generated forms. Every definition cites the spec.
  */
-export type ParamType = 'real' | 'int' | 'real2' | 'real3' | 'string';
+/** `external`: a structured value (e.g. a clip list) validated by a dedicated reader; readParams only checks presence. */
+export type ParamType = 'real' | 'int' | 'real2' | 'real3' | 'string' | 'external';
 
 export interface Bound {
   value: number;
@@ -85,6 +86,8 @@ export function readParams(
     }
     const { node } = deref(doc, raw);
     const where = node ?? raw;
+
+    if (p.type === 'external') continue;
 
     if (p.type === 'string') {
       if (isScalar(node) && typeof node.value === 'string' && node.value !== '')

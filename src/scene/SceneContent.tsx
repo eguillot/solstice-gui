@@ -28,9 +28,9 @@ function ObjectMesh({ object, showBack }: { object: SceneObject; showBack: boole
         ? stl?.status === 'ok'
           ? stl.mesh
           : undefined
-        : meshOf(object.params);
+        : meshOf(object);
     return mesh ? toBufferGeometry(mesh) : undefined;
-  }, [object.params, stl]);
+  }, [object, stl]);
   useEffect(() => () => geometry?.dispose(), [geometry]);
 
   const matrix = useMemo(() => toMatrix(object.transform), [object.transform]);
