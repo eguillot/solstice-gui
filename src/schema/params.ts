@@ -1,5 +1,5 @@
 import { isMap, isScalar, isSeq, type Document, type YAMLMap } from 'yaml';
-import { deref, getValue, keysOf, nodeRange } from '../yaml/nodes';
+import { deref, getValue, keysOf, nodeRange, scalarText } from '../yaml/nodes';
 import type { Diagnostic } from '../yaml/types';
 
 /**
@@ -90,8 +90,9 @@ export function readParams(
     if (p.type === 'external') continue;
 
     if (p.type === 'string') {
-      if (isScalar(node) && typeof node.value === 'string' && node.value !== '')
-        values[key] = node.value;
+      // Any non-empty scalar, as `parse_string`: libyaml has no types (`name: 2025`).
+      const text = scalarText(node);
+      if (text) values[key] = text;
       else err(`\`${key}\` must be a non-empty string`, where, p.spec);
       continue;
     }

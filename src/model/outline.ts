@@ -5,6 +5,7 @@ import {
   brief,
   deref,
   getScalar,
+  getText,
   getValue,
   keysOf,
   nodeRange,
@@ -159,7 +160,7 @@ class Builder {
     }
     this.stack.add(node);
     try {
-      const name = getScalar(this.doc, node, 'name');
+      const name = getText(this.doc, node, 'name');
       const out = this.base(id, kind, name === undefined ? '(unnamed)' : String(name), raw);
       const details: string[] = [];
       if (getScalar(this.doc, node, 'primary') === 1) details.push('primary');
@@ -237,7 +238,7 @@ class Builder {
   private anchorNode(raw: unknown, id: string): OutlineNode {
     const { node } = deref(this.doc, raw);
     if (!isMap(node)) return this.base(id, 'unknown', 'anchor', raw);
-    const name = getScalar(this.doc, node, 'name');
+    const name = getText(this.doc, node, 'name');
     const position = getValue(node, 'position');
     const detail = position !== undefined ? brief(this.doc, position) : 'hyperboloid_image_focals';
     return this.base(id, 'anchor', name === undefined ? '(unnamed)' : String(name), raw, {

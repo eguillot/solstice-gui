@@ -4,7 +4,7 @@ import { readAnchors } from '../schema/anchor';
 import { asMap, readParams, type ParamValues } from '../schema/params';
 import { isSupportedShape, readShapeParams, type SupportedShape } from '../schema/shapes';
 import { TRANSFORM } from '../schema/transform';
-import { deref, getScalar, getValue, keysOf } from '../yaml/nodes';
+import { deref, getScalar, getText, getValue, keysOf } from '../yaml/nodes';
 import type { Polyclip } from '../geometry/clip/polyclip';
 import type { Diagnostic } from '../yaml/types';
 import { MATERIAL_KEYS, SHAPE_KEYS } from './outline';
@@ -119,7 +119,7 @@ class SceneBuilder {
     if (!isMap(node) || this.stack.has(node)) return undefined;
     this.stack.add(node);
     try {
-      const name = String(getScalar(this.doc, node, 'name') ?? '(unnamed)');
+      const name = getText(this.doc, node, 'name') ?? '(unnamed)';
       const out: SceneEntity = {
         id,
         name,

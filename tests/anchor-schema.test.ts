@@ -66,6 +66,22 @@ describe('readAnchors', () => {
     expect(identifierError('self')).toBeUndefined(); // only entity names reserve `self`
     expect(read('[{name: "a.b", position: [0, 0, 0]}]').anchors).toEqual([]);
   });
+  it('accepts any non-empty scalar as a name, by its source text (libyaml has no types)', () => {
+    const r = read(
+      '[{name: 2025, position: [0, 0, 0]}, {name: 0x1F, position: [0, 0, 0]}, {name: yes, position: [0, 0, 0]}]',
+    );
+    expect(r.diagnostics).toEqual([]);
+    expect(r.anchors.map((a) => a.name)).toEqual(['2025', '0x1F', 'yes']);
+    expect(errors(read('[{name: 1.0, position: [0, 0, 0]}]'))).toEqual([
+      'entity e: invalid character `.` in the name `1.0`', // not "1"
+    ]);
+    expect(errors(read('[{name: "", position: [0, 0, 0]}]'))).toEqual([
+      'entity e anchor: `name` must be a non-empty string',
+    ]);
+    expect(errors(read('[{name: [a], position: [0, 0, 0]}]'))).toEqual([
+      'entity e anchor: `name` must be a non-empty string',
+    ]);
+  });
   it('requires unique names within the entity', () => {
     const r = read('[{name: a, position: [0, 0, 0]}, {name: a, position: [1, 0, 0]}]');
     expect(errors(r)).toEqual(['entity e: an anchor named `a` is already defined in this entity']);
@@ -112,5 +128,19 @@ describe('scene model anchors (fixture anchors.yaml)', () => {
     );
     const d = buildSceneModel(loadYaml(text).doc).diagnostics.filter((x) => x.spec === 'anchors');
     expect(d).toHaveLength(1);
+  });
+});
+
+describe('numeric and boolean-looking names (libyaml has no types)', () => {
+  it('keeps the source text for entity and anchor names in the model and the tree', () => {
+    const { doc } = loadYaml(
+      '- entity:\n    name: 2025\n    anchors: [{name: on, position: [0, 0, 1]}]\n',
+    );
+    const m = buildSceneModel(doc);
+    expect(m.roots[0]!.name).toBe('2025');
+    expect(m.roots[0]!.anchors[0]!.name).toBe('on');
+    const [entity] = buildOutline(doc);
+    expect(entity!.label).toBe('2025');
+    expect(entity!.children[0]!.label).toBe('on');
   });
 });
