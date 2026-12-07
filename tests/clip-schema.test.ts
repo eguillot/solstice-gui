@@ -19,7 +19,18 @@ describe('readClips', () => {
   it('applies the circle defaults: center [0, 0], 64 segments', () => {
     const r = read('[{operation: AND, circle: {radius: 2}}]');
     expect(r.diagnostics).toEqual([]);
-    expect(r.clips).toEqual([{ operation: 'AND', contour: circleContour(2, [0, 0], 64) }]);
+    expect(r.clips).toEqual([
+      { operation: 'AND', contour: circleContour(2, [0, 0], 64), range: expect.any(Array) },
+    ]);
+  });
+  it('keeps the source range of each polyclip, for mesh diagnostics', () => {
+    const flow = '[{operation: AND, circle: {radius: 2}}, {operation: SUB, circle: {radius: 1}}]';
+    const r = read(flow);
+    const text = `{clip: ${flow}}`;
+    expect(r.clips.map((c) => text.slice(...c.range!))).toEqual([
+      '{operation: AND, circle: {radius: 2}}',
+      '{operation: SUB, circle: {radius: 1}}',
+    ]);
   });
   it('reads polygons and keeps the declaration order', () => {
     const r = read(
