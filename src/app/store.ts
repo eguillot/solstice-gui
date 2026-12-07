@@ -54,7 +54,7 @@ interface AppState {
   /** Pin the run folder and re-resolve the STL paths. */
   setRunDir: (dir: string) => Promise<void>;
   select: (id: string | null) => void;
-  /** Record the diagnostics of meshing one object (D10 holes, display caps…). */
+  /** Record the diagnostics of meshing one object (D10 holes, display caps…); applied in batches. */
   reportMeshDiagnostics: (objectId: string, diagnostics: readonly Diagnostic[]) => void;
 }
 
@@ -62,6 +62,10 @@ const isYaml = (p: string) => /\.ya?ml$/i.test(p);
 const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 
 let generation = 0;
+
+/** Mesh diagnostics waiting to be applied in one store update (see reportMeshDiagnostics). */
+const pendingMeshReports = new Map<string, readonly Diagnostic[]>();
+let flushScheduled = false;
 
 export const useAppStore = create<AppState>((set, get) => {
   async function show(path: string, assets: AssetFiles, runDir: string): Promise<void> {
@@ -143,17 +147,29 @@ export const useAppStore = create<AppState>((set, get) => {
     },
     select: (id) => set({ selection: id }),
     reportMeshDiagnostics: (objectId, diagnostics) => {
-      const file = get().file;
-      if (!file) return;
-      const before = file.meshDiagnostics.get(objectId) ?? [];
-      const same =
-        before.length === diagnostics.length &&
-        before.every((d, i) => d.message === diagnostics[i]?.message);
-      if (same) return;
-      const meshDiagnostics = new Map(file.meshDiagnostics);
-      if (diagnostics.length > 0) meshDiagnostics.set(objectId, diagnostics);
-      else meshDiagnostics.delete(objectId);
-      set({ file: { ...file, meshDiagnostics } });
+      // Batched: every mesh of a large field reports in the same commit, so
+      // apply them in one update (one map copy) instead of one per instance.
+      pendingMeshReports.set(objectId, diagnostics);
+      if (flushScheduled) return;
+      flushScheduled = true;
+      queueMicrotask(() => {
+        flushScheduled = false;
+        const reports = [...pendingMeshReports];
+        pendingMeshReports.clear();
+        const file = get().file;
+        if (!file) return;
+        let meshDiagnostics: Map<string, readonly Diagnostic[]> | undefined;
+        for (const [id, list] of reports) {
+          const before = (meshDiagnostics ?? file.meshDiagnostics).get(id) ?? [];
+          const same =
+            before.length === list.length && before.every((d, i) => d.message === list[i]?.message);
+          if (same) continue;
+          meshDiagnostics ??= new Map(file.meshDiagnostics);
+          if (list.length > 0) meshDiagnostics.set(id, list);
+          else meshDiagnostics.delete(id);
+        }
+        if (meshDiagnostics) set({ file: { ...file, meshDiagnostics } });
+      });
     },
   };
 });

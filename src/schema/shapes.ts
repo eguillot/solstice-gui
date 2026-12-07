@@ -182,10 +182,11 @@ function readQuadric(doc: Document, shape: QuadricShape, map: YAMLMap, result: S
     }
   }
   // spec: solstice-format.md#clip — Star-CliPpeR range; the tool's is smaller (D12).
-  const extent = Math.max(
-    0,
-    ...c.clips.flatMap((p) => p.contour.flatMap(([x, y]) => [Math.abs(x), Math.abs(y)])),
-  );
+  // A loop, not Math.max(...coords): 16 × 4096 vertices overflow the call stack.
+  let extent = 0;
+  for (const p of c.clips) {
+    for (const [x, y] of p.contour) extent = Math.max(extent, Math.abs(x), Math.abs(y));
+  }
   if (extent > CLIP_RANGE) report('error', 'clip coordinates must stay within ±2^40');
   else if (extent > TOOL_CLIP_RANGE) {
     report('warning', 'not drawn: clip coordinates beyond ±2^33, the tool limit (D12)');
