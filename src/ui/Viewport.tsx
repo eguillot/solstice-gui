@@ -32,6 +32,7 @@ function AutoFit({ movedRef }: { movedRef: RefObject<boolean> }) {
 export function Viewport() {
   const select = useAppStore((s) => s.select);
   const [showBack, setShowBack] = useState(false);
+  const [showAnchors, setShowAnchors] = useState(true);
   const movedRef = useRef(false);
   return (
     <div className="viewport__inner">
@@ -57,7 +58,7 @@ export function Viewport() {
         />
         <axesHelper args={[10]} />
         <Bounds margin={1.3}>
-          <SceneContent showBack={showBack} />
+          <SceneContent showBack={showBack} showAnchors={showAnchors} />
           <AutoFit movedRef={movedRef} />
         </Bounds>
         <OrbitControls
@@ -67,10 +68,24 @@ export function Viewport() {
           }}
         />
       </Canvas>
-      <label className="viewport__overlay">
-        <input type="checkbox" checked={showBack} onChange={(e) => setShowBack(e.target.checked)} />{' '}
-        Tint back faces
-      </label>
+      <div className="viewport__overlay">
+        <label>
+          <input
+            type="checkbox"
+            checked={showBack}
+            onChange={(e) => setShowBack(e.target.checked)}
+          />{' '}
+          Tint back faces
+        </label>
+        <label>
+          <input
+            type="checkbox"
+            checked={showAnchors}
+            onChange={(e) => setShowAnchors(e.target.checked)}
+          />{' '}
+          Anchors
+        </label>
+      </div>
     </div>
   );
 }

@@ -33,7 +33,7 @@ Tick a box in the same PR that delivers it.
 - [x] Grid-refined triangulation lifted onto quadrics (solver's grid and automatic slices)
 - [x] plane, parabol, parabolic-cylinder, hyperbol
 - [x] hemisphere (Star-3DUT disc sheet)
-- [ ] Anchors displayed and selectable
+- [x] Anchors displayed and selectable
 
 ## M3 — Editing
 - [ ] Declarative schema → validated forms

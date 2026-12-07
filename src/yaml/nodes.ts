@@ -32,6 +32,22 @@ export function getScalar(doc: Document, map: YAMLMap, key: string): unknown {
   return isScalar(node) ? node.value : undefined;
 }
 
+/**
+ * Text of a scalar as Solstice sees it: libyaml has no types, so `2025`,
+ * `1.0`, `yes` or `~` are the strings "2025", "1.0", "yes", "~" (the source
+ * text, not the YAML 1.1 value). Undefined for non-scalars.
+ */
+export function scalarText(node: unknown): string | undefined {
+  if (!isScalar(node)) return undefined;
+  if (typeof node.value === 'string') return node.value;
+  return node.source ?? String(node.value);
+}
+
+/** `scalarText` of `key` (resolving an alias), or undefined. */
+export function getText(doc: Document, map: YAMLMap, key: string): string | undefined {
+  return scalarText(deref(doc, getValue(map, key)).node);
+}
+
 /** Keys of a mapping, in document order. */
 export function keysOf(map: YAMLMap): string[] {
   const keys: string[] = [];

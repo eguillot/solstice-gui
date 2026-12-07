@@ -52,3 +52,29 @@ test('reports YAML syntax errors with a line number', async ({ page }) => {
     .setInputFiles('tests/fixtures/invalid-syntax.yaml');
   await expect(page.locator('.diag--error').first()).toContainText('line');
 });
+
+test('selects an anchor hidden inside geometry (markers are drawn on top)', async ({ page }) => {
+  const yaml =
+    '- sun: {dni: 1}\n' +
+    '- entity:\n' +
+    '    name: receiver\n' +
+    '    anchors: [{name: aim, position: [0, 0, 0]}]\n' +
+    '    primary: 0\n' +
+    '    geometry: [{material: {matte: {reflectivity: 0.5}}, cuboid: {size: [4, 4, 4]}}]\n';
+  await page.goto('/');
+  await page
+    .locator('input[type=file][multiple]')
+    .setInputFiles({ name: 'inside.yaml', mimeType: 'text/yaml', buffer: Buffer.from(yaml) });
+  await expect(page.locator('.tree__label', { hasText: 'aim' })).toBeVisible();
+  // The camera frames the cuboid: its centre, where the anchor is, is the canvas centre.
+  // Retry the click until the camera has framed the scene (no fixed wait).
+  await expect
+    .poll(async () => {
+      await page.locator('canvas').click(); // clicks the centre
+      return page
+        .locator('.props__source')
+        .textContent({ timeout: 500 })
+        .catch(() => '');
+    })
+    .toContain('name: aim');
+});

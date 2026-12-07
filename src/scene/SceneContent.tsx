@@ -1,11 +1,21 @@
-import { useEffect, useMemo } from 'react';
-import { BackSide, FrontSide, Matrix4, type BufferGeometry } from 'three';
-import type { ThreeEvent } from '@react-three/fiber';
+import { useEffect, useMemo, useRef } from 'react';
+import {
+  BackSide,
+  FrontSide,
+  Matrix4,
+  MeshBasicMaterial,
+  OctahedronGeometry,
+  Vector3,
+  type BufferGeometry,
+  type Mesh,
+} from 'three';
+import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import { useAppStore } from '../app/store';
 import { toMatrix4Array, type Mat34 } from '../geometry/transform';
-import type { SceneEntity, SceneObject } from '../model/scene';
+import type { SceneAnchor, SceneEntity, SceneObject } from '../model/scene';
 import { meshOf, toBufferGeometry } from './buffers';
-import { BACK_TINT, LOOKS, SELECTED } from './materials';
+import { clickTarget } from './pick';
+import { ANCHOR_COLOR, BACK_TINT, LOOKS, SELECTED } from './materials';
 
 const toMatrix = (m: Mat34) => new Matrix4().fromArray(toMatrix4Array(m));
 
@@ -47,7 +57,7 @@ function ObjectMesh({ object, showBack }: { object: SceneObject; showBack: boole
 
   const onClick = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation();
-    select(object.id);
+    select(clickTarget(e.intersections, object.id));
   };
   // Solstice front side = clockwise triangles = three.js BackSide.
   const sides = [
@@ -77,27 +87,73 @@ function ObjectMesh({ object, showBack }: { object: SceneObject; showBack: boole
   );
 }
 
-function EntityGroup({ entity, showBack }: { entity: SceneEntity; showBack: boolean }) {
+/** Marker height as a fraction of the distance to the camera (about 10 px). */
+const ANCHOR_SCREEN_SIZE = 0.012;
+const worldPos = new Vector3();
+/** Shared by every marker: a field of 1 000 heliostats has 1 000 anchors. */
+const markerGeometry = new OctahedronGeometry(0.5);
+const markerLook = (color: string) =>
+  new MeshBasicMaterial({ color, depthTest: false, transparent: true });
+const markerMaterial = markerLook(ANCHOR_COLOR);
+const markerSelected = markerLook(SELECTED);
+
+/** Anchor marker: an octahedron of constant screen size, selectable. */
+function AnchorMarker({ anchor }: { anchor: SceneAnchor }) {
+  const select = useAppStore((s) => s.select);
+  const selected = useAppStore((s) => isSelected(anchor.id, s.selection));
+  const ref = useRef<Mesh>(null);
+  useFrame(({ camera }) => {
+    const mesh = ref.current;
+    if (!mesh) return;
+    // Solstice transforms are rigid (no scale): world distance = marker scale.
+    mesh.getWorldPosition(worldPos);
+    mesh.scale.setScalar(worldPos.distanceTo(camera.position) * ANCHOR_SCREEN_SIZE);
+  });
+  return (
+    <mesh
+      ref={ref}
+      geometry={markerGeometry}
+      material={selected ? markerSelected : markerMaterial}
+      position={anchor.position}
+      renderOrder={10}
+      userData={{ nodeId: anchor.id, anchor: true }}
+      onClick={(e: ThreeEvent<MouseEvent>) => {
+        e.stopPropagation();
+        select(anchor.id);
+      }}
+      dispose={null} // shared geometry and materials: never disposed with one marker
+    />
+  );
+}
+
+interface GroupProps {
+  entity: SceneEntity;
+  showBack: boolean;
+  showAnchors: boolean;
+}
+
+function EntityGroup({ entity, showBack, showAnchors }: GroupProps) {
   const matrix = useMemo(() => toMatrix(entity.transform), [entity.transform]);
   return (
     <group matrix={matrix} matrixAutoUpdate={false} userData={{ nodeId: entity.id }}>
       {entity.objects.map((o) => (
         <ObjectMesh key={o.id} object={o} showBack={showBack} />
       ))}
+      {showAnchors && entity.anchors.map((a) => <AnchorMarker key={a.id} anchor={a} />)}
       {entity.children.map((c) => (
-        <EntityGroup key={c.id} entity={c} showBack={showBack} />
+        <EntityGroup key={c.id} entity={c} showBack={showBack} showAnchors={showAnchors} />
       ))}
     </group>
   );
 }
 
-export function SceneContent({ showBack }: { showBack: boolean }) {
+export function SceneContent({ showBack, showAnchors }: Omit<GroupProps, 'entity'>) {
   const roots = useAppStore((s) => s.file?.scene.roots);
   if (!roots) return null;
   return (
     <>
       {roots.map((e) => (
-        <EntityGroup key={e.id} entity={e} showBack={showBack} />
+        <EntityGroup key={e.id} entity={e} showBack={showBack} showAnchors={showAnchors} />
       ))}
     </>
   );
