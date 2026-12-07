@@ -41,8 +41,14 @@ export function signedArea(contour: readonly Vec2[]): number {
  * Solstice does not check it (the clip then follows the even-odd rule): the
  * tool warns. spec: solstice-format.md#clip
  */
-export function isSelfIntersecting(contour: readonly Vec2[]): boolean {
+export function isSelfIntersecting(input: readonly Vec2[]): boolean {
+  // Repeated consecutive vertices (zero-length edges) are not crossings.
+  const contour = input.filter((p, i) => {
+    const q = input[(i + 1) % input.length] ?? p;
+    return input.length < 2 || p[0] !== q[0] || p[1] !== q[1];
+  });
   const n = contour.length;
+  if (n < 3) return false;
   const at = (i: number): Vec2 => contour[i % n] ?? [0, 0];
   const orient = (a: Vec2, b: Vec2, c: Vec2) =>
     Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
@@ -75,6 +81,12 @@ export function isSelfIntersecting(contour: readonly Vec2[]): boolean {
 
 /** Largest coordinate Star-CliPpeR accepts at precision 6: 2^(46-6). spec: solstice-format.md#clip */
 export const CLIP_RANGE = 2 ** 40;
+
+/**
+ * Largest coordinate the tool can clip: clipper2-ts works on JS numbers, safe
+ * up to 2^53 once scaled by 2^20, i.e. 2^33 (D12). spec: solstice-format.md#clip
+ */
+export const TOOL_CLIP_RANGE = 2 ** 33;
 
 export interface Bounds2 {
   lower: Vec2;

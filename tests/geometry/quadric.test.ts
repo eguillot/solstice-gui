@@ -4,6 +4,9 @@ import { sheetArea, triangulatedDisk } from '../../src/geometry/clip/sheet';
 import { boundingBox } from '../../src/geometry/mesh';
 import {
   autoSlices,
+  capDiscSlices,
+  capSlices,
+  gridCells,
   hemisphereDisc,
   meshQuadric,
   quadricZ,
@@ -22,7 +25,9 @@ const square = (h: number): Polyclip => ({
 });
 
 function allVertices(surface: QuadricSurface, clips: Polyclip[], slices?: number) {
-  const mesh = meshQuadric(slices === undefined ? { surface, clips } : { surface, clips, slices });
+  const mesh = meshQuadric(
+    slices === undefined ? { surface, clips } : { surface, clips, slices },
+  ).mesh;
   return {
     mesh,
     verts: Array.from({ length: mesh.positions.length / 3 }, (_, i) => vertex(mesh, i)),
@@ -45,9 +50,9 @@ describe('plane (spec: solstice-format.md#plane)', () => {
     expect(sheetArea(xy)).toBeCloseTo(signedArea(disc), 5);
   });
   it('uses 1 slice when unset (two triangles for a square)', () => {
-    expect(meshQuadric({ surface: { kind: 'plane' }, clips: [square(1)] }).indices.length / 3).toBe(
-      2,
-    );
+    expect(
+      meshQuadric({ surface: { kind: 'plane' }, clips: [square(1)] }).mesh.indices.length / 3,
+    ).toBe(2);
   });
 });
 
@@ -121,7 +126,10 @@ describe('automatic slices (Q9: priv_quadric_data_compute_slices_count)', () => 
     );
   });
   it('is applied when slices is unset', () => {
-    const auto = meshQuadric({ surface: { kind: 'parabol', focal: 0.25 }, clips: [square(1)] });
+    const auto = meshQuadric({
+      surface: { kind: 'parabol', focal: 0.25 },
+      clips: [square(1)],
+    }).mesh;
     expect(auto.indices.length / 3).toBe(11 * 11 * 2);
   });
 });
@@ -166,7 +174,7 @@ describe('hemisphere (spec: solstice-format.md#hemisphere)', () => {
     expect(hemisphereDisc(2, [{ operation: 'SUB', contour: circleContour(1, [0, 0], 8) }]).r).toBe(
       2,
     );
-    expect(meshQuadric({ surface, clips: [] }).indices.length / 3).toBe(2 * 16 * 15 + 16);
+    expect(meshQuadric({ surface, clips: [] }).mesh.indices.length / 3).toBe(2 * 16 * 15 + 16);
   });
   it('accepts SUB-only clips: the disc minus the hole', () => {
     const hole = circleContour(0.5, [0, 0], 16);
@@ -182,5 +190,64 @@ describe('hemisphere (spec: solstice-format.md#hemisphere)', () => {
       const { mesh } = allVertices(surface, clips, 8);
       expect(triangles(mesh).every((t) => ccwNormal(t)[2] < 0)).toBe(true);
     }
+  });
+  it('caps the disc at n² ≤ maxCells, at least 4 slices', () => {
+    expect(capDiscSlices(16, 100_000)).toBe(16);
+    expect(capDiscSlices(4096, 100_000)).toBe(316);
+    expect(capDiscSlices(100, 1)).toBe(4);
+    const r = meshQuadric({ surface, clips: [], slices: 400 }, 10_000);
+    expect([r.slices, r.drawnSlices]).toEqual([400, 100]);
+    expect(r.mesh.indices.length / 3).toBe(2 * 100 * 99 + 100);
+  });
+  it('throws on a null disc radius (AND contours at the origin)', () => {
+    const point: Polyclip = {
+      operation: 'AND',
+      contour: [
+        [0, 0],
+        [0, 0],
+        [0, 0],
+      ],
+    };
+    expect(() => meshQuadric({ surface, clips: [point] })).toThrow('null hemisphere disc radius');
+  });
+});
+
+describe('display cap on grid cells', () => {
+  const trough = { lower: [-50, -0.5], upper: [50, 0.5] } as const; // 100 × 1
+  it('counts the cells of the solver grid', () => {
+    expect(gridCells(trough, 3)).toBe(300 * 3);
+    expect(gridCells(trough, 256)).toBe(25600 * 256);
+  });
+  it('lowers slices until the grid fits, keeping requests that already fit', () => {
+    const s = capSlices(trough, 256, 100_000);
+    expect(gridCells(trough, s)).toBeLessThanOrEqual(100_000);
+    expect(gridCells(trough, s + 1)).toBeGreaterThan(100_000);
+    expect(capSlices({ lower: [0, 0], upper: [10, 10] }, 256, 100_000)).toBe(256);
+    expect(capSlices(trough, 256, 1)).toBe(1);
+  });
+  it('reports the solver and drawn slice counts', () => {
+    const clip: Polyclip = {
+      operation: 'AND',
+      contour: [
+        [-50, -0.5],
+        [50, -0.5],
+        [50, 0.5],
+        [-50, 0.5],
+      ],
+    };
+    const r = meshQuadric(
+      { surface: { kind: 'parabolic-cylinder', focal: 1 }, clips: [clip], slices: 256 },
+      2_000,
+    );
+    expect(r.slices).toBe(256);
+    expect(r.drawnSlices).toBe(capSlices(trough, 256, 2_000));
+    expect(r.mesh.indices.length / 3).toBeLessThanOrEqual(2 * 2_000);
+  });
+  it('passes the holes Solstice does not cut through (D10)', () => {
+    const r = meshQuadric({
+      surface: { kind: 'plane' },
+      clips: [square(1), { operation: 'SUB', contour: circleContour(0.05, [0.5, -0.5], 8) }],
+    });
+    expect(r.uncut).toEqual([1]);
   });
 });

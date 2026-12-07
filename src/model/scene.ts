@@ -1,12 +1,7 @@
 import { isMap, isSeq, type Document, type YAMLMap } from 'yaml';
 import { fromTransform, IDENTITY, type Mat34, type Vec3 } from '../geometry/transform';
 import { asMap, readParams, type ParamValues } from '../schema/params';
-import {
-  isQuadric,
-  isSupportedShape,
-  readShapeParams,
-  type SupportedShape,
-} from '../schema/shapes';
+import { isSupportedShape, readShapeParams, type SupportedShape } from '../schema/shapes';
 import { TRANSFORM } from '../schema/transform';
 import { deref, getScalar, getValue, keysOf } from '../yaml/nodes';
 import type { Polyclip } from '../geometry/clip/polyclip';
@@ -25,6 +20,8 @@ export type MaterialKind = (typeof MATERIAL_KEYS)[number] | 'unknown';
 
 export interface SceneObject {
   id: string;
+  /** `<entity name> <shape>`, to prefix diagnostics found later (meshing). */
+  label: string;
   shape: string;
   /** Validated parameters when the shape is supported and valid. */
   params?: ParamValues & { shape: SupportedShape };
@@ -52,9 +49,6 @@ export interface SceneModel {
   roots: SceneEntity[];
   diagnostics: Diagnostic[];
 }
-
-/** Grid resolution cap for drawing quadrics (Solstice itself goes up to 4096). */
-export const MAX_DISPLAY_SLICES = 256;
 
 class SceneBuilder {
   readonly diagnostics: Diagnostic[] = [];
@@ -155,6 +149,7 @@ class SceneBuilder {
     const [front, back] = this.materialKinds(getValue(node, 'material'));
     const out: SceneObject = {
       id,
+      label: `${entityName} ${shape}`,
       shape,
       front,
       back,
@@ -175,17 +170,9 @@ class SceneBuilder {
     const r = readShapeParams(this.doc, shape, map);
     r.diagnostics.forEach((d) => (d.message = `${entityName}: ${d.message}`));
     this.diagnostics.push(...r.diagnostics);
-    if (!r.diagnostics.some((d) => d.severity === 'error')) {
+    if (!r.notDrawable && !r.diagnostics.some((d) => d.severity === 'error')) {
       out.params = { ...r.values, shape };
       if (r.clips) out.clips = r.clips;
-      const slices = r.values.slices;
-      if (typeof slices === 'number' && slices > MAX_DISPLAY_SLICES && isQuadric(shape)) {
-        this.diagnostics.push({
-          severity: 'info',
-          message: `${entityName} ${shape}: drawn with ${MAX_DISPLAY_SLICES} slices instead of ${slices} (display limit).`,
-          spec: 'quadrics-common-rules',
-        });
-      }
     }
     return out;
   }

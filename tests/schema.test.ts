@@ -142,6 +142,24 @@ describe('quadric params (spec: solstice-format.md#quadrics-common-rules)', () =
       'plane: clip[0]: `operation` must be AND or SUB',
     ]);
   });
+  it('rejects AND bounds thinner than 1e-6 (build_triangulated_plane)', () => {
+    expect(
+      errors(
+        read('plane', '{clip: [{operation: AND, vertices: [[0,0],[1,0],[1,1e-7],[0,1e-7]]}]}'),
+      ),
+    ).toEqual(['plane: the AND contours are too thin (≤ 1e-6 across): Solstice cannot mesh them']);
+    expect(
+      read('plane', '{clip: [{operation: AND, vertices: [[0,0],[1,0],[1,1e-5],[0,1e-5]]}]}')
+        .diagnostics,
+    ).toEqual([]);
+  });
+  it('warns and does not draw beyond the tool range ±2^33 (D12)', () => {
+    const r = read('plane', '{clip: [{operation: AND, circle: {radius: 1e10}}]}');
+    expect(r.diagnostics.map((d) => [d.severity, d.message])).toEqual([
+      ['warning', 'plane: not drawn: clip coordinates beyond ±2^33, the tool limit (D12)'],
+    ]);
+    expect(r.notDrawable).toBe(true);
+  });
   it('rejects coordinates beyond Star-CliPpeR range', () => {
     expect(errors(read('plane', '{clip: [{operation: AND, circle: {radius: 2e12}}]}'))).toEqual([
       'plane: clip coordinates must stay within ±2^40',
@@ -166,5 +184,14 @@ describe('hemisphere params (spec: solstice-format.md#hemisphere)', () => {
     const r = read('hemisphere', '{radius: 1, clip: [{operation: SUB, circle: {radius: 0.2}}]}');
     expect(r.diagnostics).toEqual([]);
     expect(r.clips).toHaveLength(1);
+  });
+  it('rejects AND contours giving a null disc radius (all vertices at the origin)', () => {
+    const r = read(
+      'hemisphere',
+      '{radius: 1, clip: [{operation: AND, vertices: [[0, 0], [0, 0], [0, 0]]}]}',
+    );
+    expect(errors(r)).toContain(
+      'hemisphere: the AND contours give a null disc radius: Solstice cannot mesh it',
+    );
   });
 });

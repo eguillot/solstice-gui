@@ -63,6 +63,9 @@ export function quadricZ(surface: QuadricSurface): (x: number, y: number) => num
  * Number of grid slices when `slices` is unset: plane 1, otherwise
  * `min(50, floor(3 + 6·sqrt(zmax)))` with `zmax` the larger height at the
  * two corners of the bounds. Port of `priv_quadric_data_compute_slices_count`.
+ * Deliberately like the solver: only the `lower` and `upper` corners are
+ * sampled, not the true maximum over the bounds (e.g. `[0, 2] × [−2, 0]`
+ * peaks at `(2, −2)`). Do not "fix" it.
  * spec: solstice-format.md#quadrics-common-rules
  */
 export function autoSlices(
@@ -73,6 +76,50 @@ export function autoSlices(
   const z = quadricZ(surface);
   const zmax = Math.max(z(...bounds.lower), z(...bounds.upper));
   return Math.min(50, Math.floor(3 + Math.sqrt(zmax) * 6));
+}
+
+/** Cells of the solver's grid over `bounds` for `slices` (see `triangulatedPlane`). */
+export function gridCells(bounds: Bounds2, slices: number): number {
+  const w = bounds.upper[0] - bounds.lower[0];
+  const h = bounds.upper[1] - bounds.lower[1];
+  const delta = Math.min(w, h) / slices;
+  return Math.ceil(w / delta) * Math.ceil(h / delta);
+}
+
+/**
+ * Largest slice count ≤ `slices` whose grid has at most `maxCells` cells
+ * (at least 1). Elongated bounds multiply the cells: a 100 × 1 trough at
+ * 256 slices has 6.5 M cells.
+ */
+export function capSlices(bounds: Bounds2, slices: number, maxCells: number): number {
+  if (gridCells(bounds, slices) <= maxCells) return slices;
+  const w = bounds.upper[0] - bounds.lower[0];
+  const h = bounds.upper[1] - bounds.lower[1];
+  let s = Math.max(
+    1,
+    Math.min(slices, Math.floor(Math.sqrt((maxCells * Math.min(w, h)) / Math.max(w, h)))),
+  );
+  while (s > 1 && gridCells(bounds, s) > maxCells) s--;
+  return s;
+}
+
+/**
+ * Largest disc slice count ≤ `slices` with `n² ≤ maxCells` (at least 4, the
+ * schema minimum): the disc counterpart of `capSlices`.
+ */
+export function capDiscSlices(slices: number, maxCells: number): number {
+  if (slices * slices <= maxCells) return slices;
+  return Math.max(4, Math.floor(Math.sqrt(maxCells)));
+}
+
+export interface QuadricMesh {
+  mesh: Mesh;
+  /** Slices the solver would use (`slices` or automatic). */
+  slices: number;
+  /** Slices actually used, after the `maxCells` cap. */
+  drawnSlices: number;
+  /** Polyclips leaving a hole Solstice does not cut (D10), see `clipSheet`. */
+  uncut: readonly number[];
 }
 
 /**
@@ -87,27 +134,44 @@ export function hemisphereDisc(radius: number, clips: readonly Polyclip[]) {
 
 /**
  * Mesh of a clipped quadric in its local frame, front side (+Z) clockwise.
+ * `maxCells` caps the sheet for display (the solver has no such cap): grid
+ * cells for the plane, `n²` for an `n`-slice disc (about `2n²` triangles,
+ * like a grid of `n²` cells).
  * Throws when the AND bounds are empty ("infinite or null punched surface",
- * not for the hemisphere); the schema reports that case beforehand.
+ * not for the hemisphere) or too thin, or when the hemisphere disc has a null
+ * radius; the schema reports those cases beforehand.
  */
-export function meshQuadric(p: QuadricParams): Mesh {
+export function meshQuadric(p: QuadricParams, maxCells = Infinity): QuadricMesh {
   let sheet: Sheet;
+  let slices: number;
+  let drawnSlices: number;
   if (p.surface.kind === 'hemisphere') {
     const disc = hemisphereDisc(p.surface.radius, p.clips);
-    sheet = triangulatedDisk(disc.r, p.slices ?? disc.slices);
+    if (!(disc.r > 0)) throw new Error('null hemisphere disc radius');
+    slices = p.slices ?? disc.slices;
+    drawnSlices = capDiscSlices(slices, maxCells);
+    sheet = triangulatedDisk(disc.r, drawnSlices);
   } else {
     const bounds = andBounds(p.clips);
     if (!bounds) throw new Error('infinite or null punched surface');
-    sheet = triangulatedPlane(bounds, p.slices ?? autoSlices(p.surface, bounds));
+    slices = p.slices ?? autoSlices(p.surface, bounds);
+    drawnSlices = capSlices(bounds, slices, maxCells);
+    sheet = triangulatedPlane(bounds, drawnSlices);
   }
-  if (p.clips.length > 0) sheet = clipSheet(sheet, p.clips);
+  // No polyclip, no clipping (hemisphere only): keep the exact disc.
+  const clipped = p.clips.length > 0 ? clipSheet(sheet, p.clips) : { ...sheet, uncut: [] };
   const z = quadricZ(p.surface);
-  const n = sheet.coords.length / 2;
+  const n = clipped.coords.length / 2;
   const positions = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) {
-    const x = sheet.coords[2 * i] ?? 0;
-    const y = sheet.coords[2 * i + 1] ?? 0;
+    const x = clipped.coords[2 * i] ?? 0;
+    const y = clipped.coords[2 * i + 1] ?? 0;
     positions.set([x, y, z(x, y)], 3 * i);
   }
-  return { positions, indices: sheet.indices };
+  return {
+    mesh: { positions, indices: clipped.indices },
+    slices,
+    drawnSlices,
+    uncut: clipped.uncut,
+  };
 }

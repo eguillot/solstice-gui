@@ -1,5 +1,11 @@
 import type { Document, YAMLMap } from 'yaml';
-import { andBounds, CLIP_RANGE, type Polyclip } from '../geometry/clip/polyclip';
+import {
+  andBounds,
+  andRadius,
+  CLIP_RANGE,
+  TOOL_CLIP_RANGE,
+  type Polyclip,
+} from '../geometry/clip/polyclip';
 import { getValue, nodeRange } from '../yaml/nodes';
 import { readClips } from './clip';
 import { asMap, readParams, type ParamSchema, type ReadResult } from './params';
@@ -101,6 +107,8 @@ export const isQuadric = (s: string): s is QuadricShape =>
 export interface ShapeReadResult extends ReadResult {
   /** Polyclips of a quadric, in declaration order. */
   clips?: Polyclip[];
+  /** Valid for Solstice but beyond what the tool can draw (a warning says why). */
+  notDrawable?: true;
 }
 export type SupportedShape = keyof typeof SHAPE_SCHEMAS;
 
@@ -146,24 +154,44 @@ function readQuadric(doc: Document, shape: QuadricShape, map: YAMLMap, result: S
   result.diagnostics.push(...c.diagnostics);
   if (c.diagnostics.some((d) => d.severity === 'error')) return;
   result.clips = c.clips;
-  const err = (message: string) => {
-    const d = { severity: 'error' as const, message: `${shape}: ${message}`, spec: 'clip' };
+  const report = (severity: 'error' | 'warning', message: string) => {
+    const d = { severity, message: `${shape}: ${message}`, spec: 'clip' };
     const range = nodeRange(rawClip);
     result.diagnostics.push(range ? { ...d, range } : d);
   };
-  // spec: solstice-format.md#quadrics-common-rules — sheet over the AND bounds
-  // (the hemisphere uses a disc instead).
-  if (shape !== 'hemisphere' && !andBounds(c.clips)) {
-    err(
-      'infinite or null punched surface: the clip list needs an AND contour with a non-empty area',
-    );
+  if (shape === 'hemisphere') {
+    // spec: solstice-format.md#hemisphere — disc of radius min(R, max |AND vertex|);
+    // the solver needs it > 0 (`build_triangulated_disk`).
+    if (!(andRadius(c.clips) > 0)) {
+      report('error', 'the AND contours give a null disc radius: Solstice cannot mesh it');
+    }
+  } else {
+    // spec: solstice-format.md#quadrics-common-rules — sheet over the AND bounds,
+    // whose smaller side must exceed 1e-6 (`build_triangulated_plane`).
+    const bounds = andBounds(c.clips);
+    if (!bounds) {
+      report(
+        'error',
+        'infinite or null punched surface: the clip list needs an AND contour with a non-empty area',
+      );
+    } else if (
+      Math.min(bounds.upper[0] - bounds.lower[0], bounds.upper[1] - bounds.lower[1]) <=
+      MIN_BOUNDS_SIZE
+    ) {
+      report('error', 'the AND contours are too thin (≤ 1e-6 across): Solstice cannot mesh them');
+    }
   }
-  // spec: solstice-format.md#clip — Star-CliPpeR range.
-  if (
-    c.clips.some((p) =>
-      p.contour.some(([x, y]) => Math.abs(x) > CLIP_RANGE || Math.abs(y) > CLIP_RANGE),
-    )
-  ) {
-    err('clip coordinates must stay within ±2^40');
+  // spec: solstice-format.md#clip — Star-CliPpeR range; the tool's is smaller (D12).
+  const extent = Math.max(
+    0,
+    ...c.clips.flatMap((p) => p.contour.flatMap(([x, y]) => [Math.abs(x), Math.abs(y)])),
+  );
+  if (extent > CLIP_RANGE) report('error', 'clip coordinates must stay within ±2^40');
+  else if (extent > TOOL_CLIP_RANGE) {
+    report('warning', 'not drawn: clip coordinates beyond ±2^33, the tool limit (D12)');
+    result.notDrawable = true;
   }
 }
+
+/** Smallest AND-bounds side the solver meshes: `eq_eps(size_min, 0, 1e-6)` fails. */
+export const MIN_BOUNDS_SIZE = 1e-6;
