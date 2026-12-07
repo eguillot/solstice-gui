@@ -1,0 +1,33 @@
+# Anchors: plain positions, a hyperboloid image focal point, and a template
+# whose anchor is instantiated twice. spec: solstice-format.md#anchors
+- sun: &sun {dni: 1000}
+
+- material: &mirror {mirror: {reflectivity: 1, slope_error: 0}}
+
+- entity:
+    name: tower
+    transform: {translation: [0, 0, 30]}
+    anchors:
+      - {name: aim, position: [0, 0, 2]}
+      - name: secondary_focus
+        hyperboloid_image_focals: {real: 10, image: 25}
+    children:
+      - name: receiver
+        anchors: [{name: center, position: [1, -1, 0]}]
+
+- template: &facet
+    name: facet
+    anchors: [{name: corner, position: [0.5, 0.5, 0]}]
+    primary: 0
+    geometry:
+      - material: *mirror
+        plane:
+          clip: [{operation: AND, vertices: [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]]}]
+
+- entity:
+    name: field
+    children:
+      - *facet
+      - name: second
+        transform: {translation: [5, 0, 0]}
+        children: [*facet]

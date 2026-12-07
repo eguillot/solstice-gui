@@ -1,5 +1,6 @@
 import { isMap, isSeq, type Document, type YAMLMap } from 'yaml';
 import { fromTransform, IDENTITY, type Mat34, type Vec3 } from '../geometry/transform';
+import { readAnchors } from '../schema/anchor';
 import { asMap, readParams, type ParamValues } from '../schema/params';
 import { isSupportedShape, readShapeParams, type SupportedShape } from '../schema/shapes';
 import { TRANSFORM } from '../schema/transform';
@@ -34,6 +35,15 @@ export interface SceneObject {
   transform: Mat34;
 }
 
+/** A valid anchor of an entity. spec: solstice-format.md#anchors */
+export interface SceneAnchor {
+  /** Outline id: `<entity id>/anchors/<index>`. */
+  id: string;
+  name: string;
+  /** In the entity frame. */
+  position: Vec3;
+}
+
 export interface SceneEntity {
   id: string;
   name: string;
@@ -42,6 +52,7 @@ export interface SceneEntity {
   pivot?: 'x_pivot' | 'zx_pivot';
   primary: boolean;
   objects: SceneObject[];
+  anchors: SceneAnchor[];
   children: SceneEntity[];
 }
 
@@ -55,6 +66,8 @@ class SceneBuilder {
   private readonly unsupported = new Map<string, number>();
   private pivots = 0;
   private readonly stack = new Set<unknown>();
+  /** Anchor lists already reported: template instances share them. */
+  private readonly reportedAnchors = new Set<unknown>();
 
   constructor(private readonly doc: Document) {}
 
@@ -113,6 +126,7 @@ class SceneBuilder {
         transform: this.transform(node, `entity ${name}`),
         primary: getScalar(this.doc, node, 'primary') === 1,
         objects: [],
+        anchors: [],
         children: [],
       };
       for (const pivot of ['x_pivot', 'zx_pivot'] as const) {
@@ -120,6 +134,18 @@ class SceneBuilder {
           out.pivot = pivot;
           this.pivots++;
         }
+      }
+      const rawAnchors = getValue(node, 'anchors');
+      if (rawAnchors !== undefined) {
+        const a = readAnchors(this.doc, rawAnchors, `entity ${name}`);
+        const key = deref(this.doc, rawAnchors).node ?? rawAnchors;
+        if (!this.reportedAnchors.has(key)) this.diagnostics.push(...a.diagnostics);
+        this.reportedAnchors.add(key);
+        out.anchors = a.anchors.map(({ index, name: n, position }) => ({
+          id: `${id}/anchors/${index}`,
+          name: n,
+          position,
+        }));
       }
       const geometry = deref(this.doc, getValue(node, 'geometry')).node;
       if (isSeq(geometry)) {
