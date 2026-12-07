@@ -22,7 +22,10 @@ export interface OpenFile {
   outline: OutlineNode[];
   scene: SceneModel;
   assets: AssetFiles;
-  /** Folder standing for Solstice's working directory (Q5); `''` = selection root. Defaults to the YAML's folder. */
+  /**
+   * Folder standing for Solstice's working directory (Q5); `''` = selection
+   * root. Defaults to the YAML's folder unless the user pinned one.
+   */
   runDir: string;
   /** STL meshes by path as written in the YAML. */
   stl: ReadonlyMap<string, StlEntry>;
@@ -39,12 +42,14 @@ interface AppState {
   candidates: string[];
   /** Folders of the opened files, candidates for the run folder. */
   folders: string[];
+  /** True once the user chose "Run from": kept when switching scenes. */
+  runDirPinned: boolean;
   selection: string | null;
   /** Open a set of files; the YAML shown is `prefer` or the first one found. */
   openFiles: (files: InputFile[], prefer?: string) => Promise<void>;
-  /** Switch to another YAML among the already opened files. */
+  /** Switch to another YAML among the already opened files (keeps a pinned run folder). */
   switchTo: (path: string) => Promise<void>;
-  /** Change the run folder and re-resolve the STL paths. */
+  /** Pin the run folder and re-resolve the STL paths. */
   setRunDir: (dir: string) => Promise<void>;
   select: (id: string | null) => void;
 }
@@ -111,21 +116,25 @@ export const useAppStore = create<AppState>((set, get) => {
     file: null,
     candidates: [],
     folders: [],
+    runDirPinned: false,
     selection: null,
     openFiles: async (files, prefer) => {
       const assets = new Map(files.map((f) => [f.path, f.blob]));
       const candidates = [...assets.keys()].filter(isYaml).sort();
       const path = prefer && assets.has(prefer) ? prefer : candidates[0];
-      set({ candidates, folders: folders(assets.keys()) });
+      set({ candidates, folders: folders(assets.keys()), runDirPinned: false });
       if (path) await show(path, assets, defaultRunDir(path));
     },
     switchTo: async (path) => {
       const file = get().file;
-      if (file) await show(path, file.assets, defaultRunDir(path));
+      if (!file) return;
+      await show(path, file.assets, get().runDirPinned ? file.runDir : defaultRunDir(path));
     },
     setRunDir: async (dir) => {
       const file = get().file;
-      if (file) await show(file.path, file.assets, dir);
+      if (!file) return;
+      set({ runDirPinned: true });
+      await show(file.path, file.assets, dir);
     },
     select: (id) => set({ selection: id }),
   };
@@ -140,7 +149,8 @@ function stlDiagnostics(file: OpenFile): Diagnostic[] {
     if (e.status === 'missing') {
       const where = e.absolute
         ? 'absolute paths cannot be mapped to the opened files'
-        : `looked for "${joinPath(file.runDir, ref)}"; like Solstice, relative paths are resolved from the run folder (its working directory)`;
+        : `looked for "${joinPath(file.runDir, ref)}"; like Solstice, relative paths ` +
+          'are resolved from the run folder (its working directory)';
       const hint =
         e.sameName.length > 0 ? ` A file with that name was opened: ${e.sameName.join(', ')}.` : '';
       out.push({
@@ -154,7 +164,8 @@ function stlDiagnostics(file: OpenFile): Diagnostic[] {
       if (e.binary) {
         out.push({
           severity: 'warning',
-          message: `STL "${ref}" is binary; Solstice documents ASCII STL only (OPEN_QUESTIONS Q10).`,
+          message:
+            `STL "${ref}" is binary; ` + 'Solstice documents ASCII STL only (OPEN_QUESTIONS Q10).',
           spec: 'stl',
         });
       }
