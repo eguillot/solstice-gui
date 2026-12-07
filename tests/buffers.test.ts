@@ -51,8 +51,21 @@ describe('meshOf diagnostics', () => {
     );
     const r = meshOf(o);
     expect(r.diagnostics.some((d) => d.message.includes('Solstice does not cut it'))).toBe(false);
-    expect(r.diagnostics.map((d) => d.severity)).toEqual(['info', 'info']);
-    expect(r.diagnostics[0]!.message).toMatch(/cannot be checked at display resolution/);
+    // Checked on the solver grid: the hole straddles its cells, so it is cut.
+    expect(r.diagnostics.map((d) => d.severity)).toEqual(['info']);
+    expect(r.diagnostics[0]!.message).toMatch(/drawn with \d+ slices instead of 400/);
+  });
+  it('still warns about a real D10 case under the display cap (solver grid, analytic)', () => {
+    // Solver cell 0.025: the hole (r = 0.001) sits inside the solver triangle
+    // of cell [500.300, 500.325] × [5.000, 5.025], below its diagonal, but
+    // straddles the drawn grid edge x = 1551·10/31 ≈ 500.3226.
+    const o = firstObject(
+      'plane: {slices: 400, clip: [{operation: AND, vertices: [[0,0],[1000,0],[1000,10],[0,10]]}, {operation: SUB, circle: {radius: 0.001, center: [500.322, 5.003]}}]}',
+    );
+    const r = meshOf(o);
+    expect(r.diagnostics.map((d) => d.severity)).toEqual(['warning', 'info']);
+    expect(r.diagnostics[0]!.message).toMatch(/^e plane: clip\[1\] leaves a hole .* \(D10\)/);
+    expect(r.diagnostics[1]!.message).toMatch(/drawn with 31 slices instead of 400/);
   });
   it('applies the same rule to the hemisphere disc', () => {
     const o = firstObject(
