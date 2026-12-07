@@ -1,6 +1,7 @@
-import { lazy, Suspense, useCallback, useState, type DragEvent } from 'react';
+import { lazy, Suspense, useCallback, useRef, useState, type DragEvent } from 'react';
 import { useAppStore } from '../app/store';
 import { DiagnosticsBar } from './DiagnosticsBar';
+import { effectiveFocus, useLayoutSize, type Focus } from './layout';
 import { OutlineTree } from './OutlineTree';
 import { PropertiesPanel } from './PropertiesPanel';
 import { Toolbar } from './Toolbar';
@@ -12,6 +13,11 @@ export function App() {
   const openFiles = useAppStore((s) => s.openFiles);
   const file = useAppStore((s) => s.file);
   const [dragging, setDragging] = useState(false);
+  const [focus, setFocus] = useState<Focus>('both');
+  const ref = useRef<HTMLDivElement>(null);
+  const size = useLayoutSize(ref);
+  const shown = effectiveFocus(focus, size);
+  const compact = size === 'compact';
 
   const onDrop = useCallback(
     async (e: DragEvent) => {
@@ -25,7 +31,8 @@ export function App() {
 
   return (
     <div
-      className={`app${dragging ? ' app--dragging' : ''}`}
+      ref={ref}
+      className={`app app--${size} app--focus-${shown}${dragging ? ' app--dragging' : ''}`}
       onDragOver={(e) => {
         e.preventDefault();
         setDragging(true);
@@ -35,7 +42,7 @@ export function App() {
       }}
       onDrop={(e) => void onDrop(e)}
     >
-      <Toolbar />
+      <Toolbar focus={shown} onFocus={setFocus} compact={compact} />
       <aside className="panel panel--left">
         <h2>Scene</h2>
         {file ? (
@@ -48,14 +55,14 @@ export function App() {
       </aside>
       <main className="viewport">
         <Suspense fallback={<p className="hint">Loading 3D view…</p>}>
-          <Viewport />
+          <Viewport compact={compact} />
         </Suspense>
       </main>
       <aside className="panel panel--right">
         <h2>Properties</h2>
         <PropertiesPanel />
       </aside>
-      <DiagnosticsBar />
+      <DiagnosticsBar compact={compact} />
     </div>
   );
 }

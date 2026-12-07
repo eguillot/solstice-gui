@@ -14,6 +14,7 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
+      testIgnore: /mobile\.spec\.ts/,
       use: {
         ...devices['Desktop Chrome'],
         viewport: { width: 1400, height: 850 },
@@ -21,6 +22,17 @@ export default defineConfig({
         launchOptions: { args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] },
       },
     },
+    // Phone and tablet (docs/ROADMAP.md "Phones and tablets"): device metrics,
+    // touch and mobile viewport, rendered by Chromium like the desktop project.
+    ...(['iPhone 16 Pro', 'iPad (gen 7)'] as const).map((name) => ({
+      name,
+      testMatch: /mobile\.spec\.ts/,
+      use: {
+        ...devices[name],
+        defaultBrowserType: 'chromium' as const,
+        launchOptions: { args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] },
+      },
+    })),
   ],
   webServer: {
     command: 'npm run build && npm run preview -- --port 4173 --strictPort',

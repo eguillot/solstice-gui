@@ -29,7 +29,7 @@ function AutoFit({ movedRef }: { movedRef: RefObject<boolean> }) {
  * 3D view. World frame = Solstice frame: right-handed, Z up
  * (spec: solstice-format.md#coordinate-system-summary-for-the-viewer).
  */
-export function Viewport() {
+export function Viewport({ compact = false }: { compact?: boolean }) {
   const select = useAppStore((s) => s.select);
   const [showBack, setShowBack] = useState(false);
   const [showAnchors, setShowAnchors] = useState(true);
@@ -68,7 +68,11 @@ export function Viewport() {
           }}
         />
       </Canvas>
-      <div className="viewport__overlay">
+      {/* Collapsed to a button on a compact layout, so it does not cover the scene. */}
+      <details className="viewport__overlay" open={!compact} key={String(compact)}>
+        <summary aria-label="View options" title="View options">
+          ⚙
+        </summary>
         <label>
           <input
             type="checkbox"
@@ -85,7 +89,7 @@ export function Viewport() {
           />{' '}
           Anchors
         </label>
-      </div>
+      </details>
     </div>
   );
 }
