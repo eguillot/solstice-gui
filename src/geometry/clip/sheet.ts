@@ -61,6 +61,45 @@ export function triangulatedPlane(bounds: Bounds2, nslices: number): Sheet {
   return { coords, indices };
 }
 
+/**
+ * Disc of radius `radius`: the Star-3DUT hemisphere (`nsteps` slices and
+ * stacks, cw_out) projected on {X, Y}. Rings at φ = j·(π/2)/nsteps from the
+ * rim inward, θ from −π; the pole last. Port of `build_triangulated_disk`
+ * [SSOL] and `s3dut_create_hemisphere` [S3DUT].
+ */
+export function triangulatedDisk(radius: number, nsteps: number): Sheet {
+  const n = nsteps;
+  const coords = new Float64Array((n * n + 1) * 2);
+  let k = 0;
+  for (let it = 0; it < n; it++) {
+    const theta = -Math.PI + (it * 2 * Math.PI) / n;
+    for (let ip = 0; ip < n; ip++) {
+      const phi = (ip * Math.PI) / 2 / n;
+      coords[k++] = radius * Math.cos(theta) * Math.cos(phi);
+      coords[k++] = radius * Math.sin(theta) * Math.cos(phi);
+    }
+  }
+  // coords[k], coords[k + 1]: the pole, (0, 0).
+  const indices = new Uint32Array((2 * n * (n - 1) + n) * 3);
+  k = 0;
+  for (let t = 0; t < n; t++) {
+    const t0 = t * n;
+    const t1 = ((t + 1) % n) * n;
+    for (let p = 0; p < n - 1; p++) {
+      indices.set([t0 + p, t0 + p + 1, t1 + p, t1 + p, t0 + p + 1, t1 + p + 1], k);
+      k += 6;
+    }
+  }
+  const pole = n * n;
+  for (let t = 0; t < n; t++) {
+    const t0 = t * n;
+    const t1 = ((t + 1) % n) * n;
+    indices.set([pole, t1 + n - 1, t0 + n - 1], k);
+    k += 3;
+  }
+  return { coords, indices };
+}
+
 /** Fixed-point scale of Star-CliPpeR's default device (precision 6): 2^20. */
 const SCALE = 2 ** 20;
 
