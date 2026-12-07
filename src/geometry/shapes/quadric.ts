@@ -104,8 +104,9 @@ export function capSlices(bounds: Bounds2, slices: number, maxCells: number): nu
 }
 
 /**
- * Largest disc slice count ≤ `slices` with `n² ≤ maxCells` (at least 4, the
- * schema minimum): the disc counterpart of `capSlices`.
+ * Largest disc slice count ≤ `slices` with `n² ≤ maxCells`, but never below
+ * 4, the schema minimum (so `n² > maxCells` when `maxCells < 16`): the disc
+ * counterpart of `capSlices`.
  */
 export function capDiscSlices(slices: number, maxCells: number): number {
   if (slices * slices <= maxCells) return slices;
