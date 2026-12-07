@@ -24,17 +24,13 @@
 - material: &concrete
     matte: {reflectivity: 0.3}
 
-# --- Shared geometry: a 4 m x 3 m facet with four mounting holes --------------
-# Clips are applied in order in the plane's local {X,Y} frame.
+# --- Shared geometry: a 4 m x 3 m facet ---------------------------------------
+# The clip is expressed in the plane's local {X,Y} frame.
 - geometry: &facet
   - material: *mirror
     plane:
       clip:
       - {operation: AND, vertices: [[-2, -1.5], [-2, 1.5], [2, 1.5], [2, -1.5]]}
-      - {operation: SUB, circle: {radius: 0.05, center: [-1.8, -1.3], segments: 16}}
-      - {operation: SUB, circle: {radius: 0.05, center: [-1.8, 1.3], segments: 16}}
-      - {operation: SUB, circle: {radius: 0.05, center: [1.8, -1.3], segments: 16}}
-      - {operation: SUB, circle: {radius: 0.05, center: [1.8, 1.3], segments: 16}}
 
 # --- Tower with the receiver on top ------------------------------------------
 - entity:

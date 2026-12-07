@@ -15,7 +15,9 @@ solstice -g format=obj:split=object -D 0,90 -o out.obj scene.yaml
   it (`<case>.solstice.obj`) with the Solstice version in a header comment.
 - Compare in a Vitest test: same bounding box (tolerance 1e-6 × size), same
   surface area (±0.5 %), and for transforms the image of a few known points.
-  Do not compare vertex-for-vertex: triangulations differ (OPEN_QUESTIONS Q9).
+  Quadric grids follow the solver (same slices and grid, OPEN_QUESTIONS Q9
+  resolved), but clipped cells are triangulated differently: compare areas
+  and bounds, not vertex-for-vertex.
 - Pivots depend on the sun: always pass the same `-D az,el` as the test.
 - A successful comparison closes the matching OPEN_QUESTIONS entry: move it
   to _Resolved_ with the command and the Solstice version.

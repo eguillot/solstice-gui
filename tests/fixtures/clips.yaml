@@ -1,0 +1,36 @@
+# Polyclip lists (spec: solstice-format.md#clip): circles with defaults,
+# polygons, AND/SUB in order, and a contour shared through an alias.
+
+- sun: {dni: 1000}
+
+- material: &mirror
+    mirror: {reflectivity: 0.9, slope_error: 0}
+
+- entity:
+    name: annulus
+    primary: 1
+    geometry:
+    - material: *mirror
+      plane:
+        clip:
+        - operation: AND
+          circle: {radius: 2}        # center [0, 0], 64 segments
+        - operation: SUB
+          circle: {radius: 0.5, center: [0.5, 0], segments: 16}
+
+- entity:
+    name: facets
+    primary: 1
+    transform: {translation: [6, 0, 0]}
+    geometry:
+    - material: *mirror
+      parabol:
+        focal: 10
+        clip:
+        - operation: AND
+          vertices: &square [[-1, -1], [1, -1], [1, 1], [-1, 1]]
+        - operation: SUB
+          vertices: [[-0.1, -1], [0.1, -1], [0.1, 1], [-0.1, 1]]
+    - material: *mirror
+      plane:
+        clip: [{operation: AND, vertices: *square}]

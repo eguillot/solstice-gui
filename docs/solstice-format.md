@@ -13,6 +13,8 @@ section of this file** (e.g. `spec: solstice-format.md#cylinder`).
 | **[PARSER]** | Reference parser — `src/parser/solparser*.c`, same repository | same commit |
 | **[ANIM]** | Entity transforms and pivots — `src/sanim_node.c` in <https://gitlab.com/meso-star/solstice-anim> | `master`, 2026-12 |
 | **[S3DUT]** | Mesh generators for cuboid, cylinder, sphere — `src/s3dut_*.c` in <https://gitlab.com/meso-star/star-3dut> | `master`, 2026-12 |
+| **[SSOL]** | Quadric meshing and clipping — `src/ssol_shape.c` in <https://gitlab.com/meso-star/solstice-solver> | commit `fb1b04c`, 2026-09-07 |
+| **[SCPR]** | Polygon clipping of meshes (wraps Clipper2) — `src/scpr_mesh.c`, `src/scpr_device.c` in <https://gitlab.com/meso-star/star-cpr> | commit `8f201ed`, 2024-09-11 |
 | **[RSYS]** | Matrix helpers — `src/real33.h` in <https://gitlab.com/vaplv/rsys> (column-major storage) | `master`, 2026-12 |
 
 Where the man page and the code disagree, the divergence is listed in
@@ -145,9 +147,25 @@ Quadric parameterisation (used by normal maps):
 with lower/upper the bounds of the clipped surface. [MAN5]
 
 When `slices` is unset on `hyperbol`, `parabol`, `parabolic-cylinder`, it is
-"automatically computed from the curvature". [MAN5] The exact formula is in
-the solver (Solstice-Solver), **TODO(verify)**; the tool may use its own
-display resolution in that case.
+"automatically computed from the curvature". [MAN5] The solver computes
+`slices = min(50, floor(3 + 6·sqrt(zmax)))` with `zmax` the larger of
+`z(lower)` and `z(upper)`, the surface heights at the two corners of the
+clip bounds; a `plane` uses 1, a `hemisphere` `floor(5.5 + 11·r/radius)`
+with `r` the clip radius (below). [SSOL `priv_quadric_data_compute_slices_count`,
+`hemisphere_compute_slices_count`]
+
+**Meshing** [SSOL `ssol_punched_surface_setup`]: the solver builds a 2D
+triangulated sheet, clips it with the polyclips, then lifts every vertex onto
+the surface (`z = f(x, y)`) and applies the shape transform.
+- Sheet of `plane`, `parabol`, `parabolic-cylinder`, `hyperbol`: a regular
+  grid over the bounds of the **`AND` contours** (`SUB` contours are ignored).
+  Cell side `δ = min(width, height) / slices`; `ceil(width/δ) × ceil(height/δ)`
+  cells, the last row and column clamped to the upper bound; two triangles per
+  cell. Empty or flat bounds (no `AND` contour, e.g. only `SUB`) fail with
+  "infinite or null punched surface".
+- Sheet of `hemisphere`: the Star-3DUT hemisphere mesh (`slices` × `slices`)
+  projected on {X, Y}, of radius `r = min(radius, max |AND vertex|)` (`radius`
+  when there is no clip or no `AND` contour).
 
 #### plane
 | Param | Type | Bounds | Default |
@@ -222,16 +240,33 @@ Minimum at the origin. [MAN5] The anchor form
 | `circle.radius` | real | `]0, INF)` | required |
 | `circle.center` | real2 | — | `[0, 0]` |
 | `circle.segments` | int | `[3, 4096]` | 64 |
-| `vertices` | list of real2 | **≥ 3 vertices**, not self-intersecting | — |
+| `vertices` | list of real2 | **≥ 3 vertices** (self-intersection not checked) | — |
 
 - Contours are expressed in the shape's local **{X, Y}** plane (same frame as
-  the quadric equation, before any transform). [MAN5 Clipping]
+  the quadric equation, before any transform). [MAN5 Clipping] The solver
+  clips the 2D sheet before lifting and transforming it. [SSOL]
 - `AND` keeps the part of the surface inside the contour; `SUB` removes it.
-- Polyclips are applied **successively in declaration order**.
+- Polyclips are applied **successively in declaration order**, each one to
+  every triangle of the current sheet. [SSOL `clip_triangulated_sheet`]
+- At most **16** polyclips per shape (`MAX_POLYCLIPS` in `src/solstice_object.c`,
+  checked when building the scene, after parsing).
+- A circle is the polygon of `segments` vertices
+  `center + radius·(cos 2πi/n, sin 2πi/n)`, `i = 0…n−1`: first vertex on +X,
+  counter-clockwise. (`get_circular`, `src/solstice_object.c`)
+- Clipping uses Clipper2 with the **even-odd fill rule**, so the vertex
+  winding does not matter and a self-intersecting polygon is filled
+  even-odd. Coordinates are rounded to a 2⁻²⁰ grid (`llround(x·2²⁰)`, Star-CliPpeR
+  precision 6) and must stay within ±2⁴⁰. [SCPR `scpr_mesh_clip`, `scpr_device_scale`]
+  Clipped polygons of more than 3 vertices go through `float` before being
+  triangulated (`register_paths`); the tool reproduces that rounding but not
+  the triangulation itself (Star-Polygon vs earcut).
 - The polygon is closed automatically (last → first). Self-intersection is
-  not checked by Solstice: the tool should detect and warn.
-- **TODO(verify)**: the result of a first `SUB` (nothing to subtract from), and
-  the vertex winding requirements (none documented).
+  not checked by Solstice: the tool warns.
+- A leading `SUB` subtracts from the grid built over the `AND` bounds; a clip
+  list made of `SUB` only has no `AND` bounds and fails (above), except for
+  `hemisphere`.
+- The tool ports this pipeline (`src/geometry/clip/`, ADR 0005), with the
+  divergences D10 (holes inside one triangle) and D12 (range).
 
 ## Material
 
@@ -442,3 +477,6 @@ counter-clockwise order appears tinted from outside.
 | D7 | STL / PPM relative paths | not specified | relative to the process CWD | resolve against a user-chosen run folder (stands for the CWD; default: the YAML's folder) |
 | D8 | Cuboid size bound | `]0, INF]^3` | — | `]0, INF)` |
 | D9 | Normal map on `matte` | grammar allows it | — | allow |
+| D10 | Hole inside one grid triangle | — | [SCPR] `register_paths` triangulates each Clipper output path on its own: for a contour lying strictly inside one triangle of the sheet, the outer triangle is kept and the hole path is triangulated as a filled polygon, so the area is **covered twice** (a 3-vertex hole with reversed orientation). Rays hit the surface there: **the hole does not exist in Solstice** | draw the hole and **warn** that Solstice does not cut it (raise `slices`) |
+| D11 | Polyclip that is not a mapping | — | [PARSER] `parse_polyclip` logs an error but returns success | error |
+| D12 | Clip coordinate range | — | [SCPR] accepts up to ±2⁴⁰ | the tool clips up to ±2³³ (clipper2-ts uses JS numbers, safe to 2⁵³ once scaled by 2²⁰); beyond, it warns and does not draw |

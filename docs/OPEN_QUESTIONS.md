@@ -19,14 +19,6 @@ and compare the OBJ to our meshes (see `.claude/skills/verify-geometry`).
   `translation: [10,0,0], rotation: [0,0,90]` dumped with `solstice -g`:
   code version → centre at (10,0,0); man page version → centre at (0,10,0).
 
-### Q3 — Clip details
-- Frame: local {X,Y} of the shape before transform — stated in [MAN5], to
-  confirm visually on a transformed parabol.
-- Behaviour of a leading `SUB` (no prior `AND`), and of an `AND` with a
-  contour fully outside.
-- Required vertex winding (none documented).
-- Circle discretisation phase (first vertex at angle 0?).
-
 ### Q4 — Atmosphere extinction unit/range
 Prose: m⁻¹. Grammar and parser: bounded to `[0, 1]`. Is the bound a
 deliberate sanity limit or a copy-paste from reflectivity? Ask upstream.
@@ -46,11 +38,6 @@ upstream).
 "A pivot cannot be the child of another pivot": direct child only, or any
 descendant? Check `solparser.c` / [ANIM].
 
-### Q9 — Automatic `slices` for quadrics
-Formula used when `slices` is unset (parabol, hyperbol, parabolic-cylinder;
-hemisphere default). Lives in Solstice-Solver. Only matters for comparing
-meshes vertex-for-vertex.
-
 ### Q10 — STL binary support
 [MAN5] says ASCII. Does Star-STL also accept binary? The viewer can load both
 anyway; the validator should warn on binary if Solstice rejects it.
@@ -62,6 +49,18 @@ read only the first document? The tool loads the first document and warns.
 ### Q12 — YAML merge keys and tags
 Does Solstice resolve `<<:` merge keys or explicit tags (`!!float`)? libyaml
 does not implement merge keys; likely rejected as an unknown key.
+
+## To report upstream (Méso-Star)
+
+Behaviours of Solstice that look like bugs, found while porting. The tool
+diverges where noted in [format: divergences](solstice-format.md#divergences-between-man5-and-the-code).
+
+- **D10 — holes inside one grid triangle are not cut**: Star-CliPpeR
+  `register_paths` triangulates each Clipper output path separately, so a hole
+  path is filled and the area covered twice. Fix: triangulate an outer path
+  with its holes (Clipper `PolyTree`).
+- **D11 — non-mapping polyclip accepted**: `parse_polyclip` returns `RES_OK`
+  on its "expect a mapping" error path (`res = RES_OK; goto error;`).
 
 ## Resolved
 
@@ -79,6 +78,15 @@ does not implement merge keys; likely rejected as an unknown key.
 - **Top-level order** — free; exactly one sun, at most one atmosphere. [PARSER]
 - **Empty entities** — valid (grouping nodes); `primary` forbidden there. [PARSER]
 - **Transform keys** — `translation` and `rotation` are each optional. [PARSER]
+- **Q3 — Clip details** — from [SSOL] `ssol_shape.c` and [SCPR]: clipping
+  happens on the 2D sheet in the shape's local {X, Y} before lifting and
+  transform; even-odd fill rule (winding irrelevant); a `SUB`-only list fails
+  ("infinite or null punched surface"), except on `hemisphere`; circle vertex
+  0 is at angle 0, counter-clockwise. See
+  [format: clip](solstice-format.md#clip).
+- **Q9 — Automatic `slices` for quadrics** — `min(50, floor(3 + 6·sqrt(zmax)))`
+  over the clip bounds corners; plane 1; hemisphere `floor(5.5 + 11·r/radius)`.
+  [SSOL] See [format: quadrics](solstice-format.md#quadrics-common-rules).
 - **Q5 — Relative STL / PPM paths** — Solstice passes them verbatim to the
   loaders, so they are relative to its CWD. The tool resolves them from a
   user-chosen *run folder* standing for the CWD, with no file-name fallback.
