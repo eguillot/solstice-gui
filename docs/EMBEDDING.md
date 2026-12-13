@@ -1,0 +1,118 @@
+# Embedding solstice-gui
+
+Status: **proposal** ([ADR 0006](decisions/0006-embedding-in-solstice-web.md)).
+Written for [solstice-web](https://github.com/eguillot/solstice-web), whose M3
+plans to use solstice-gui's scene editor with its WASM engine. Nothing below is
+implemented yet unless marked ✅; names may change until the first library
+release.
+
+## What the host gets
+A scene editor for one Solstice YAML file: outline tree, properties, 3D view,
+diagnostics, and (from M3) validated forms and text edits that leave the rest
+of the file byte-for-byte intact. The host keeps the project (files,
+storage, runs); the editor reads the scene and the assets the host gives it
+and reports changes back.
+
+## API (proposed)
+
+```js
+import { mount } from 'solstice-gui';      // ES module, React bundled inside
+import 'solstice-gui/style.css';           // scoped under .solstice-gui
+
+const editor = mount(element, {
+  yaml: { path: 'scene.yaml', text },      // the file to edit
+  assets,                                  // see "Assets"
+  runDir: '',                              // project root: see "Run folder"
+  panes: { tree: true, properties: true, view3d: true, yaml: true },
+  toolbar: { open: false, example: false, export: false },
+  specUrl: 'https://github.com/eguillot/solstice-gui/blob/main/docs/solstice-format.md',
+  onChange({ path, text, patches }) {},    // after every edit (M3)
+  onSelect({ path, kind, name }) {},       // outline / 3D selection
+  onDiagnostics(diagnostics) {},           // parse, schema and mesh diagnostics
+});
+
+editor.setYaml({ path, text });            // replace the file (keeps the store)
+editor.setAssets(assets);                  // STL/PPM changed in the project
+editor.getText();                          // current YAML text
+editor.select(path);                       // reveal a node, e.g. from a solver error
+editor.unmount();                          // frees React, WebGL and caches
+```
+
+The standalone app is `mount(document.getElementById('root'), { toolbar: all })`.
+
+### Assets
+The editor asks for files by path, relative to the project root, once
+`runDir` and the YAML's references are resolved (`src/io/assets.ts`):
+
+```ts
+type Bytes = Blob | Uint8Array;
+type Assets = ReadonlyMap<string, Bytes> | Readonly<Record<string, Bytes>>; // path → bytes
+```
+
+Both a `Map` and a plain object are accepted. solstice-web's `project.files`
+is a plain object without prototype (`Object.create(null)`, path →
+`Uint8Array`), so the host can pass it as is; the editor reads it with
+`Object.entries` and never through inherited keys. A missing file is reported as a
+diagnostic, never thrown. A lazy provider (`get(path) → Promise<bytes>`) can be
+added if projects grow too large to hand over at once.
+
+### Run folder
+Relative STL/PPM paths resolve from Solstice's working directory (Q5). The
+standalone app defaults it to the YAML's folder, because a user runs
+`solstice` from there. **Embedded, the host states it**: solstice-web's
+worker writes every project file under `/project` at its project path and
+runs Solstice after `FS.chdir('/project')`, so its working directory is the
+project root and it passes `runDir: ''`.
+
+Rule: when `runDir` is given in the options, the editor uses it as is and
+**never resets it** when `setYaml` switches to another scene (a scene in a
+subfolder keeps resolving from the root, as in the actual run). Only the
+standalone app, which passes no `runDir`, falls back to the YAML's folder.
+
+### Diagnostics
+Version 1 of the shape, shared with the host (`src/yaml/types.ts` ✅):
+
+```ts
+interface Diagnostic {
+  severity: 'error' | 'warning' | 'info';
+  message: string;
+  range?: [start: number, end: number];   // UTF-16 offsets in the YAML text
+  line?: number; col?: number;            // 1-based, of range[0]
+  spec?: string;                          // anchor in docs/solstice-format.md
+}
+```
+
+solstice-web can turn a solver error (`solsticeDiagnostic` in its
+`editor.js`) into the same shape and pass it to `editor.select()` to reveal
+the node.
+
+## Rules the editor follows
+| # | Rule | Why | State |
+| - | ---- | --- | ----- |
+| 1 | `mount(element, options)` is the only entry point; React is internal | the host is vanilla JS | to do (M3) |
+| 2 | One store per instance, passed by React context; no module-level state | two editors on a page, clean unmount | to do (before M3) |
+| 3 | I/O through options and callbacks; Open/Example/Export buttons optional | the host owns files and storage | to do (M3) |
+| 4 | `src/yaml`, `src/schema`, `src/model`, `src/geometry` import no React, DOM or three.js scene object | reuse in a Worker or the host | ✅ (rule 3 of AGENTS.md) |
+| 5 | CSS scoped under `.solstice-gui`; theme through `--sg-*` custom properties | no leak into the host page | to do (before M3) |
+| 6 | No fixed URL, no global (`window`, `localStorage`, `location`) unless opted in | several hosts, offline use | partial: spec URL hard-coded |
+| 7 | Sizes from the container, not the viewport | the editor is a pane of the host | ✅ (`src/ui/layout.ts`, PR #14) |
+
+### Theme
+Custom properties the host may set on the root element or an ancestor:
+`--sg-bg`, `--sg-panel`, `--sg-border`, `--sg-text`, `--sg-muted`,
+`--sg-accent`, `--sg-error`, `--sg-warning`, `--sg-font`.
+
+## Points to agree with solstice-web
+- **YAML text editor.** solstice-web has CodeMirror 6 (its ADR 0009);
+  solstice-gui M3 plans one too. Options: solstice-gui embeds its own and the
+  host hides its editor for the scene file, or the host keeps its editor and
+  sets `panes.yaml: false`, syncing through `onChange` / `setYaml`. Text
+  patches keep both in step either way.
+- **three.js.** Both use 0.187. The library build bundles its own copy; a host
+  that wants one copy aliases `three` at build time. Keep the versions aligned.
+- **Packaging.** An npm package or a git dependency pinned to a tag; ES module
+  only, with `.d.ts`. The 3D chunk stays lazy and is resolved from
+  `import.meta.url`, so it works under any base path.
+- **Cross-origin isolation.** The editor fetches nothing cross-origin, so
+  COOP/COEP in the host need no change.
+- **Licence.** Both GPL-3.0.
