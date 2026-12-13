@@ -1,4 +1,4 @@
-import { useEffect, useState, type RefObject } from 'react';
+import { useLayoutEffect, useState, type RefObject } from 'react';
 
 /**
  * Layout by the size of the app's own container, not the window: the GUI is
@@ -25,10 +25,13 @@ export function effectiveFocus(focus: Focus, size: LayoutSize): Focus {
   return size === 'compact' && focus === 'both' ? '3d' : focus;
 }
 
-/** Layout size of the element, updated when it is resized. */
+/**
+ * Layout size of the element, updated when it is resized. Measured in a layout
+ * effect, before the first paint, so a phone never flashes the wide layout.
+ */
 export function useLayoutSize(ref: RefObject<HTMLElement | null>): LayoutSize {
   const [size, setSize] = useState<LayoutSize>('wide');
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
     const update = () => setSize(layoutSize(el.clientWidth, el.clientHeight));

@@ -295,13 +295,18 @@ button:disabled {
   grid-area: diag;
   max-height: 8rem;
   overflow: auto;
-  padding: 0.3rem 0.8rem calc(0.3rem + env(safe-area-inset-bottom));
+  padding: 0 0.8rem calc(0.3rem + env(safe-area-inset-bottom));
   border-top: 1px solid var(--border);
   background: var(--panel);
   font-size: 0.85em;
 }
 
+/* The summary is the list's header: it stays in view while the list scrolls. */
 .diagnostics__summary {
+  position: sticky;
+  top: 0;
+  padding: 0.3rem 0 0.15rem;
+  background: var(--panel);
   cursor: pointer;
   color: var(--muted);
 }
@@ -313,6 +318,7 @@ button:disabled {
 }
 
 .diagnostics--ok {
+  padding-top: 0.3rem;
   color: var(--muted);
 }
 

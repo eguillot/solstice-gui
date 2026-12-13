@@ -55,7 +55,7 @@ export function App() {
       </aside>
       <main className="viewport">
         <Suspense fallback={<p className="hint">Loading 3D view…</p>}>
-          <Viewport compact={compact} />
+          <Viewport compact={compact} hidden={shown === 'text'} />
         </Suspense>
       </main>
       <aside className="panel panel--right">

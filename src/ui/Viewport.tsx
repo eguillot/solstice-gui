@@ -29,7 +29,14 @@ function AutoFit({ movedRef }: { movedRef: RefObject<boolean> }) {
  * 3D view. World frame = Solstice frame: right-handed, Z up
  * (spec: solstice-format.md#coordinate-system-summary-for-the-viewer).
  */
-export function Viewport({ compact = false }: { compact?: boolean }) {
+export function Viewport({
+  compact = false,
+  hidden = false,
+}: {
+  compact?: boolean;
+  /** The view is not shown (Text focus): pause the render loop to save battery. */
+  hidden?: boolean;
+}) {
   const select = useAppStore((s) => s.select);
   const [showBack, setShowBack] = useState(false);
   const [showAnchors, setShowAnchors] = useState(true);
@@ -37,6 +44,7 @@ export function Viewport({ compact = false }: { compact?: boolean }) {
   return (
     <div className="viewport__inner">
       <Canvas
+        frameloop={hidden ? 'never' : 'always'}
         camera={{ position: [60, -80, 50], up: [0, 0, 1], fov: 45, near: 0.1, far: 50000 }}
         gl={{ preserveDrawingBuffer: true }}
         onPointerMissed={() => select(null)}
