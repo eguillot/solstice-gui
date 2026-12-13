@@ -6,9 +6,9 @@
  * (like RSys `d34`): columns 0..2 are R, column 3 is T. Applied as
  * `p' = R·p + T` with `R = Rx(rx)·Ry(ry)·Rz(rz)`, angles in degrees.
  *
- * TODO(verify): Q1 — the man page writes `Rx·Ry·Rz·(T + p)`; the code
- * (RSys d33_rotation, solstice_object.c, solstice-anim d34_muld34) does
- * `R·p + T`. Confirm with a `solstice -g` dump.
+ * The man page writes `Rx·Ry·Rz·(T + p)`; the code (RSys d33_rotation,
+ * solstice_object.c, solstice-anim d34_muld34) does `R·p + T`, and a
+ * `solstice -g` dump confirms the code (OPEN_QUESTIONS Q1, resolved).
  */
 export type Vec3 = readonly [number, number, number];
 export type Mat34 = readonly [

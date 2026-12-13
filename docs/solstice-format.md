@@ -441,9 +441,9 @@ Both keys are **optional** in practice (each defaults to zero). [PARSER]
 - Object transform inside a geometry: applied to the shape before the entity
   transform: `p_world = M_entity · [R|T]_object · p_shape`.
 
-**Project convention:** implement `p' = Rx·Ry·Rz·p + T` and keep a
-`TODO(verify)` until confirmed with `solstice -g format=obj` on
-`tests/fixtures/` (see the `verify-geometry` skill). Tracked in OPEN_QUESTIONS Q1.
+**Project convention:** `p' = Rx·Ry·Rz·p + T`, the code's version,
+confirmed with a `solstice -g format=obj` dump (OPEN_QUESTIONS Q1, resolved):
+the man page's `Rx·Ry·Rz·(T + p)` does not match Solstice's output.
 
 ## Sun
 

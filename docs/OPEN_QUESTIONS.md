@@ -10,15 +10,6 @@ and compare the OBJ to our meshes (see `.claude/skills/verify-geometry`).
 
 ## Open
 
-### Q1 — Transform composition order
-- [MAN5] `p' = Rx·Ry·Rz·(T + p)`.
-- Code ([RSYS] `d33_rotation`, `solstice_object.c`, [ANIM] `d34_muld34`):
-  `p' = Rx·Ry·Rz·p + T`, rotation matrix built in XYZ order with `Rz`
-  applied first to the point.
-- Decision: implement the code's version. Close with a cuboid
-  `translation: [10,0,0], rotation: [0,0,90]` dumped with `solstice -g`:
-  code version → centre at (10,0,0); man page version → centre at (0,10,0).
-
 ### Q4 — Atmosphere extinction unit/range
 Prose: m⁻¹. Grammar and parser: bounded to `[0, 1]`. Is the bound a
 deliberate sanity limit or a copy-paste from reflectivity? Ask upstream.
@@ -73,6 +64,15 @@ diverges where noted in [format: divergences](solstice-format.md#divergences-bet
 
 ## Resolved
 
+- **Q1 — Transform composition order**: `p' = Rx·Ry·Rz·p + T` (the code's
+  version), not the man page's `Rx·Ry·Rz·(T + p)`. Checked on a real dump:
+  solstice-web's `web/tests/fixtures/geometry.obj` (Solstice built from the
+  pinned upstream sources, `-g format=obj:split=object` of its
+  `heliostat-field.yaml`; solstice-web 45b767f). `tower.receiver` has
+  `translation: [0, 0, 42], rotation: [90, 0, 0]` and a plane clipped to
+  x ∈ [−3, 3], y ∈ [−2, 2]: Solstice writes its vertices at y = 0,
+  z ∈ [40, 44] (e.g. `v 3 0 44`). The code's version gives (x, 0, 42 + y);
+  the man page's would give (x, −42, y). Test: `tests/geometry/transform.test.ts`.
 - **Q2 — Cylinder vertical extent**: `z ∈ [-h/2, h/2]`. Star-3DUT
   `s3dut_create_cylinder` calls `setup_cylinder_coords(…, -0.5*height,
   +0.5*height, …)`. Our mesher ports it vertex for vertex.

@@ -59,6 +59,16 @@ describe('Solstice transform', () => {
     close(applyToPoint(m, [1, 0, 0]), [10, 1, 0]);
   });
 
+  it('matches a Solstice dump: rotation, then translation (Q1, resolved)', () => {
+    // tower.receiver of solstice-web's heliostat-field.yaml, dumped by
+    // Solstice in its web/tests/fixtures/geometry.obj: a plane clipped to
+    // [-3, 3] × [-2, 2], under `translation: [0, 0, 42], rotation: [90, 0, 0]`.
+    const m = fromTransform([0, 0, 42], [90, 0, 0]);
+    close(applyToPoint(m, [3, -2, 0]), [3, 0, 40]); // `v 3 -1.22465e-16 40`
+    close(applyToPoint(m, [-3, 2, 0]), [-3, 0, 44]); // `v -3 1.22465e-16 44`
+    // The man page's Rx·Ry·Rz·(T + p) would put it at y = -42.
+  });
+
   it('applies Rz first, then Ry, then Rx', () => {
     // (1,0,0) --Rz 90--> (0,1,0) --Ry 0--> --Rx 90--> (0,0,1)
     close(applyToPoint(rotationXYZ(90, 0, 90), [1, 0, 0]), [0, 0, 1]);
