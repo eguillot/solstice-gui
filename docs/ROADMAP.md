@@ -63,14 +63,22 @@ Tick a box in the same PR that delivers it.
 ## Phones and tablets (cross-cutting)
 The UI must work on a smartphone (reference: iPhone 16 Pro) and a tablet, not
 only on laptop and desktop screens.
-- [ ] Focus mode: hide the text panes (tree, properties/YAML) or the 3D view
-      entirely, to give the whole screen to the other
-- [ ] 3D view on a phone: overlays and the diagnostics list must not cover
-      the scene (today they hide about half of it on an iPhone)
+- [x] Focus mode: hide the text panes (tree, properties/YAML) or the 3D view
+      entirely, to give the whole screen to the other (Text / Both / 3D; a
+      compact app has Text / 3D only). Layout follows the app's container,
+      not the window
+- [x] 3D view on a phone: overlays and the diagnostics list must not cover
+      the scene (compact: diagnostics folded to a one-line summary, view
+      options folded to a button)
 - [ ] Touch: orbit/pan/zoom gestures, tap to select, controls sized for
-      fingers
-- [ ] Playwright smoke test on phone and tablet viewports (iPhone 16 Pro,
-      iPad)
+      fingers. Done: 44 px controls on touch screens, tap to select in the
+      tree; orbit/pan/zoom and tap in the 3D view use the OrbitControls and
+      three.js defaults, still to try on a real iPhone and iPad: the e2e
+      phone and tablet projects run Chromium with device metrics, so Safari
+      (`100dvh`, `<details>` styling, `env(safe-area-inset-bottom)`, touch
+      events in OrbitControls) is not covered
+- [x] Playwright smoke test on phone and tablet viewports (iPhone 16 Pro,
+      iPad (gen 7), with Chromium's device emulation)
 
 ## Embedding in solstice-web (cross-cutting, ADR 0006)
 See [`EMBEDDING.md`](EMBEDDING.md).

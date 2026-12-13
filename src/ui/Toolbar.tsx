@@ -2,6 +2,7 @@ import { useRef, type ChangeEvent } from 'react';
 import { useAppStore, type InputFile } from '../app/store';
 import { downloadText } from '../io/files';
 import { exportYaml } from '../yaml/load';
+import type { Focus } from './layout';
 // Bundled verbatim (`?raw`), so the demo page works without local files.
 import exampleText from '../../examples/heliostat-field.yaml?raw';
 import exampleStl from '../../examples/assets/control-room.stl?raw';
@@ -19,7 +20,21 @@ function inputFiles(e: ChangeEvent<HTMLInputElement>): InputFile[] {
   }));
 }
 
-export function Toolbar() {
+const FOCI: { value: Focus; label: string; title: string }[] = [
+  { value: 'text', label: 'Text', title: 'Tree and properties only' },
+  { value: 'both', label: 'Both', title: 'Tree, 3D view and properties' },
+  { value: '3d', label: '3D', title: '3D view only' },
+];
+
+interface ToolbarProps {
+  /** Focus actually shown (see effectiveFocus). */
+  focus: Focus;
+  onFocus: (focus: Focus) => void;
+  /** Compact layout: no side by side panes, so no `Both`. */
+  compact: boolean;
+}
+
+export function Toolbar({ focus, onFocus, compact }: ToolbarProps) {
   const filesRef = useRef<HTMLInputElement>(null);
   const folderRef = useRef<HTMLInputElement>(null);
   const file = useAppStore((s) => s.file);
@@ -37,6 +52,19 @@ export function Toolbar() {
   return (
     <header className="toolbar">
       <strong className="toolbar__title">Solstice GUI</strong>
+      <span className="focus" role="group" aria-label="Panes">
+        {FOCI.filter((f) => !(compact && f.value === 'both')).map((f) => (
+          <button
+            key={f.value}
+            type="button"
+            aria-pressed={focus === f.value}
+            title={f.title}
+            onClick={() => onFocus(f.value)}
+          >
+            {f.label}
+          </button>
+        ))}
+      </span>
       <button
         type="button"
         onClick={() => filesRef.current?.click()}
