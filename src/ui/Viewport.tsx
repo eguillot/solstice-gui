@@ -42,7 +42,7 @@ export function Viewport({
   const [showAnchors, setShowAnchors] = useState(true);
   const movedRef = useRef(false);
   return (
-    <div className="viewport__inner">
+    <div className="sg-viewport__inner">
       <Canvas
         frameloop={hidden ? 'never' : 'always'}
         camera={{ position: [60, -80, 50], up: [0, 0, 1], fov: 45, near: 0.1, far: 50000 }}
@@ -77,7 +77,7 @@ export function Viewport({
         />
       </Canvas>
       {/* Collapsed to a button on a compact layout, so it does not cover the scene. */}
-      <details className="viewport__overlay" open={!compact} key={String(compact)}>
+      <details className="sg-viewport__overlay" open={!compact} key={String(compact)}>
         <summary aria-label="View options" title="View options">
           ⚙
         </summary>

@@ -14,11 +14,11 @@ export function DiagnosticsBar({ compact = false }: { compact?: boolean }) {
   const diagnostics = useMemo(() => (file ? allDiagnostics(file) : []), [file]);
   const [expanded, setExpanded] = useState<boolean | undefined>(undefined);
   const open = expanded ?? !compact;
-  if (!file) return <footer className="diagnostics diagnostics--ok">No file loaded.</footer>;
+  if (!file) return <footer className="sg-diagnostics sg-diagnostics--ok">No file loaded.</footer>;
   if (diagnostics.length === 0)
-    return <footer className="diagnostics diagnostics--ok">No problems.</footer>;
+    return <footer className="sg-diagnostics sg-diagnostics--ok">No problems.</footer>;
   return (
-    <footer className="diagnostics">
+    <footer className="sg-diagnostics">
       <details
         open={open}
         onToggle={(e) => {
@@ -26,10 +26,10 @@ export function DiagnosticsBar({ compact = false }: { compact?: boolean }) {
           if (now !== open) setExpanded(now);
         }}
       >
-        <summary className="diagnostics__summary">{summary(diagnostics)}</summary>
+        <summary className="sg-diagnostics__summary">{summary(diagnostics)}</summary>
         <ul>
           {diagnostics.map((d, i) => (
-            <li key={i} className={`diag diag--${d.severity}`}>
+            <li key={i} className={`sg-diag sg-diag--${d.severity}`}>
               <strong>{d.severity}</strong>
               {d.line !== undefined && ` line ${d.line}:${d.col ?? 0}`} — {d.message}
               {d.spec && (

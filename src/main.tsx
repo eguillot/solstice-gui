@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { StoreProvider } from './app/StoreProvider';
 import { App } from './ui/App';
 import './ui/app.css';
+import './ui/standalone.css';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('#root element missing');

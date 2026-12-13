@@ -1,0 +1,12 @@
+/* Page-level rules of the standalone app only; never part of the embeddable editor. */
+html,
+body {
+  margin: 0;
+  background: #16181d;
+}
+
+/* The app fills the screen (dvh: mobile browser bars). */
+#root {
+  height: 100vh;
+  height: 100dvh;
+}
