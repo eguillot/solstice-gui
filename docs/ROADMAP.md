@@ -83,7 +83,7 @@ only on laptop and desktop screens.
 ## Embedding in solstice-web (cross-cutting, ADR 0006)
 See [`EMBEDDING.md`](EMBEDDING.md).
 - [x] Embedding constraints and proposed API (ADR 0006, `docs/EMBEDDING.md`)
-- [ ] One store per instance (React context), no module-level state — before M3
+- [x] One store per instance (React context), no module-level state — before M3
 - [ ] CSS scoped under `.solstice-gui`, theme through `--sg-*` properties — before M3
 - [ ] Spec link URL as an option
 - [ ] `mount(element, options) → handle` entry point; the standalone app uses it

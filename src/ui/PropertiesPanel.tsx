@@ -1,4 +1,4 @@
-import { useAppStore } from '../app/store';
+import { useAppStore } from '../app/storeContext';
 import { findNode } from '../model/outline';
 import { sourceSnippet } from '../yaml/nodes';
 

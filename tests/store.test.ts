@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { useAppStore, type InputFile } from '../src/app/store';
+import { createAppStore, type AppStore, type InputFile } from '../src/app/store';
 
 // spec: solstice-format.md#stl, OPEN_QUESTIONS Q5 — run folder standing for Solstice's CWD.
 
@@ -16,12 +16,13 @@ const PROJECT = [
   file('p/meshes/t.stl', stl),
 ];
 
-const state = () => useAppStore.getState();
+let store: AppStore;
+const state = () => store.getState();
 const stlStatus = () => state().file?.stl.get('meshes/t.stl')?.status;
 
 describe('run folder', () => {
-  beforeEach(async () => {
-    await state().openFiles([file('x.yaml', '[]')]);
+  beforeEach(() => {
+    store = createAppStore();
   });
 
   it("defaults to the YAML file's folder", async () => {
@@ -66,12 +67,13 @@ describe('run folder', () => {
 describe('mesh diagnostics', () => {
   const warn = (message: string) => [{ severity: 'warning' as const, message }];
   beforeEach(async () => {
+    store = createAppStore();
     await state().openFiles([file('x.yaml', '[]')]);
   });
 
   it('applies the reports of one render in a single store update (large fields)', async () => {
     let updates = 0;
-    const off = useAppStore.subscribe(() => updates++);
+    const off = store.subscribe(() => updates++);
     for (let i = 0; i < 1000; i++) state().reportMeshDiagnostics(`o${i}`, warn('D10'));
     expect(updates).toBe(0);
     await Promise.resolve();

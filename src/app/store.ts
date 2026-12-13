@@ -1,4 +1,4 @@
-import { create } from 'zustand';
+import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { Mesh } from '../geometry/mesh';
 import { parseStl } from '../geometry/stl';
 import { defaultRunDir, folders, resolveAsset, type AssetFiles } from '../io/assets';
@@ -38,7 +38,7 @@ export interface InputFile {
   blob: Blob;
 }
 
-interface AppState {
+export interface AppState {
   file: OpenFile | null;
   /** YAML files available among the opened files (folder with several scenes). */
   candidates: string[];
@@ -61,118 +61,128 @@ interface AppState {
 const isYaml = (p: string) => /\.ya?ml$/i.test(p);
 const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 
-let generation = 0;
+export type AppStore = StoreApi<AppState>;
 
-/** Mesh diagnostics waiting to be applied in one store update (see reportMeshDiagnostics). */
-const pendingMeshReports = new Map<string, readonly Diagnostic[]>();
-let flushScheduled = false;
+/**
+ * A new, independent editor state. One per editor instance (ADR 0006): nothing
+ * lives at module level, so several editors can share a page and an unmounted
+ * one leaves nothing behind. Components reach it through `StoreProvider`.
+ */
+export function createAppStore(): AppStore {
+  return createStore<AppState>((set, get) => {
+    /** Bumped by every `show`: STL loads of an older file are dropped. */
+    let generation = 0;
+    /** Mesh diagnostics waiting to be applied in one store update (see reportMeshDiagnostics). */
+    const pendingMeshReports = new Map<string, readonly Diagnostic[]>();
+    let flushScheduled = false;
 
-export const useAppStore = create<AppState>((set, get) => {
-  async function show(path: string, assets: AssetFiles, runDir: string): Promise<void> {
-    const blob = assets.get(path);
-    if (!blob) return;
-    const yaml = loadYaml(await readTextFile(blob));
-    const scene = buildSceneModel(yaml.doc);
-    const refs = stlPaths(scene);
-    const stl = new Map<string, StlEntry>();
-    const pending: [string, string][] = [];
-    for (const ref of refs) {
-      const r = resolveAsset(assets, runDir, ref);
-      if ('key' in r) {
-        stl.set(ref, { status: 'loading' });
-        pending.push([ref, r.key]);
-      } else {
-        stl.set(ref, {
-          status: 'missing',
-          absolute: r.error === 'absolute',
-          sameName: r.sameName,
-        });
+    async function show(path: string, assets: AssetFiles, runDir: string): Promise<void> {
+      const blob = assets.get(path);
+      if (!blob) return;
+      const yaml = loadYaml(await readTextFile(blob));
+      const scene = buildSceneModel(yaml.doc);
+      const refs = stlPaths(scene);
+      const stl = new Map<string, StlEntry>();
+      const pending: [string, string][] = [];
+      for (const ref of refs) {
+        const r = resolveAsset(assets, runDir, ref);
+        if ('key' in r) {
+          stl.set(ref, { status: 'loading' });
+          pending.push([ref, r.key]);
+        } else {
+          stl.set(ref, {
+            status: 'missing',
+            absolute: r.error === 'absolute',
+            sameName: r.sameName,
+          });
+        }
+      }
+      const gen = ++generation;
+      set({
+        file: {
+          path,
+          name: nameOf(path),
+          yaml,
+          outline: buildOutline(yaml.doc),
+          scene,
+          assets,
+          runDir,
+          stl,
+          meshDiagnostics: new Map(),
+        },
+        selection: null,
+      });
+
+      for (const [ref, key] of pending) {
+        let entry: StlEntry;
+        try {
+          const blob = assets.get(key);
+          if (!blob) throw new Error(`${key} is no longer available`);
+          const { mesh, binary } = parseStl(await blob.arrayBuffer());
+          entry = { status: 'ok', mesh, binary, key };
+        } catch (e) {
+          entry = { status: 'error', message: e instanceof Error ? e.message : String(e) };
+        }
+        const file = get().file;
+        if (gen !== generation || !file) return; // another file was opened meanwhile
+        set({ file: { ...file, stl: new Map(file.stl).set(ref, entry) } });
       }
     }
-    const gen = ++generation;
-    set({
-      file: {
-        path,
-        name: nameOf(path),
-        yaml,
-        outline: buildOutline(yaml.doc),
-        scene,
-        assets,
-        runDir,
-        stl,
-        meshDiagnostics: new Map(),
-      },
+
+    return {
+      file: null,
+      candidates: [],
+      folders: [],
+      runDirPinned: false,
       selection: null,
-    });
-
-    for (const [ref, key] of pending) {
-      let entry: StlEntry;
-      try {
-        const blob = assets.get(key);
-        if (!blob) throw new Error(`${key} is no longer available`);
-        const { mesh, binary } = parseStl(await blob.arrayBuffer());
-        entry = { status: 'ok', mesh, binary, key };
-      } catch (e) {
-        entry = { status: 'error', message: e instanceof Error ? e.message : String(e) };
-      }
-      const file = get().file;
-      if (gen !== generation || !file) return; // another file was opened meanwhile
-      set({ file: { ...file, stl: new Map(file.stl).set(ref, entry) } });
-    }
-  }
-
-  return {
-    file: null,
-    candidates: [],
-    folders: [],
-    runDirPinned: false,
-    selection: null,
-    openFiles: async (files, prefer) => {
-      const assets = new Map(files.map((f) => [f.path, f.blob]));
-      const candidates = [...assets.keys()].filter(isYaml).sort();
-      const path = prefer && assets.has(prefer) ? prefer : candidates[0];
-      set({ candidates, folders: folders(assets.keys()), runDirPinned: false });
-      if (path) await show(path, assets, defaultRunDir(path));
-    },
-    switchTo: async (path) => {
-      const file = get().file;
-      if (!file) return;
-      await show(path, file.assets, get().runDirPinned ? file.runDir : defaultRunDir(path));
-    },
-    setRunDir: async (dir) => {
-      const file = get().file;
-      if (!file) return;
-      set({ runDirPinned: true });
-      await show(file.path, file.assets, dir);
-    },
-    select: (id) => set({ selection: id }),
-    reportMeshDiagnostics: (objectId, diagnostics) => {
-      // Batched: every mesh of a large field reports in the same commit, so
-      // apply them in one update (one map copy) instead of one per instance.
-      pendingMeshReports.set(objectId, diagnostics);
-      if (flushScheduled) return;
-      flushScheduled = true;
-      queueMicrotask(() => {
-        flushScheduled = false;
-        const reports = [...pendingMeshReports];
-        pendingMeshReports.clear();
+      openFiles: async (files, prefer) => {
+        const assets = new Map(files.map((f) => [f.path, f.blob]));
+        const candidates = [...assets.keys()].filter(isYaml).sort();
+        const path = prefer && assets.has(prefer) ? prefer : candidates[0];
+        set({ candidates, folders: folders(assets.keys()), runDirPinned: false });
+        if (path) await show(path, assets, defaultRunDir(path));
+      },
+      switchTo: async (path) => {
         const file = get().file;
         if (!file) return;
-        let meshDiagnostics: Map<string, readonly Diagnostic[]> | undefined;
-        for (const [id, list] of reports) {
-          const before = (meshDiagnostics ?? file.meshDiagnostics).get(id) ?? [];
-          const same =
-            before.length === list.length && before.every((d, i) => d.message === list[i]?.message);
-          if (same) continue;
-          meshDiagnostics ??= new Map(file.meshDiagnostics);
-          if (list.length > 0) meshDiagnostics.set(id, list);
-          else meshDiagnostics.delete(id);
-        }
-        if (meshDiagnostics) set({ file: { ...file, meshDiagnostics } });
-      });
-    },
-  };
-});
+        await show(path, file.assets, get().runDirPinned ? file.runDir : defaultRunDir(path));
+      },
+      setRunDir: async (dir) => {
+        const file = get().file;
+        if (!file) return;
+        set({ runDirPinned: true });
+        await show(file.path, file.assets, dir);
+      },
+      select: (id) => set({ selection: id }),
+      reportMeshDiagnostics: (objectId, diagnostics) => {
+        // Batched: every mesh of a large field reports in the same commit, so
+        // apply them in one update (one map copy) instead of one per instance.
+        pendingMeshReports.set(objectId, diagnostics);
+        if (flushScheduled) return;
+        flushScheduled = true;
+        queueMicrotask(() => {
+          flushScheduled = false;
+          const reports = [...pendingMeshReports];
+          pendingMeshReports.clear();
+          const file = get().file;
+          if (!file) return;
+          let meshDiagnostics: Map<string, readonly Diagnostic[]> | undefined;
+          for (const [id, list] of reports) {
+            const before = (meshDiagnostics ?? file.meshDiagnostics).get(id) ?? [];
+            const same =
+              before.length === list.length &&
+              before.every((d, i) => d.message === list[i]?.message);
+            if (same) continue;
+            meshDiagnostics ??= new Map(file.meshDiagnostics);
+            if (list.length > 0) meshDiagnostics.set(id, list);
+            else meshDiagnostics.delete(id);
+          }
+          if (meshDiagnostics) set({ file: { ...file, meshDiagnostics } });
+        });
+      },
+    };
+  });
+}
 
 const joinPath = (dir: string, ref: string) => (dir ? `${dir}/${ref}` : ref);
 

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { useAppStore } from '../app/store';
+import { useAppStore } from '../app/storeContext';
 import type { OutlineKind, OutlineNode } from '../model/outline';
 
 const ICONS: Record<OutlineKind, string> = {
