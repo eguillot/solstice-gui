@@ -22,6 +22,10 @@ export interface MeshResult {
  * is never stale; the cache is least-recently-used, bounded by its total
  * vertex count, so the current scene's meshes stay while older ones go.
  */
+/**
+ * Shared by every editor on the page on purpose (ADR 0006 allows it): a memo
+ * of a pure function, keyed only by mesh inputs, holding no editor state.
+ */
 const quadricCache = new Map<
   string,
   {

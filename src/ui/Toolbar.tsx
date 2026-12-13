@@ -1,5 +1,6 @@
 import { useRef, type ChangeEvent } from 'react';
-import { useAppStore, type InputFile } from '../app/store';
+import type { InputFile } from '../app/store';
+import { useAppStore } from '../app/storeContext';
 import { downloadText } from '../io/files';
 import { exportYaml } from '../yaml/load';
 import type { Focus } from './layout';

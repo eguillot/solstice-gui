@@ -61,7 +61,7 @@ anchored text, then patch the copy).
 | `src/scene/` | Build the three.js graph from the model, material colours, selection highlight, anchors; quadric meshes cached by parameters (template instances share one; keys hold only mesh inputs; least-recently-used, bounded by vertex count); meshing diagnostics (D10 holes, display cap, with the clip's source range) reported back to the store in batches, dropped on unmount | `three`, `geometry/` |
 | `src/edit/` | Command pattern (do/undo) producing text patches; alias policy | `yaml/` |
 | `src/ui/` | React components: outline tree, properties, YAML editor (M3), sun control (M4), toolbar, diagnostics. Layout by the app's **own container size** (`layout.ts`: compact / medium / wide, focus text / both / 3D), not the window, so the GUI also fits when embedded in a host page | everything above |
-| `src/app/` | Composition root, Zustand store | everything |
+| `src/app/` | Composition root; Zustand store created per editor instance (`createAppStore`), given to components by `StoreProvider` and read with `useAppStore` (ADR 0006) | everything |
 
 Dependency direction is strictly downward in this table; `geometry/` is a
 leaf so meshers stay unit-testable in Node.

@@ -10,7 +10,7 @@ import {
   type Mesh,
 } from 'three';
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
-import { useAppStore } from '../app/store';
+import { useAppStore } from '../app/storeContext';
 import { toMatrix4Array, type Mat34 } from '../geometry/transform';
 import type { SceneAnchor, SceneEntity, SceneObject } from '../model/scene';
 import { meshOf, toBufferGeometry } from './buffers';

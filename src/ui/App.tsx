@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useRef, useState, type DragEvent } from 'react';
-import { useAppStore } from '../app/store';
+import { useAppStore } from '../app/storeContext';
 import { DiagnosticsBar } from './DiagnosticsBar';
 import { effectiveFocus, useLayoutSize, type Focus } from './layout';
 import { OutlineTree } from './OutlineTree';

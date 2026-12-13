@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { allDiagnostics, useAppStore } from '../app/store';
+import { allDiagnostics } from '../app/store';
+import { useAppStore } from '../app/storeContext';
 import { summary } from './diagnostics';
 
 const SPEC_URL = 'https://github.com/eguillot/solstice-gui/blob/main/docs/solstice-format.md';

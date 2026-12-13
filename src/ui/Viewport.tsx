@@ -2,7 +2,7 @@ import { Bounds, Grid, OrbitControls, useBounds } from '@react-three/drei';
 import { Canvas } from '@react-three/fiber';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { DoubleSide } from 'three';
-import { useAppStore } from '../app/store';
+import { useAppStore } from '../app/storeContext';
 import { SceneContent } from '../scene/SceneContent';
 
 /**

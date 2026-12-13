@@ -90,7 +90,7 @@ the node.
 | # | Rule | Why | State |
 | - | ---- | --- | ----- |
 | 1 | `mount(element, options)` is the only entry point; React is internal | the host is vanilla JS | to do (M3) |
-| 2 | One store per instance, passed by React context; no module-level state | two editors on a page, clean unmount | to do (before M3) |
+| 2 | One store per instance, passed by React context; no module-level state | two editors on a page, clean unmount | ✅ (`createAppStore`, `StoreProvider`); the quadric mesh cache stays shared: a memo of a pure function, no editor state |
 | 3 | I/O through options and callbacks; Open/Example/Export buttons optional | the host owns files and storage | to do (M3) |
 | 4 | `src/yaml`, `src/schema`, `src/model`, `src/geometry` import no React, DOM or three.js scene object | reuse in a Worker or the host | ✅ (rule 3 of AGENTS.md) |
 | 5 | CSS scoped under `.solstice-gui`; theme through `--sg-*` custom properties | no leak into the host page | to do (before M3) |
