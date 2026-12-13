@@ -6,14 +6,14 @@ import { sourceSnippet } from '../yaml/nodes';
 export function PropertiesPanel() {
   const file = useAppStore((s) => s.file);
   const selection = useAppStore((s) => s.selection);
-  if (!file || !selection) return <p className="hint">Select a node in the tree.</p>;
+  if (!file || !selection) return <p className="sg-hint">Select a node in the tree.</p>;
   const node = findNode(file.outline, selection);
   if (!node) return null;
   const source = node.range ? sourceSnippet(file.yaml.text, node.range) : '';
   const line = node.range ? file.yaml.text.slice(0, node.range[0]).split('\n').length : undefined;
 
   return (
-    <div className="props">
+    <div className="sg-props">
       <dl>
         <dt>Kind</dt>
         <dd>{node.kind}</dd>
@@ -44,7 +44,7 @@ export function PropertiesPanel() {
           </>
         )}
       </dl>
-      <pre className="props__source">{source}</pre>
+      <pre className="sg-props__source">{source}</pre>
     </div>
   );
 }

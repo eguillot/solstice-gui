@@ -90,17 +90,41 @@ the node.
 | # | Rule | Why | State |
 | - | ---- | --- | ----- |
 | 1 | `mount(element, options)` is the only entry point; React is internal | the host is vanilla JS | to do (M3) |
-| 2 | One store per instance, passed by React context; no module-level state | two editors on a page, clean unmount | ✅ (`createAppStore`, `StoreProvider`); the quadric mesh cache stays shared: a memo of a pure function, no editor state |
+| 2 | One store per instance, passed by React context; no module-level state | two editors on a page, clean unmount | ✅ (`createAppStore`, `StoreProvider`). Shared on purpose, no editor state: the quadric mesh cache (a memo of a pure function), the anchor marker geometry and materials and a scratch vector (`SceneContent.tsx`; each WebGL renderer keeps its own GPU buffers) |
 | 3 | I/O through options and callbacks; Open/Example/Export buttons optional | the host owns files and storage | to do (M3) |
 | 4 | `src/yaml`, `src/schema`, `src/model`, `src/geometry` import no React, DOM or three.js scene object | reuse in a Worker or the host | ✅ (rule 3 of AGENTS.md) |
-| 5 | CSS scoped under `.solstice-gui`; theme through `--sg-*` custom properties | no leak into the host page | to do (before M3) |
+| 5 | CSS scoped under `.solstice-gui`, classes prefixed `sg-`; theme through `--sg-*` custom properties | no leak into the host page, no clash with its classes (solstice-web has `.panel`, `.muted`…) | ✅ (`src/ui/app.css`, checked by `tests/css-scope.test.ts`; page rules in `standalone.css`) |
 | 6 | No fixed URL, no global (`window`, `localStorage`, `location`) unless opted in | several hosts, offline use | partial: spec URL hard-coded |
 | 7 | Sizes from the container, not the viewport | the editor is a pane of the host | ✅ (`src/ui/layout.ts`, PR #14) |
 
 ### Theme
-Custom properties the host may set on the root element or an ancestor:
-`--sg-bg`, `--sg-panel`, `--sg-border`, `--sg-text`, `--sg-muted`,
-`--sg-accent`, `--sg-error`, `--sg-warning`, `--sg-font`.
+Custom properties the host may set on the editor's root element
+(`.solstice-gui`): `--sg-bg`, `--sg-panel`, `--sg-border`, `--sg-text`,
+`--sg-muted`, `--sg-accent`, `--sg-error`, `--sg-warning`, `--sg-info`,
+`--sg-control` (buttons, selects), `--sg-highlight` (selection), `--sg-tag`,
+`--sg-tag-alias` (anchor and alias badges), `--sg-font`, and
+`--sg-color-scheme` (`dark` by default; set `light` with a light palette so
+scrollbars and native controls follow).
+The defaults are declared with zero specificity (`:where(.solstice-gui)`), so
+any host rule wins, whatever the stylesheet order:
+
+```css
+.solstice-gui { --sg-accent: #4fa3ff; --sg-font: Inter, sans-serif; }
+```
+
+The editor sets nothing outside its root: no rule on `html`, `body`, `:root`
+or bare elements. The standalone app's page rules (margins, full-screen
+height, and its 14 px base size) live in `src/ui/standalone.css`, which a
+host does not import. The 3D view's colours (background, grid, materials) are
+not themed yet.
+
+### Size
+Text and spacing are in `rem`, so the whole editor follows the host page's
+root font size as one block (user font settings included). The standalone
+app sets a 14 px root; under a host with the default 16 px root the editor is
+about 14 % larger. Buttons and selects use the theme font at the browser's
+control size (0.9524 em, 13.33 px for 14 px text), whatever the host sets on
+bare controls.
 
 ## Points to agree with solstice-web
 - **YAML text editor.** solstice-web has CodeMirror 6 (its ADR 0009);

@@ -51,9 +51,9 @@ export function Toolbar({ focus, onFocus, compact }: ToolbarProps) {
   };
 
   return (
-    <header className="toolbar">
-      <strong className="toolbar__title">Solstice GUI</strong>
-      <span className="focus" role="group" aria-label="Panes">
+    <header className="sg-toolbar">
+      <strong className="sg-toolbar__title">Solstice GUI</strong>
+      <span className="sg-focus" role="group" aria-label="Panes">
         {FOCI.filter((f) => !(compact && f.value === 'both')).map((f) => (
           <button
             key={f.value}
@@ -108,7 +108,7 @@ export function Toolbar({ focus, onFocus, compact }: ToolbarProps) {
       >
         Export
       </button>
-      <span className="toolbar__file">
+      <span className="sg-toolbar__file">
         {candidates.length > 1 && file ? (
           <select
             value={file.path}
@@ -127,7 +127,7 @@ export function Toolbar({ focus, onFocus, compact }: ToolbarProps) {
       </span>
       {file && folders.length > 1 ? (
         <label
-          className="toolbar__run"
+          className="sg-toolbar__run"
           title="Folder Solstice would be run from: relative STL paths are resolved from it"
         >
           Run from{' '}

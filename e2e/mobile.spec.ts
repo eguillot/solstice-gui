@@ -21,24 +21,24 @@ test('loads the example by touch and gives the 3D view most of the screen', asyn
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto('/');
   await page.getByRole('button', { name: 'Load example' }).tap();
-  await expect(page.locator('.tree__label', { hasText: 'control_room' })).toBeAttached();
+  await expect(page.locator('.sg-tree__label', { hasText: 'control_room' })).toBeAttached();
 
   const viewport = size(page);
   const canvas = page.locator('canvas');
   if (isPhone(page)) {
     // Compact: the 3D view alone, diagnostics folded to one line, options folded to a button.
-    await expect(page.locator('.panel--left')).toBeHidden();
+    await expect(page.locator('.sg-panel--left')).toBeHidden();
     await expect
       .poll(async () => (await box(canvas)).height)
       .toBeGreaterThan(0.8 * viewport.height);
     await expect.poll(async () => (await box(canvas)).width).toBe(viewport.width);
-    await expect(page.locator('.diag').first()).toBeHidden();
+    await expect(page.locator('.sg-diag').first()).toBeHidden();
     await expect(page.getByLabel('Tint back faces')).toBeHidden();
     await page.getByLabel('View options').tap();
     await expect(page.getByLabel('Tint back faces')).toBeVisible();
   } else {
     // Tablet: tree and properties beside the 3D view.
-    await expect(page.locator('.panel--left')).toBeVisible();
+    await expect(page.locator('.sg-panel--left')).toBeVisible();
     await expect.poll(async () => (await box(canvas)).width).toBeGreaterThan(0.6 * viewport.width);
   }
   expect(errors).toEqual([]);
@@ -49,11 +49,11 @@ test('switches between the text panes and the 3D view', async ({ page }) => {
   await page.getByRole('button', { name: 'Load example' }).tap();
   await page.getByRole('button', { name: 'Text' }).tap();
   await expect(page.locator('canvas')).toBeHidden();
-  await page.locator('.tree__label', { hasText: 'control_room' }).tap();
-  await expect(page.locator('.props__source')).toContainText('name: control_room');
+  await page.locator('.sg-tree__label', { hasText: 'control_room' }).tap();
+  await expect(page.locator('.sg-props__source')).toContainText('name: control_room');
 
   await page.getByRole('button', { name: '3D' }).tap();
-  await expect(page.locator('.panel--left')).toBeHidden();
+  await expect(page.locator('.sg-panel--left')).toBeHidden();
   await expect
     .poll(async () => (await box(page.locator('canvas'))).height)
     .toBeGreaterThan(0.8 * size(page).height);

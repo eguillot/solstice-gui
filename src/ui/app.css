@@ -1,57 +1,98 @@
-:root {
-  color-scheme: dark;
-  font-family:
-    system-ui,
-    -apple-system,
-    'Segoe UI',
-    Roboto,
-    sans-serif;
-  font-size: 14px;
-  --bg: #16181d;
-  --panel: #1f2229;
-  --border: #2e333d;
-  --text: #d8dce4;
-  --muted: #8a93a3;
-  --accent: #f2b33d;
-  --error: #ff6b6b;
-  --warning: #f2b33d;
+/*
+ * Every rule is scoped to the editor's root (.solstice-gui) or uses an
+ * sg- class, so the editor can be embedded in a host page without styling
+ * it, nor being styled by its classes (ADR 0006, rule 5). The page-level
+ * rules of the standalone app are in standalone.css.
+ *
+ * Theme: defaults in :where() (zero specificity), so any host rule that sets
+ * these custom properties on .solstice-gui wins (docs/EMBEDDING.md).
+ */
+:where(.solstice-gui) {
+  --sg-bg: #16181d;
+  --sg-panel: #1f2229;
+  --sg-border: #2e333d;
+  --sg-text: #d8dce4;
+  --sg-muted: #8a93a3;
+  --sg-accent: #f2b33d;
+  --sg-error: #ff6b6b;
+  --sg-warning: #f2b33d;
+  --sg-info: #6cc4f0;
+  --sg-control: #2b303a;
+  --sg-highlight: #3a4252;
+  --sg-tag: #3b3420;
+  --sg-tag-alias: #20323b;
+  --sg-color-scheme: dark;
+  --sg-font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
 
-* {
+.solstice-gui {
+  color-scheme: var(--sg-color-scheme);
+  font-family: var(--sg-font);
+  /*
+   * Text and every rem below follow the page's root font size together, so
+   * the editor scales as one block: 14 px in the standalone app
+   * (standalone.css), the host's root size when embedded.
+   */
+  font-size: 1rem;
+  background: var(--sg-bg);
+  color: var(--sg-text);
+}
+
+.solstice-gui,
+.solstice-gui *,
+.solstice-gui *::before,
+.solstice-gui *::after {
   box-sizing: border-box;
 }
 
-body {
-  margin: 0;
-  background: var(--bg);
-  color: var(--text);
+/* Base controls; component rules below refine them (same specificity, later wins). */
+.solstice-gui button,
+.solstice-gui select {
+  /* The theme font at the browser's control size (13.33 px for 14 px text), whatever the host sets on bare controls. */
+  font: inherit;
+  font-size: 0.9524em;
 }
 
-/* Standalone page: the app fills the screen (dvh: mobile browser bars). */
-#root {
-  height: 100vh;
-  height: 100dvh;
+.solstice-gui button {
+  background: var(--sg-control);
+  color: var(--sg-text);
+  border: 1px solid var(--sg-border);
+  border-radius: 4px;
+  padding: 0.25rem 0.75rem;
+  cursor: pointer;
+}
+
+.solstice-gui button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.solstice-gui select {
+  background: var(--sg-control);
+  color: var(--sg-text);
+  border: 1px solid var(--sg-border);
+  border-radius: 4px;
 }
 
 /*
  * Layout follows the app's own size (src/ui/layout.ts), not the window, so it
  * also works embedded in a host page: the app fills its parent.
  */
-.app {
+.sg-app {
   display: grid;
   height: 100%;
   min-height: 0;
   overflow: hidden;
 }
 
-.app--wide.app--focus-both {
+.sg-app--wide.sg-app--focus-both {
   grid-template:
     'toolbar toolbar toolbar' auto
     'left view right' minmax(0, 1fr)
     'diag diag diag' auto / 300px minmax(0, 1fr) 340px;
 }
 
-.app--medium.app--focus-both {
+.sg-app--medium.sg-app--focus-both {
   grid-template:
     'toolbar toolbar' auto
     'left view' minmax(0, 1fr)
@@ -59,15 +100,15 @@ body {
     'diag diag' auto / 280px minmax(0, 1fr);
 }
 
-.app--wide.app--focus-text,
-.app--medium.app--focus-text {
+.sg-app--wide.sg-app--focus-text,
+.sg-app--medium.sg-app--focus-text {
   grid-template:
     'toolbar toolbar' auto
     'left right' minmax(0, 1fr)
     'diag diag' auto / minmax(0, 1fr) minmax(0, 1fr);
 }
 
-.app--compact.app--focus-text {
+.sg-app--compact.sg-app--focus-text {
   grid-template:
     'toolbar' auto
     'left' minmax(0, 1fr)
@@ -75,284 +116,270 @@ body {
     'diag' auto / minmax(0, 1fr);
 }
 
-.app--focus-3d {
+.sg-app--focus-3d {
   grid-template:
     'toolbar' auto
     'view' minmax(0, 1fr)
     'diag' auto / minmax(0, 1fr);
 }
 
-.app--focus-3d .panel,
-.app--focus-text .viewport {
+.sg-app--focus-3d .sg-panel,
+.sg-app--focus-text .sg-viewport {
   display: none;
 }
 
-.app--dragging .viewport {
-  outline: 3px dashed var(--accent);
+.sg-app--dragging .sg-viewport {
+  outline: 3px dashed var(--sg-accent);
   outline-offset: -6px;
 }
 
-.toolbar {
+.sg-toolbar {
   grid-area: toolbar;
   display: flex;
   align-items: center;
   gap: 0.5rem;
   padding: 0.4rem 0.8rem;
-  border-bottom: 1px solid var(--border);
-  background: var(--panel);
+  border-bottom: 1px solid var(--sg-border);
+  background: var(--sg-panel);
   white-space: nowrap;
   /* One row; on a narrow app it scrolls sideways instead of wrapping. */
   overflow-x: auto;
 }
 
-.app--compact .toolbar__title {
+.sg-app--compact .sg-toolbar__title {
   display: none;
 }
 
-.toolbar > * {
+.sg-toolbar > * {
   flex-shrink: 0;
 }
 
-.toolbar > .toolbar__file {
+.sg-toolbar > .sg-toolbar__file {
   flex-shrink: 1;
 }
 
-.focus {
+.sg-focus {
   display: inline-flex;
   /* Stays in view when the toolbar scrolls sideways. */
   position: sticky;
   left: 0;
   z-index: 1;
-  background: var(--panel);
-  box-shadow: -0.8rem 0 0 var(--panel);
+  background: var(--sg-panel);
+  box-shadow: -0.8rem 0 0 var(--sg-panel);
 }
 
-.focus button {
+.sg-focus button {
   border-radius: 0;
 }
 
-.focus button:first-child {
+.sg-focus button:first-child {
   border-radius: 4px 0 0 4px;
 }
 
-.focus button:last-child {
+.sg-focus button:last-child {
   border-radius: 0 4px 4px 0;
 }
 
-.focus button[aria-pressed='true'] {
-  background: #3a4252;
-  border-color: var(--accent);
-  color: var(--accent);
+.sg-focus button[aria-pressed='true'] {
+  background: var(--sg-highlight);
+  border-color: var(--sg-accent);
+  color: var(--sg-accent);
 }
 
-.toolbar__title {
-  color: var(--accent);
+.sg-toolbar__title {
+  color: var(--sg-accent);
   margin-right: 1rem;
 }
 
-.toolbar__file {
+.sg-toolbar__file {
   margin-left: auto;
-  color: var(--muted);
+  color: var(--sg-muted);
   overflow: hidden;
   text-overflow: ellipsis;
   min-width: 4rem;
 }
 
-.toolbar__run {
-  color: var(--muted);
+.sg-toolbar__run {
+  color: var(--sg-muted);
 }
 
-button {
-  background: #2b303a;
-  color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  padding: 0.25rem 0.75rem;
-  cursor: pointer;
-}
-
-button:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-
-.panel {
+.sg-panel {
   overflow: auto;
   padding: 0.5rem 0.75rem;
-  background: var(--panel);
+  background: var(--sg-panel);
 }
 
-.panel--left {
+.sg-panel--left {
   grid-area: left;
-  border-right: 1px solid var(--border);
+  border-right: 1px solid var(--sg-border);
 }
 
-.panel--right {
+.sg-panel--right {
   grid-area: right;
-  border-left: 1px solid var(--border);
+  border-left: 1px solid var(--sg-border);
 }
 
-.app--medium .panel--right,
-.app--compact .panel--right {
-  border-top: 1px solid var(--border);
+.sg-app--medium .sg-panel--right,
+.sg-app--compact .sg-panel--right {
+  border-top: 1px solid var(--sg-border);
 }
 
-.panel h2 {
+.sg-panel h2 {
   font-size: 0.8rem;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--muted);
+  color: var(--sg-muted);
 }
 
-.viewport {
+.sg-viewport {
   grid-area: view;
   min-width: 0;
   min-height: 0;
 }
 
-.hint {
-  color: var(--muted);
+.sg-hint {
+  color: var(--sg-muted);
 }
 
-.tree,
-.tree ul {
+.sg-tree,
+.sg-tree ul {
   list-style: none;
   margin: 0;
   padding-left: 0.9rem;
 }
 
-.tree {
+.sg-tree {
   padding-left: 0;
 }
 
-.tree summary {
+.sg-tree summary {
   cursor: pointer;
 }
 
-.tree__leaf {
+.sg-tree__leaf {
   padding-left: 1rem;
 }
 
-.tree__label {
+.sg-tree__label {
   cursor: pointer;
   border-radius: 3px;
   padding: 0 0.25rem;
 }
 
-.tree__label--selected {
-  background: #3a4252;
+.sg-tree__label--selected {
+  background: var(--sg-highlight);
 }
 
-.tree__icon {
+.sg-tree__icon {
   display: inline-block;
   width: 1.2em;
-  color: var(--accent);
+  color: var(--sg-accent);
 }
 
-.tree__detail {
-  color: var(--muted);
+.sg-tree__detail {
+  color: var(--sg-muted);
   margin-left: 0.5em;
   font-size: 0.85em;
 }
 
-.tag {
+.sg-tag {
   margin-left: 0.4em;
   padding: 0 0.3em;
   border-radius: 3px;
   font-size: 0.75em;
-  background: #3b3420;
-  color: var(--accent);
+  background: var(--sg-tag);
+  color: var(--sg-accent);
 }
 
-.tag--alias {
-  background: #20323b;
-  color: #6cc4f0;
+.sg-tag--alias {
+  background: var(--sg-tag-alias);
+  color: var(--sg-info);
 }
 
-.props dl {
+.sg-props dl {
   display: grid;
   grid-template-columns: auto 1fr;
   gap: 0.2rem 0.6rem;
 }
 
-.props dt {
-  color: var(--muted);
+.sg-props dt {
+  color: var(--sg-muted);
 }
 
-.props dd {
+.sg-props dd {
   margin: 0;
 }
 
-.props__source {
-  background: var(--bg);
-  border: 1px solid var(--border);
+.sg-props__source {
+  background: var(--sg-bg);
+  border: 1px solid var(--sg-border);
   padding: 0.5rem;
   overflow: auto;
   font-size: 0.85em;
 }
 
-.diagnostics {
+.sg-diagnostics {
   grid-area: diag;
   max-height: 8rem;
   overflow: auto;
   padding: 0 0.8rem calc(0.3rem + env(safe-area-inset-bottom));
-  border-top: 1px solid var(--border);
-  background: var(--panel);
+  border-top: 1px solid var(--sg-border);
+  background: var(--sg-panel);
   font-size: 0.85em;
 }
 
 /* The summary is the list's header: it stays in view while the list scrolls. */
-.diagnostics__summary {
+.sg-diagnostics__summary {
   position: sticky;
   top: 0;
   padding: 0.3rem 0 0.15rem;
-  background: var(--panel);
+  background: var(--sg-panel);
   cursor: pointer;
-  color: var(--muted);
+  color: var(--sg-muted);
 }
 
-.diagnostics ul {
+.sg-diagnostics ul {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.diagnostics--ok {
+.sg-diagnostics--ok {
   padding-top: 0.3rem;
-  color: var(--muted);
+  color: var(--sg-muted);
 }
 
-.diag--error strong {
-  color: var(--error);
+.sg-diag--error strong {
+  color: var(--sg-error);
 }
 
-.diag--warning strong {
-  color: var(--warning);
+.sg-diag--warning strong {
+  color: var(--sg-warning);
 }
 
-.viewport__inner {
+.sg-viewport__inner {
   position: relative;
   width: 100%;
   height: 100%;
 }
 
-.viewport__overlay {
+.sg-viewport__overlay {
   position: absolute;
   top: 0.5rem;
   right: 0.75rem;
-  color: var(--muted);
+  color: var(--sg-muted);
   font-size: 0.85em;
-  background: rgb(22 24 29 / 70%);
+  background: color-mix(in srgb, var(--sg-bg) 70%, transparent);
   padding: 0.2rem 0.5rem;
   border-radius: 4px;
 }
 
-.viewport__overlay[open] {
+.sg-viewport__overlay[open] {
   display: flex;
   gap: 0.75rem;
 }
 
-.viewport__overlay > summary {
+.sg-viewport__overlay > summary {
   cursor: pointer;
   list-style: none;
   display: flex;
@@ -361,49 +388,42 @@ button:disabled {
   font-size: 1.2rem;
 }
 
-.viewport__overlay > summary::-webkit-details-marker {
+.sg-viewport__overlay > summary::-webkit-details-marker {
   display: none;
 }
 
-.app:not(.app--compact) .viewport__overlay > summary {
+.sg-app:not(.sg-app--compact) .sg-viewport__overlay > summary {
   display: none;
 }
 
-.app--compact .viewport__overlay[open] {
+.sg-app--compact .sg-viewport__overlay[open] {
   flex-direction: column;
   gap: 0.25rem;
 }
 
 /* Fingers: controls of at least 44 CSS px (Apple HIG) on touch screens. */
 @media (pointer: coarse) {
-  button,
-  select,
-  .viewport__overlay > summary {
+  .solstice-gui button,
+  .solstice-gui select,
+  .sg-viewport__overlay > summary {
     min-height: 44px;
     min-width: 44px;
   }
 
-  .tree__label {
+  .sg-tree__label {
     display: inline-block;
     padding: 0.4rem 0.25rem;
   }
 
-  .viewport__overlay label {
+  .sg-viewport__overlay label {
     padding: 0.5rem 0;
   }
 }
 
-.diag a {
-  color: #6cc4f0;
+.sg-diag a {
+  color: var(--sg-info);
 }
 
-.diag--info strong {
-  color: #6cc4f0;
-}
-
-select {
-  background: #2b303a;
-  color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: 4px;
+.sg-diag--info strong {
+  color: var(--sg-info);
 }

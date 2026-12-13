@@ -1,0 +1,17 @@
+/* Page-level rules of the standalone app only; never part of the embeddable editor. */
+html {
+  /* The editor's base size: its text and spacing are in rem (app.css). */
+  font-size: 14px;
+}
+
+html,
+body {
+  margin: 0;
+  background: #16181d;
+}
+
+/* The app fills the screen (dvh: mobile browser bars). */
+#root {
+  height: 100vh;
+  height: 100dvh;
+}

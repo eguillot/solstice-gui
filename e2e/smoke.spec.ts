@@ -9,20 +9,20 @@ test('loads the example, renders, selects and exports byte for byte', async ({ p
   await page.goto('/');
   await page.getByRole('button', { name: 'Load example' }).click();
 
-  const tree = page.locator('.tree');
-  await expect(tree.locator('.tree__label', { hasText: 'control_room' })).toBeVisible();
-  await expect(tree.locator('.tree__label', { hasText: 'H2' })).toBeVisible();
+  const tree = page.locator('.sg-tree');
+  await expect(tree.locator('.sg-tree__label', { hasText: 'control_room' })).toBeVisible();
+  await expect(tree.locator('.sg-tree__label', { hasText: 'H2' })).toBeVisible();
   await expect(page.locator('canvas')).toBeVisible();
 
   // Tree → properties
-  await tree.locator('.tree__label', { hasText: 'control_room' }).click();
-  await expect(page.locator('.props__source')).toContainText(
+  await tree.locator('.sg-tree__label', { hasText: 'control_room' }).click();
+  await expect(page.locator('.sg-props__source')).toContainText(
     'stl: {path: assets/control-room.stl}',
   );
 
   // Diagnostics: the example only has informational messages (M4 pending).
-  await expect(page.locator('.diag--error')).toHaveCount(0);
-  await expect(page.locator('.diag--warning')).toHaveCount(0);
+  await expect(page.locator('.sg-diag--error')).toHaveCount(0);
+  await expect(page.locator('.sg-diag--warning')).toHaveCount(0);
 
   // Export is identical to the bundled example.
   const [download] = await Promise.all([
@@ -36,11 +36,11 @@ test('loads the example, renders, selects and exports byte for byte', async ({ p
   const runDir = page.getByLabel('Run folder');
   await expect(runDir).toHaveValue('examples');
   await runDir.selectOption('examples/assets');
-  await expect(page.locator('.diag--warning')).toContainText(
+  await expect(page.locator('.sg-diag--warning')).toContainText(
     'looked for "examples/assets/assets/control-room.stl"',
   );
   await runDir.selectOption('examples');
-  await expect(page.locator('.diag--warning')).toHaveCount(0);
+  await expect(page.locator('.sg-diag--warning')).toHaveCount(0);
 
   expect(errors).toEqual([]);
 });
@@ -50,7 +50,7 @@ test('reports YAML syntax errors with a line number', async ({ page }) => {
   await page
     .locator('input[type=file][multiple]')
     .setInputFiles('tests/fixtures/invalid-syntax.yaml');
-  await expect(page.locator('.diag--error').first()).toContainText('line');
+  await expect(page.locator('.sg-diag--error').first()).toContainText('line');
 });
 
 test('selects an anchor hidden inside geometry (markers are drawn on top)', async ({ page }) => {
@@ -65,14 +65,14 @@ test('selects an anchor hidden inside geometry (markers are drawn on top)', asyn
   await page
     .locator('input[type=file][multiple]')
     .setInputFiles({ name: 'inside.yaml', mimeType: 'text/yaml', buffer: Buffer.from(yaml) });
-  await expect(page.locator('.tree__label', { hasText: 'aim' })).toBeVisible();
+  await expect(page.locator('.sg-tree__label', { hasText: 'aim' })).toBeVisible();
   // The camera frames the cuboid: its centre, where the anchor is, is the canvas centre.
   // Retry the click until the camera has framed the scene (no fixed wait).
   await expect
     .poll(async () => {
       await page.locator('canvas').click(); // clicks the centre
       return page
-        .locator('.props__source')
+        .locator('.sg-props__source')
         .textContent({ timeout: 500 })
         .catch(() => '');
     })

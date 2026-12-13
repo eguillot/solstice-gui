@@ -27,28 +27,28 @@ function Item({ node }: { node: OutlineNode }) {
   const label = (
     <span
       ref={ref}
-      className={`tree__label${selected ? ' tree__label--selected' : ''}`}
+      className={`sg-tree__label${selected ? ' sg-tree__label--selected' : ''}`}
       onClick={(e) => {
         e.preventDefault();
         select(node.id);
       }}
       data-kind={node.kind}
     >
-      <span className="tree__icon" aria-hidden>
+      <span className="sg-tree__icon" aria-hidden>
         {ICONS[node.kind]}
       </span>
       {node.label}
       {node.anchor && (
-        <span className="tag" title={`${node.anchor.usages} alias usage(s)`}>
+        <span className="sg-tag" title={`${node.anchor.usages} alias usage(s)`}>
           &amp;{node.anchor.name} ×{node.anchor.usages}
         </span>
       )}
-      {node.viaAlias && <span className="tag tag--alias">*{node.viaAlias}</span>}
-      {node.detail && <span className="tree__detail">{node.detail}</span>}
+      {node.viaAlias && <span className="sg-tag sg-tag--alias">*{node.viaAlias}</span>}
+      {node.detail && <span className="sg-tree__detail">{node.detail}</span>}
     </span>
   );
 
-  if (node.children.length === 0) return <li className="tree__leaf">{label}</li>;
+  if (node.children.length === 0) return <li className="sg-tree__leaf">{label}</li>;
   return (
     <li>
       <details open>
@@ -65,7 +65,7 @@ function Item({ node }: { node: OutlineNode }) {
 
 export function OutlineTree({ nodes }: { nodes: readonly OutlineNode[] }) {
   return (
-    <ul className="tree" role="tree">
+    <ul className="sg-tree" role="tree">
       {nodes.map((n) => (
         <Item key={n.id} node={n} />
       ))}

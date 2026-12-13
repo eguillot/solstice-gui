@@ -32,7 +32,7 @@ export function App() {
   return (
     <div
       ref={ref}
-      className={`app app--${size} app--focus-${shown}${dragging ? ' app--dragging' : ''}`}
+      className={`solstice-gui sg-app sg-app--${size} sg-app--focus-${shown}${dragging ? ' sg-app--dragging' : ''}`}
       onDragOver={(e) => {
         e.preventDefault();
         setDragging(true);
@@ -43,22 +43,22 @@ export function App() {
       onDrop={(e) => void onDrop(e)}
     >
       <Toolbar focus={shown} onFocus={setFocus} compact={compact} />
-      <aside className="panel panel--left">
+      <aside className="sg-panel sg-panel--left">
         <h2>Scene</h2>
         {file ? (
           <OutlineTree nodes={file.outline} />
         ) : (
-          <p className="hint">
+          <p className="sg-hint">
             Open or drop a Solstice .yaml file (with its STL files), or click <em>Load example</em>.
           </p>
         )}
       </aside>
-      <main className="viewport">
-        <Suspense fallback={<p className="hint">Loading 3D view…</p>}>
+      <main className="sg-viewport">
+        <Suspense fallback={<p className="sg-hint">Loading 3D view…</p>}>
           <Viewport compact={compact} hidden={shown === 'text'} />
         </Suspense>
       </main>
-      <aside className="panel panel--right">
+      <aside className="sg-panel sg-panel--right">
         <h2>Properties</h2>
         <PropertiesPanel />
       </aside>
