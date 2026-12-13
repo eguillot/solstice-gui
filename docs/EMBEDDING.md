@@ -22,7 +22,7 @@ import 'solstice-gui/style.css';           // scoped under .solstice-gui
 const editor = mount(element, {
   yaml: { path: 'scene.yaml', text },      // the file to edit
   assets,                                  // see "Assets"
-  runDir: '',                              // Solstice's working directory (Q5)
+  runDir: '',                              // project root: see "Run folder"
   panes: { tree: true, properties: true, view3d: true, yaml: true },
   toolbar: { open: false, example: false, export: false },
   specUrl: 'https://github.com/eguillot/solstice-gui/blob/main/docs/solstice-format.md',
@@ -45,13 +45,29 @@ The editor asks for files by path, relative to the project root, once
 `runDir` and the YAML's references are resolved (`src/io/assets.ts`):
 
 ```ts
-type Assets = ReadonlyMap<string, Blob | Uint8Array>;   // path → bytes
+type Bytes = Blob | Uint8Array;
+type Assets = ReadonlyMap<string, Bytes> | Readonly<Record<string, Bytes>>; // path → bytes
 ```
 
-This matches solstice-web's project (`files: path → Uint8Array`), so the host
-can pass its `project.files` as is. A missing file is reported as a
+Both a `Map` and a plain object are accepted. solstice-web's `project.files`
+is a plain object without prototype (`Object.create(null)`, path →
+`Uint8Array`), so the host can pass it as is; the editor reads it with
+`Object.entries` and never through inherited keys. A missing file is reported as a
 diagnostic, never thrown. A lazy provider (`get(path) → Promise<bytes>`) can be
 added if projects grow too large to hand over at once.
+
+### Run folder
+Relative STL/PPM paths resolve from Solstice's working directory (Q5). The
+standalone app defaults it to the YAML's folder, because a user runs
+`solstice` from there. **Embedded, the host states it**: solstice-web's
+worker writes every project file under `/project` at its project path and
+runs Solstice after `FS.chdir('/project')`, so its working directory is the
+project root and it passes `runDir: ''`.
+
+Rule: when `runDir` is given in the options, the editor uses it as is and
+**never resets it** when `setYaml` switches to another scene (a scene in a
+subfolder keeps resolving from the root, as in the actual run). Only the
+standalone app, which passes no `runDir`, falls back to the YAML's folder.
 
 ### Diagnostics
 Version 1 of the shape, shared with the host (`src/yaml/types.ts` ✅):

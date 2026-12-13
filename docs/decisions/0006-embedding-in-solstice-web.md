@@ -1,6 +1,6 @@
 # ADR 0006 — Embeddable in solstice-web
 
-**Status:** proposed (2026-12)
+**Status:** accepted (2026-12); the API in EMBEDDING.md is a proposal
 
 ## Context
 [solstice-web](https://github.com/eguillot/solstice-web) runs Solstice in the
@@ -28,8 +28,10 @@ these constraints (details and the proposed API in
 2. **One store per instance.** No module-level state: the Zustand store is
    created by `mount` (or by `<App>` standalone) and passed through a React
    context. Several editors can live on one page and unmount cleanly.
-3. **Explicit I/O.** Input is YAML text plus an asset provider (STL/PPM bytes
-   by path relative to the run folder); output is the exported YAML text and
+3. **Explicit I/O.** Input is YAML text plus the project's files (STL/PPM
+   bytes by project path, as a `Map` or a plain object) and the run folder,
+   which the host states and the editor never resets (the project root for
+   solstice-web); output is the exported YAML text and
    events (change, selection, diagnostics). The host owns files and storage;
    the toolbar's Open/Example/Export buttons are optional.
 4. **A UI-free core.** `src/yaml`, `src/schema`, `src/model` and
@@ -66,7 +68,15 @@ the store.
 - Cross-origin isolation (COOP/COEP) in the host does not affect the editor:
   it loads no cross-origin resource.
 
-Considered: an `<iframe>` (full isolation, but no shared project, awkward
+Direction: **solstice-gui is embedded in solstice-web**, confirmed by the
+maintainer. Considered and rejected: the other way round (solstice-web's UI
+embedded in solstice-gui), because solstice-web owns the project, its
+storage and the runs, while solstice-gui edits one scene. solstice-web's
+ADR 0005 still describes that opposite direction ("easy to embed later (e.g.
+in eguillot/solstice-gui)", runner "reusable from React"); its wording is to
+be updated on the solstice-web side.
+
+Also considered: an `<iframe>` (full isolation, but no shared project, awkward
 events and asset transfer, double three.js); a Web Component with shadow DOM
 (clean CSS isolation, but Vite injects styles into `document.head`, which
 does not reach a shadow root, and pointer capture and focus handling get
