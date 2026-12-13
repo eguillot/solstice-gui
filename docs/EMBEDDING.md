@@ -101,7 +101,10 @@ the node.
 Custom properties the host may set on the editor's root element
 (`.solstice-gui`): `--sg-bg`, `--sg-panel`, `--sg-border`, `--sg-text`,
 `--sg-muted`, `--sg-accent`, `--sg-error`, `--sg-warning`, `--sg-info`,
-`--sg-control` (buttons, selects), `--sg-highlight` (selection), `--sg-font`.
+`--sg-control` (buttons, selects), `--sg-highlight` (selection), `--sg-tag`,
+`--sg-tag-alias` (anchor and alias badges), `--sg-font`, and
+`--sg-color-scheme` (`dark` by default; set `light` with a light palette so
+scrollbars and native controls follow).
 The defaults are declared with zero specificity (`:where(.solstice-gui)`), so
 any host rule wins, whatever the stylesheet order:
 
@@ -111,8 +114,17 @@ any host rule wins, whatever the stylesheet order:
 
 The editor sets nothing outside its root: no rule on `html`, `body`, `:root`
 or bare elements. The standalone app's page rules (margins, full-screen
-height) live in `src/ui/standalone.css`, which a host does not import. The
-3D view's colours (background, grid, materials) are not themed yet.
+height, and its 14 px base size) live in `src/ui/standalone.css`, which a
+host does not import. The 3D view's colours (background, grid, materials) are
+not themed yet.
+
+### Size
+Text and spacing are in `rem`, so the whole editor follows the host page's
+root font size as one block (user font settings included). The standalone
+app sets a 14 px root; under a host with the default 16 px root the editor is
+about 14 % larger. Buttons and selects use the theme font at the browser's
+control size (0.9524 em, 13.33 px for 14 px text), whatever the host sets on
+bare controls.
 
 ## Points to agree with solstice-web
 - **YAML text editor.** solstice-web has CodeMirror 6 (its ADR 0009);

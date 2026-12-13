@@ -52,3 +52,11 @@ describe('theme defaults', () => {
     expect(plain).not.toMatch(/--sg-[\w-]+\s*:/);
   });
 });
+
+describe('font sizes', () => {
+  it('are relative (rem/em), so the whole editor follows the host root size', () => {
+    const sizes = [...css.matchAll(/font-size:\s*([^;]+);/g)].map((m) => m[1]?.trim());
+    expect(sizes.length).toBeGreaterThan(0);
+    expect(sizes.filter((s) => !/^[\d.]+r?em$/.test(s ?? ''))).toEqual([]);
+  });
+});

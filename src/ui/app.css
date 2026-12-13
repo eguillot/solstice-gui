@@ -19,13 +19,21 @@
   --sg-info: #6cc4f0;
   --sg-control: #2b303a;
   --sg-highlight: #3a4252;
+  --sg-tag: #3b3420;
+  --sg-tag-alias: #20323b;
+  --sg-color-scheme: dark;
   --sg-font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
 
 .solstice-gui {
-  color-scheme: dark;
+  color-scheme: var(--sg-color-scheme);
   font-family: var(--sg-font);
-  font-size: 14px;
+  /*
+   * Text and every rem below follow the page's root font size together, so
+   * the editor scales as one block: 14 px in the standalone app
+   * (standalone.css), the host's root size when embedded.
+   */
+  font-size: 1rem;
   background: var(--sg-bg);
   color: var(--sg-text);
 }
@@ -38,6 +46,13 @@
 }
 
 /* Base controls; component rules below refine them (same specificity, later wins). */
+.solstice-gui button,
+.solstice-gui select {
+  /* The theme font at the browser's control size (13.33 px for 14 px text), whatever the host sets on bare controls. */
+  font: inherit;
+  font-size: 0.9524em;
+}
+
 .solstice-gui button {
   background: var(--sg-control);
   color: var(--sg-text);
@@ -272,12 +287,12 @@
   padding: 0 0.3em;
   border-radius: 3px;
   font-size: 0.75em;
-  background: #3b3420;
+  background: var(--sg-tag);
   color: var(--sg-accent);
 }
 
 .sg-tag--alias {
-  background: #20323b;
+  background: var(--sg-tag-alias);
   color: var(--sg-info);
 }
 
@@ -354,7 +369,7 @@
   right: 0.75rem;
   color: var(--sg-muted);
   font-size: 0.85em;
-  background: rgb(22 24 29 / 70%);
+  background: color-mix(in srgb, var(--sg-bg) 70%, transparent);
   padding: 0.2rem 0.5rem;
   border-radius: 4px;
 }
