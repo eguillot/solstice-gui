@@ -68,7 +68,7 @@ describe('mapSelection', () => {
 
   it('keeps the selected usage of a template (instances share one range)', () => {
     const text =
-      '- template: &t {name: t, primary: 0, geometry: [{material: {virtual: {}}, cuboid: {size: [1, 1, 1]}}]}\n' +
+      '- template: &t {name: t, primary: 0, geometry: [{material: {virtual: ""}, cuboid: {size: [1, 1, 1]}}]}\n' +
       '- entity: {name: e1, primary: 0, children: [*t]}\n' +
       '- entity: {name: e2, primary: 0, children: [*t]}\n';
     const before = outline(text);

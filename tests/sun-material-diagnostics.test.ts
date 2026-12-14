@@ -113,7 +113,7 @@ describe('material diagnostics (spec: solstice-format.md#material)', () => {
       'e material: unknown material descriptor `glass`',
     ]);
     expect(withMaterial('{virtual: {normal_map: {path: n.ppm}}}')).toEqual([
-      'e material: `virtual` takes an empty value (`virtual: ""`)',
+      'e material: `virtual` takes an empty scalar only (`virtual: ""`)',
     ]);
   });
 
@@ -129,6 +129,13 @@ describe('material diagnostics (spec: solstice-format.md#material)', () => {
   it('accepts `virtual:` and `virtual: ""`', () => {
     expect(withMaterial('{virtual: }')).toEqual([]);
     expect(withMaterial("{virtual: ''}")).toEqual([]);
+  });
+
+  it('rejects `virtual: {}`, `~` and `null` (Q15: an empty scalar only)', () => {
+    const msg = 'e material: `virtual` takes an empty scalar only (`virtual: ""`)';
+    expect(withMaterial('{virtual: {}}')).toEqual([msg]);
+    expect(withMaterial('{virtual: ~}')).toEqual([msg]);
+    expect(withMaterial('{virtual: null}')).toEqual([msg]);
   });
 
   it('needs both sides of a double-sided material, and nothing else', () => {

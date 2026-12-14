@@ -41,12 +41,6 @@ read only the first document? The tool loads the first document and warns.
 Does Solstice resolve `<<:` merge keys or explicit tags (`!!float`)? libyaml
 does not implement merge keys; likely rejected as an unknown key.
 
-### Q15 — `virtual: {}`
-The grammar and prose give `virtual:` or `virtual: ""` (an empty scalar).
-Does the parser also accept an empty mapping `virtual: {}`? The tool accepts
-it without a diagnostic (`readMaterial`, `TODO(verify): Q15`) and rejects
-any non-empty value.
-
 ## To report upstream (Méso-Star)
 
 Behaviours of Solstice that look like bugs, found while porting. The tool
@@ -129,3 +123,8 @@ diverges where noted in [format: divergences](solstice-format.md#divergences-bet
   rejected, but `nan` passes both comparisons: Solstice accepts `radius: nan`
   silently. [PARSER] The tool is deliberately stricter and reports `nan` as an
   error too (a NaN parameter only produces garbage downstream).
+- **Q15 — `virtual: {}`** — rejected. `parse_material_virtual`
+  (`solparser_material.c` at the pinned commit) requires a scalar node whose
+  text is empty ("virtual materials can have a null scalar value only"). Only
+  `virtual:` and `virtual: ""` pass; `{}`, `~` and `null` (libyaml does not
+  type them) are errors, in the tool too (`readMaterial`).

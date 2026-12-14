@@ -1,4 +1,4 @@
-import { isMap, isScalar, type Document, type YAMLMap } from 'yaml';
+import { isScalar, type Document, type YAMLMap } from 'yaml';
 import { deref, getValue, keysOf, nodeRange, scalarText } from '../yaml/nodes';
 import type { Diagnostic } from '../yaml/types';
 import { asMap, readParams, type ParamSchema } from './params';
@@ -130,12 +130,11 @@ function descriptor(doc: Document, map: YAMLMap, ctx: string): Diagnostic[] {
   if (!isMaterialKind(kind)) return [error(`${ctx}: unknown material descriptor \`${kind}\``, map)];
   const value = getValue(map, kind);
   if (kind === 'virtual') {
-    // spec: solstice-format.md#material — `virtual:` or `virtual: ""`.
+    // spec: solstice-format.md#material — an empty scalar only, `virtual:` or
+    // `virtual: ""` (Q15: `{}`, `~` and `null` are rejected by the parser).
     const { node } = deref(doc, value);
-    if (node === null || (isScalar(node) && (scalarText(node) ?? '') === '')) return [];
-    // TODO(verify): Q15 — whether the parser accepts `virtual: {}`.
-    if (isMap(node) && node.items.length === 0) return [];
-    return [error(`${ctx}: \`virtual\` takes an empty value (\`virtual: ""\`)`, node ?? map)];
+    if (node === null || (isScalar(node) && scalarText(node) === '')) return [];
+    return [error(`${ctx}: \`virtual\` takes an empty scalar only (\`virtual: ""\`)`, node ?? map)];
   }
   const { map: params, diagnostics } = asMap(doc, value, `${ctx} ${kind}`, 'material');
   if (!params) return diagnostics;

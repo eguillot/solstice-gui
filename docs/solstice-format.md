@@ -304,7 +304,7 @@ Minimum at the origin. [MAN5] The anchor form
 | `matte` | `reflectivity`: mtl-data in `[0,1]` (req.); `normal_map` | Lambertian. |
 | `dielectric` | `medium_i`, `medium_t`: medium-descriptor (req.); `normal_map` | Must be double-sided with inverted media for consistency. |
 | `thin_dielectric` | `thickness`: real in `[0, INF)` (req.: `CHECK_PARAM` in [PARSER]); `medium_i`, `medium_t` (req.); `normal_map` | `medium_t` is the slab medium. |
-| `virtual` | empty value (`virtual:` or `virtual: ""`) | Fully transparent; typically for receivers. |
+| `virtual` | empty scalar only (`virtual:` or `virtual: ""`); `{}`, `~`, `null` are rejected ([PARSER], Q15) | Fully transparent; typically for receivers. |
 
 ### Normal map
 `normal_map: {path: PATH}` — PPM (8 or 16 bits, ASCII or binary), normals in
