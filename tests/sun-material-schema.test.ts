@@ -24,9 +24,9 @@ describe('sun (spec: solstice-format.md#sun)', () => {
     const s = p(SUN_SHAPES.pillbox, 'half_angle');
     expect(['0', '0.2664', '90', '90.1'].map((t) => ok(s, t))).toEqual([false, true, true, false]);
   });
-  it('gaussian std_dev in ]0, INF)', () => {
+  it('gaussian std_dev in ]0, 90], as the parser enforces (D13)', () => {
     const s = p(SUN_SHAPES.gaussian, 'std_dev');
-    expect(['0', '0.2'].map((t) => ok(s, t))).toEqual([false, true]);
+    expect(['0', '0.2', '90', '120'].map((t) => ok(s, t))).toEqual([false, true, true, false]);
   });
   it('buie csr in [1e-6, 0.849]', () => {
     const s = p(SUN_SHAPES.buie, 'csr');
@@ -57,6 +57,14 @@ describe('material (spec: solstice-format.md#material)', () => {
   it('thin_dielectric thickness in [0, INF)', () => {
     const s = p(MATERIAL_SCHEMAS.thin_dielectric, 'thickness');
     expect(['-1', '0', '0.01'].map((t) => ok(s, t))).toEqual([false, true, true]);
+  });
+  it('thin_dielectric thickness is required', () => {
+    // The media are structured parameters, read elsewhere: an empty mapping here.
+    const doc = parseDocument('{}', PARSE_OPTIONS);
+    const r = readParams(doc, doc.contents as YAMLMap, MATERIAL_SCHEMAS.thin_dielectric, 'thin');
+    expect(r.diagnostics.map((d) => d.message)).toEqual([
+      'thin: missing required parameter `thickness`',
+    ]);
   });
   it('reads a mtl-data spectrum list as structured, not as an invalid real', () => {
     const doc = parseDocument(

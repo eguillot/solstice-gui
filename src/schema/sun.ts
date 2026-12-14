@@ -13,7 +13,10 @@ export const SUN_SHAPES = {
   pillbox: {
     half_angle: { type: 'real', required: true, min: POSITIVE, max: { value: 90 }, spec: 'sun' },
   },
-  gaussian: { std_dev: { type: 'real', required: true, min: POSITIVE, spec: 'sun' } },
+  // D13: the parser bounds it to ]0, 90] (the man page says ]0, INF)).
+  gaussian: {
+    std_dev: { type: 'real', required: true, min: POSITIVE, max: { value: 90 }, spec: 'sun' },
+  },
   buie: {
     csr: { type: 'real', required: true, min: { value: 1e-6 }, max: { value: 0.849 }, spec: 'sun' },
   },
