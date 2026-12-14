@@ -1,0 +1,40 @@
+import { expect, test } from '@playwright/test';
+
+// M3: forms generated from the schema patch the YAML text (ADR 0002, 0007).
+
+test('edits an entity transform from the form, with validation and undo', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Load example' }).click();
+  const tree = page.locator('.sg-tree');
+  const room = tree.locator('.sg-tree__label', { hasText: 'control_room' });
+  await room.click();
+
+  const x = page.getByRole('textbox', { name: 'translation x' });
+  await expect(x).toHaveValue('-20');
+  await x.fill('-25.5');
+  await expect(page.locator('.sg-toolbar__edited')).toBeVisible();
+
+  // Not a number: an error linking to the spec, the YAML keeps the last valid value.
+  const rotZ = page.getByRole('textbox', { name: 'rotation z' });
+  await rotZ.fill('abc');
+  await expect(page.getByRole('alert')).toContainText('must be a decimal number');
+
+  await page.getByRole('tab', { name: 'YAML' }).click();
+  const editor = page.getByRole('textbox', { name: 'YAML source' });
+  await expect(editor).toContainText('transform: {translation: [-25.5, -10, 0]}');
+
+  // Moving the cursor away, then clicking the selected node again brings it back.
+  await page.locator('.cm-line', { hasText: 'transform: {translation: [-25.5' }).click();
+  await expect(page.locator('.cm-lineNumbers .cm-activeLineGutter')).toHaveText('87');
+  await room.click();
+  await expect(page.locator('.cm-lineNumbers .cm-activeLineGutter')).toHaveText('84');
+
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(editor).toContainText('transform: {translation: [-20, -10, 0]}');
+  await expect(page.locator('.sg-toolbar__edited')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

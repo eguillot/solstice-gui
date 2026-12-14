@@ -40,6 +40,17 @@ describe('history', () => {
     expect(undo(c.history, c.text)?.text).toBe('ab');
   });
 
+  it('drops a merged step typed back to where it started (review #21)', () => {
+    const a = type('x', 1, 'y', 0);
+    const back = record(a.history, a.text, [{ start: 1, end: 2, insert: '' }], {
+      label: 'Typing',
+      mergeKey: 'typing',
+      now: 10,
+    });
+    expect(back.text).toBe('x');
+    expect(back.history.undo).toHaveLength(0);
+  });
+
   it('does not merge different keys or keyless steps', () => {
     const a = type('', 0, 'a', 0);
     const b = record(a.history, a.text, [{ start: 1, end: 1, insert: 'b' }], {

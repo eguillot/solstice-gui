@@ -47,7 +47,8 @@
 
 /* Base controls; component rules below refine them (same specificity, later wins). */
 .solstice-gui button,
-.solstice-gui select {
+.solstice-gui select,
+.solstice-gui input {
   /* The theme font at the browser's control size (13.33 px for 14 px text), whatever the host sets on bare controls. */
   font: inherit;
   font-size: 0.9524em;
@@ -310,6 +311,95 @@
   margin: 0;
 }
 
+.sg-props__note {
+  color: var(--sg-muted);
+  font-size: 0.9em;
+}
+
+.sg-props__details > summary {
+  cursor: pointer;
+  color: var(--sg-muted);
+  margin: 0.6rem 0 0.3rem;
+}
+
+.sg-form__section {
+  border: 1px solid var(--sg-border);
+  border-radius: 4px;
+  margin: 0.6rem 0;
+  padding: 0.3rem 0.6rem 0.5rem;
+  display: grid;
+  gap: 0.4rem;
+}
+
+.sg-form__section > legend {
+  padding: 0 0.3rem;
+  font-weight: 600;
+}
+
+.sg-form__section > legend a {
+  font-weight: normal;
+  font-size: 0.85em;
+}
+
+.sg-field {
+  display: grid;
+  grid-template-columns: 6.5rem 1fr;
+  align-items: center;
+  gap: 0.2rem 0.5rem;
+}
+
+.sg-field__label {
+  color: var(--sg-muted);
+  overflow-wrap: anywhere;
+}
+
+.sg-field__inputs {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 0.3rem;
+}
+
+.sg-field__note,
+.sg-field__error {
+  grid-column: 2;
+  margin: 0;
+  font-size: 0.85em;
+}
+
+.sg-field__note {
+  color: var(--sg-muted);
+}
+
+.sg-field__error {
+  color: var(--sg-error);
+}
+
+.sg-input {
+  width: 100%;
+  min-width: 0;
+  background: var(--sg-bg);
+  color: var(--sg-text);
+  border: 1px solid var(--sg-border);
+  border-radius: 4px;
+  padding: 0.2rem 0.35rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.sg-input:focus {
+  outline: 1px solid var(--sg-accent);
+  border-color: var(--sg-accent);
+}
+
+.sg-input--invalid {
+  border-color: var(--sg-error);
+}
+
+.sg-input[readonly] {
+  color: var(--sg-muted);
+  background: transparent;
+}
+
 .sg-props__source {
   background: var(--sg-bg);
   border: 1px solid var(--sg-border);
@@ -408,6 +498,12 @@
   .sg-viewport__overlay > summary {
     min-height: 44px;
     min-width: 44px;
+  }
+
+  /* 44 px tall, and 16 px text at the standalone 14 px root: iOS zooms in on smaller fields. */
+  .sg-input {
+    min-height: 44px;
+    font-size: 1.1429rem;
   }
 
   .sg-tree__label {

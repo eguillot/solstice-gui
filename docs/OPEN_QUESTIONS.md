@@ -100,3 +100,12 @@ diverges where noted in [format: divergences](solstice-format.md#divergences-bet
   loaders, so they are relative to its CWD. The tool resolves them from a
   user-chosen *run folder* standing for the CWD, with no file-name fallback.
   Default: the YAML file's folder (maintainer's decision).
+- **Q13 — Number syntax** — see [format: YAML dialect](solstice-format.md#yaml-dialect). `solparser.c` reads reals with rsys
+  `cstr_to_double` (`strtod` on the libyaml scalar text, then only spaces or
+  tabs) and integers with `cstr_to_long` (`strtol` base 10, same trailing
+  check, `ERANGE` rejected). [RSYS `src/cstr.h`] So `1e3`, `.5`, `5.`, `0x10`,
+  `inf`, `nan` are valid reals; `1_000` and `1:30` are not; `017` is the
+  integer 17 and `1e3` or `1.0` are not integers. The forms accept a safe
+  subset (plain decimals the `yaml` library reads alike, integers without
+  fraction or exponent). Open divergence: `readParams` reads existing files
+  through the `yaml` library (`017` → 15); see ROADMAP M3.

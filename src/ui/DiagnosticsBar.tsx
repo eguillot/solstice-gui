@@ -2,8 +2,7 @@ import { useMemo, useState } from 'react';
 import { allDiagnostics } from '../app/store';
 import { useAppStore } from '../app/storeContext';
 import { summary } from './diagnostics';
-
-const SPEC_URL = 'https://github.com/eguillot/solstice-gui/blob/main/docs/solstice-format.md';
+import { specLink } from './spec';
 
 /**
  * Diagnostics list, collapsible to a one-line summary. Collapsed by default on
@@ -35,7 +34,7 @@ export function DiagnosticsBar({ compact = false }: { compact?: boolean }) {
               {d.spec && (
                 <>
                   {' '}
-                  <a href={`${SPEC_URL}#${d.spec}`} target="_blank" rel="noreferrer">
+                  <a href={specLink(d.spec)} target="_blank" rel="noreferrer">
                     spec
                   </a>
                 </>
