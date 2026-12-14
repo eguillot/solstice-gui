@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { allDiagnostics } from '../app/store';
 import { useAppStore } from '../app/storeContext';
 import { summary } from './diagnostics';
-import { specLink } from './spec';
+import { useSpecLink } from './spec';
 
 /**
  * Diagnostics list, collapsible to a one-line summary. Collapsed by default on
@@ -10,6 +10,7 @@ import { specLink } from './spec';
  */
 export function DiagnosticsBar({ compact = false }: { compact?: boolean }) {
   const file = useAppStore((s) => s.file);
+  const specLink = useSpecLink();
   const diagnostics = useMemo(() => (file ? allDiagnostics(file) : []), [file]);
   const [expanded, setExpanded] = useState<boolean | undefined>(undefined);
   const open = expanded ?? !compact;

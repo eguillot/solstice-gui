@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useRef, useState, type DragEvent } from 'react';
+import { useEditorOptions } from '../app/options';
 import { useAppStore } from '../app/storeContext';
 import { DiagnosticsBar } from './DiagnosticsBar';
 import { effectiveFocus, useLayoutSize, type Focus } from './layout';
@@ -27,7 +28,8 @@ export function App() {
   const undo = useAppStore((s) => s.undo);
   const redo = useAppStore((s) => s.redo);
   const [tab, setTab] = useState<RightTab>('properties');
-  useUnsavedWarning(edited.size > 0);
+  const { guardUnsaved } = useEditorOptions();
+  useUnsavedWarning(edited.size > 0, guardUnsaved);
   const [dragging, setDragging] = useState(false);
   const [focus, setFocus] = useState<Focus>('both');
   const ref = useRef<HTMLDivElement>(null);
@@ -40,9 +42,9 @@ export function App() {
       e.preventDefault();
       setDragging(false);
       const dropped = Array.from(e.dataTransfer.files).map((f) => ({ path: f.name, blob: f }));
-      if (dropped.length > 0 && confirmDiscard(edited)) await openFiles(dropped);
+      if (dropped.length > 0 && confirmDiscard(edited, guardUnsaved)) await openFiles(dropped);
     },
-    [openFiles, edited],
+    [openFiles, edited, guardUnsaved],
   );
 
   return (

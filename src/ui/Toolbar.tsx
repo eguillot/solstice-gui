@@ -1,5 +1,6 @@
 import { useRef, type ChangeEvent } from 'react';
 import type { InputFile } from '../app/store';
+import { useEditorOptions } from '../app/options';
 import { useAppStore } from '../app/storeContext';
 import { downloadText } from '../io/files';
 import { exportYaml } from '../yaml/load';
@@ -50,10 +51,11 @@ export function Toolbar({ focus, onFocus, compact }: ToolbarProps) {
   const redo = useAppStore((s) => s.redo);
   const edited = useAppStore((s) => s.edited);
   const markSaved = useAppStore((s) => s.markSaved);
+  const { guardUnsaved } = useEditorOptions();
   const undoStep = history.undo.at(-1);
   const redoStep = history.redo.at(-1);
   const open = (files: InputFile[]) => {
-    if (confirmDiscard(edited)) void openFiles(files);
+    if (confirmDiscard(edited, guardUnsaved)) void openFiles(files);
   };
 
   const onPick = (e: ChangeEvent<HTMLInputElement>) => {

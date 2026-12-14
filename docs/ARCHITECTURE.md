@@ -141,5 +141,7 @@ solstice-gui is also meant to run inside [solstice-web](https://github.com/eguil
 as its scene editor (ADR 0006). Consequences for every layer: no
 module-level state (one store per instance), CSS scoped under the editor's
 root class, I/O through options and callbacks rather than owned buttons, and
-UI-free `yaml/`, `schema/`, `model/`, `geometry/`. API and rules:
+UI-free `yaml/`, `schema/`, `model/`, `geometry/`. Per-instance options
+(spec URL, unsaved-edits guard) come from `OptionsProvider`
+(`src/app/options.ts`), as the store comes from `StoreProvider`. API and rules:
 [`EMBEDDING.md`](EMBEDDING.md).
