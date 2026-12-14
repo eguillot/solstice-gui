@@ -54,7 +54,7 @@ Tick a box in the same PR that delivers it.
 - [x] Read numeric parameters from the scalar text as Solstice does
       (`strtod`/`strtol`, Q13; `src/yaml/numbers.ts`): `slices: 017` is 17,
       `0x1.8p1` is 3, quoted numbers count, `1_000` and `16.0` for an integer
-      are errors; `inf`/`nan` reported as not finite (Q14)
+      are errors; `inf` rejected like Solstice, `nan` too (stricter, Q14)
 - [x] Shared alias policy: a node or a field reached through `*alias` is
       read-only until the user chooses, per selection, **Edit all usages**
       (the form patches the anchored text; a note lists the anchors and

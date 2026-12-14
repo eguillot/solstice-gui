@@ -101,9 +101,15 @@ describe('parameters read like Solstice', () => {
       'cylinder: `height` must be a number',
     ]);
   });
-  it('reports inf and nan as not finite', () => {
+  // Q14: Solstice's bound check rejects inf; nan passes it, the tool rejects it anyway.
+  it('rejects inf, as the bound check of parse_real does', () => {
     expect(shape('{height: inf, radius: 1}').diagnostics.map((d) => d.message)).toEqual([
-      'cylinder: `height` = inf is not a finite number',
+      'cylinder: `height` = inf is not finite',
+    ]);
+  });
+  it('rejects nan, stricter than Solstice', () => {
+    expect(shape('{height: 1, radius: NaN}').diagnostics.map((d) => d.message)).toEqual([
+      'cylinder: `radius` = NaN is not a number (Solstice accepts it silently)',
     ]);
   });
 });

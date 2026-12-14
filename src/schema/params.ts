@@ -114,8 +114,17 @@ export function readParams(
         return undefined;
       }
       if (!Number.isFinite(v)) {
-        // TODO(verify): Q14 — Solstice parses inf/nan; whether its checks reject them.
-        err(`${what} = ${scalarText(at) ?? v} is not a finite number`, at, p.spec);
+        // Q14: `parse_real` only checks its bounds, all finite: Solstice rejects
+        // inf there but accepts nan silently. The tool rejects both on purpose:
+        // a NaN parameter can only produce garbage downstream.
+        const written = scalarText(at) ?? String(v);
+        err(
+          Number.isNaN(v)
+            ? `${what} = ${written} is not a number (Solstice accepts it silently)`
+            : `${what} = ${written} is not finite`,
+          at,
+          p.spec,
+        );
         return undefined;
       }
       return v;

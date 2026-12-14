@@ -41,14 +41,6 @@ read only the first document? The tool loads the first document and warns.
 Does Solstice resolve `<<:` merge keys or explicit tags (`!!float`)? libyaml
 does not implement merge keys; likely rejected as an unknown key.
 
-### Q14 — `inf` and `nan` as parameter values
-`strtod` reads `inf`, `infinity` and `nan`, and rsys `cstr_to_double` does not
-reject them (nor an overflow such as `1e999`). Does each `solparser` check
-then reject them? A `radius > 0` test passes for `inf` and fails for `nan`
-only if written that way round. The tool reports any non-finite value as an
-error (`TODO(verify): Q14` in `src/schema/params.ts`); a Solstice run on such a
-file would settle it.
-
 ## To report upstream (Méso-Star)
 
 Behaviours of Solstice that look like bugs, found while porting. The tool
@@ -121,3 +113,10 @@ diverges where noted in [format: divergences](solstice-format.md#divergences-bet
   subset (plain decimals the `yaml` library reads alike, integers without
   fraction or exponent). The tool reads parameters the same way
   (`src/yaml/numbers.ts`), never through the `yaml` library's typing.
+- **Q14 — `inf` and `nan` as parameter values** — `parse_real`
+  (`src/parser/solparser.c`) checks only `*dst < lower_bound || *dst >
+  upper_bound` after `cstr_to_double`, and its callers use finite bounds
+  (`±DBL_MAX` at the widest). So `inf` (and an overflow such as `1e999`) is
+  rejected, but `nan` passes both comparisons: Solstice accepts `radius: nan`
+  silently. [PARSER] The tool is deliberately stricter and reports `nan` as an
+  error too (a NaN parameter only produces garbage downstream).
