@@ -41,6 +41,14 @@ read only the first document? The tool loads the first document and warns.
 Does Solstice resolve `<<:` merge keys or explicit tags (`!!float`)? libyaml
 does not implement merge keys; likely rejected as an unknown key.
 
+### Q14 — `inf` and `nan` as parameter values
+`strtod` reads `inf`, `infinity` and `nan`, and rsys `cstr_to_double` does not
+reject them (nor an overflow such as `1e999`). Does each `solparser` check
+then reject them? A `radius > 0` test passes for `inf` and fails for `nan`
+only if written that way round. The tool reports any non-finite value as an
+error (`TODO(verify): Q14` in `src/schema/params.ts`); a Solstice run on such a
+file would settle it.
+
 ## To report upstream (Méso-Star)
 
 Behaviours of Solstice that look like bugs, found while porting. The tool
@@ -111,5 +119,5 @@ diverges where noted in [format: divergences](solstice-format.md#divergences-bet
   `inf`, `nan` are valid reals; `1_000` and `1:30` are not; `017` is the
   integer 17 and `1e3` or `1.0` are not integers. The forms accept a safe
   subset (plain decimals the `yaml` library reads alike, integers without
-  fraction or exponent). Open divergence: `readParams` reads existing files
-  through the `yaml` library (`017` → 15); see ROADMAP M3.
+  fraction or exponent). The tool reads parameters the same way
+  (`src/yaml/numbers.ts`), never through the `yaml` library's typing.

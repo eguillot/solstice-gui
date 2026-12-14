@@ -51,8 +51,10 @@ Tick a box in the same PR that delivers it.
       lint marks in place; cursor ⇄ selection; Undo/Redo in the toolbar and
       keys; edited marker (Export counts as a save), confirmation before
       discarding, warning on leave
-- [ ] Read numeric parameters from the scalar text as Solstice does
-      (`strtod`/`strtol`, Q13): today `slices: 017` shows as 15, Solstice uses 17
+- [x] Read numeric parameters from the scalar text as Solstice does
+      (`strtod`/`strtol`, Q13; `src/yaml/numbers.ts`): `slices: 017` is 17,
+      `0x1.8p1` is 3, quoted numbers count, `1_000` and `16.0` for an integer
+      are errors; `inf`/`nan` reported as not finite (Q14)
 - [x] Shared alias policy: a node or a field reached through `*alias` is
       read-only until the user chooses, per selection, **Edit all usages**
       (the form patches the anchored text; a note lists the anchors and

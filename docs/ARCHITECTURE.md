@@ -56,7 +56,7 @@ anchored text, then patch the copy).
 | Folder | Responsibility | Depends on |
 |---|---|---|
 | `src/io/` | Open file(s)/folder (picker, drag & drop, File System Access API when available, `webkitdirectory` fallback); resolve relative STL/PPM paths against a run folder standing for Solstice's CWD | — |
-| `src/yaml/` | Parse (YAML 1.1), node lookup by path/offset, alias index, text patches, export | `yaml` |
+| `src/yaml/` | Parse (YAML 1.1), node lookup by path/offset, alias index, numbers read from scalar text as Solstice does (`numbers.ts`), export | `yaml` |
 | `src/model/` | Read-only views over the Document: `outline.ts` (tree of every item, with source ranges and alias info), `locate.ts` (outline id → Document node, aliases and shared anchors on the way) and `scene.ts` (instantiated entities with local transforms and validated shape params and anchors). Both use the same ids | `yaml/`, `schema/`, `geometry/transform` |
 | `src/schema/` | Declarative parameter definitions (type, bounds, default, spec anchor) → validation + generated forms (`forms.ts`: sections per selected node; `fields.ts`: typed-text checks) | `model/` |
 | `src/geometry/` | Pure meshers per shape (params → positions/indices), 2D clip engine (`clip/`: polyclips, carved sheets on clipper2-ts, ADR 0005; D10 check on the solver grid when the display cap applies), transforms, pivot solver. **No React, no three.js scene objects** (typed arrays only) | — |

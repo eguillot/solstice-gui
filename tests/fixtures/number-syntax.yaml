@@ -1,0 +1,21 @@
+# Number spellings, read as Solstice reads them: the scalar text through
+# strtod (reals) and strtol base 10 (integers), only blanks after.
+# spec: solstice-format.md#yaml-dialect (Q13). A YAML 1.1 reader would see
+# 15 slices (octal 017) and a string for the hexadecimal float radius.
+- sun: {dni: 1e3}
+
+- entity:
+    name: tank
+    primary: 01
+    transform: {translation: ["2", +.5, -0], rotation: [0, 0, 9e1]}
+    geometry:
+      - material: {matte: {reflectivity: 1}}
+        cylinder: {height: 4., radius: 0x1.8p1, slices: 017, stacks: 2}
+
+- entity:
+    name: plate
+    primary: 0
+    geometry:
+      - material: {virtual: ""}
+        plane:
+          clip: [{operation: AND, vertices: [[-1, -1], [-1, 0x1], [1e0, 1], ["1", -1]]}]
