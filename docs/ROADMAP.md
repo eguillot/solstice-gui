@@ -19,7 +19,7 @@ Tick a box in the same PR that delivers it.
 
 ## M1 — Simple shapes
 - [x] `geometry/transform.ts` (Solstice convention, from the code) + tests
-- [ ] Confirm the transform convention with a Solstice run (OPEN_QUESTIONS Q1)
+- [x] Confirm the transform convention with a Solstice run (OPEN_QUESTIONS Q1)
 - [x] cuboid, cylinder, sphere meshers — ports of Star-3DUT (Q2 closed)
 - [x] Declarative schema for their parameters, with diagnostics and spec links
 - [x] STL loader (ASCII + binary), relative paths resolved from a run folder standing for Solstice's CWD (Q5)
