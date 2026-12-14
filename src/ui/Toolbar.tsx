@@ -1,5 +1,6 @@
 import { useRef, type ChangeEvent } from 'react';
 import type { InputFile } from '../app/store';
+import { useEditorOptions } from '../app/options';
 import { useAppStore } from '../app/storeContext';
 import { downloadText } from '../io/files';
 import { exportYaml } from '../yaml/load';
@@ -50,10 +51,11 @@ export function Toolbar({ focus, onFocus, compact }: ToolbarProps) {
   const redo = useAppStore((s) => s.redo);
   const edited = useAppStore((s) => s.edited);
   const markSaved = useAppStore((s) => s.markSaved);
+  const { guardUnsaved, toolbar } = useEditorOptions();
   const undoStep = history.undo.at(-1);
   const redoStep = history.redo.at(-1);
   const open = (files: InputFile[]) => {
-    if (confirmDiscard(edited)) void openFiles(files);
+    if (confirmDiscard(edited, guardUnsaved)) void openFiles(files);
   };
 
   const onPick = (e: ChangeEvent<HTMLInputElement>) => {
@@ -77,40 +79,46 @@ export function Toolbar({ focus, onFocus, compact }: ToolbarProps) {
           </button>
         ))}
       </span>
-      <button
-        type="button"
-        onClick={() => filesRef.current?.click()}
-        title="Open a YAML scene, with its STL files if any"
-      >
-        Open files…
-      </button>
-      <input
-        ref={filesRef}
-        type="file"
-        accept=".yaml,.yml,.stl,.ppm"
-        multiple
-        hidden
-        onChange={onPick}
-      />
-      <button
-        type="button"
-        onClick={() => folderRef.current?.click()}
-        title="Open a folder: the YAML scene and the STL files it references"
-      >
-        Open folder…
-      </button>
-      <input
-        ref={(el) => {
-          folderRef.current = el;
-          el?.setAttribute('webkitdirectory', '');
-        }}
-        type="file"
-        hidden
-        onChange={onPick}
-      />
-      <button type="button" onClick={() => open(EXAMPLE)}>
-        Load example
-      </button>
+      {toolbar.open && (
+        <>
+          <button
+            type="button"
+            onClick={() => filesRef.current?.click()}
+            title="Open a YAML scene, with its STL files if any"
+          >
+            Open files…
+          </button>
+          <input
+            ref={filesRef}
+            type="file"
+            accept=".yaml,.yml,.stl,.ppm"
+            multiple
+            hidden
+            onChange={onPick}
+          />
+          <button
+            type="button"
+            onClick={() => folderRef.current?.click()}
+            title="Open a folder: the YAML scene and the STL files it references"
+          >
+            Open folder…
+          </button>
+          <input
+            ref={(el) => {
+              folderRef.current = el;
+              el?.setAttribute('webkitdirectory', '');
+            }}
+            type="file"
+            hidden
+            onChange={onPick}
+          />
+        </>
+      )}
+      {toolbar.example && (
+        <button type="button" onClick={() => open(EXAMPLE)}>
+          Load example
+        </button>
+      )}
       <span className="sg-group" role="group" aria-label="History">
         <button
           type="button"
@@ -131,19 +139,21 @@ export function Toolbar({ focus, onFocus, compact }: ToolbarProps) {
           ↷
         </button>
       </span>
-      <button
-        type="button"
-        disabled={!file}
-        onClick={() => {
-          if (!file) return;
-          downloadText(file.name, exportYaml(file.yaml));
-          // An export is the save of a browser app: the text becomes the baseline.
-          markSaved();
-        }}
-        title="Download the YAML: the original text with your edits, nothing else changed. Counts as a save."
-      >
-        Export
-      </button>
+      {toolbar.export && (
+        <button
+          type="button"
+          disabled={!file}
+          onClick={() => {
+            if (!file) return;
+            downloadText(file.name, exportYaml(file.yaml));
+            // An export is the save of a browser app: the text becomes the baseline.
+            markSaved();
+          }}
+          title="Download the YAML: the original text with your edits, nothing else changed. Counts as a save."
+        >
+          Export
+        </button>
+      )}
       <span className="sg-toolbar__file">
         {candidates.length > 1 && file ? (
           <select

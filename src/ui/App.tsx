@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useRef, useState, type DragEvent } from 'react';
+import { useEditorOptions } from '../app/options';
 import { useAppStore } from '../app/storeContext';
 import { DiagnosticsBar } from './DiagnosticsBar';
 import { effectiveFocus, useLayoutSize, type Focus } from './layout';
@@ -27,7 +28,9 @@ export function App() {
   const undo = useAppStore((s) => s.undo);
   const redo = useAppStore((s) => s.redo);
   const [tab, setTab] = useState<RightTab>('properties');
-  useUnsavedWarning(edited.size > 0);
+  const { guardUnsaved, toolbar } = useEditorOptions();
+  const canDrop = toolbar.open;
+  useUnsavedWarning(edited.size > 0, guardUnsaved);
   const [dragging, setDragging] = useState(false);
   const [focus, setFocus] = useState<Focus>('both');
   const ref = useRef<HTMLDivElement>(null);
@@ -40,23 +43,28 @@ export function App() {
       e.preventDefault();
       setDragging(false);
       const dropped = Array.from(e.dataTransfer.files).map((f) => ({ path: f.name, blob: f }));
-      if (dropped.length > 0 && confirmDiscard(edited)) await openFiles(dropped);
+      if (dropped.length > 0 && confirmDiscard(edited, guardUnsaved)) await openFiles(dropped);
     },
-    [openFiles, edited],
+    [openFiles, edited, guardUnsaved],
   );
 
   return (
     <div
       ref={ref}
       className={`solstice-gui sg-app sg-app--${size} sg-app--focus-${shown}${dragging ? ' sg-app--dragging' : ''}`}
-      onDragOver={(e) => {
-        e.preventDefault();
-        setDragging(true);
-      }}
+      // Dropping files opens them: only where the host lets the editor open files.
+      onDragOver={
+        canDrop
+          ? (e) => {
+              e.preventDefault();
+              setDragging(true);
+            }
+          : undefined
+      }
       onDragLeave={(e) => {
         if (e.currentTarget === e.target) setDragging(false);
       }}
-      onDrop={(e) => void onDrop(e)}
+      onDrop={canDrop ? (e) => void onDrop(e) : undefined}
       onKeyDown={(e) => {
         // Undo/redo anywhere but in a text field (the YAML pane has its own keys).
         // Form fields map these keys to the store themselves (ParamForm).
@@ -72,10 +80,17 @@ export function App() {
         <h2>Scene</h2>
         {file ? (
           <OutlineTree nodes={file.outline} />
-        ) : (
+        ) : toolbar.open || toolbar.example ? (
           <p className="sg-hint">
-            Open or drop a Solstice .yaml file (with its STL files), or click <em>Load example</em>.
+            {toolbar.open && 'Open or drop a Solstice .yaml file (with its STL files). '}
+            {toolbar.example && (
+              <>
+                Click <em>Load example</em> for a demo scene.
+              </>
+            )}
           </p>
+        ) : (
+          <p className="sg-hint">No file loaded.</p>
         )}
       </aside>
       <main className="sg-viewport">

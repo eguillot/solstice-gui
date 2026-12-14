@@ -13,7 +13,10 @@ of the file byte-for-byte intact. The host keeps the project (files,
 storage, runs); the editor reads the scene and the assets the host gives it
 and reports changes back.
 
-## API (proposed)
+## API
+
+`mount()` ✅ (`src/app/mount.tsx`, types included); the package that exports it
+(library build) is to do, so the import lines are still proposed.
 
 ```js
 import { mount } from 'solstice-gui';      // ES module, React bundled inside
@@ -23,22 +26,40 @@ const editor = mount(element, {
   yaml: { path: 'scene.yaml', text },      // the file to edit
   assets,                                  // see "Assets"
   runDir: '',                              // project root: see "Run folder"
-  panes: { tree: true, properties: true, view3d: true, yaml: true },
-  toolbar: { open: false, example: false, export: false },
+  panes: { tree: true, properties: true, view3d: true, yaml: true }, // proposed, not yet
+  toolbar: { open: false, example: false, export: false }, // the default
   specUrl: 'https://github.com/eguillot/solstice-gui/blob/main/docs/solstice-format.md',
-  onChange({ path, text, patches }) {},    // after every edit (M3)
-  onSelect({ path, kind, name }) {},       // outline / 3D selection
-  onDiagnostics(diagnostics) {},           // parse, schema and mesh diagnostics
+  guardUnsaved: false,                     // no window.confirm / beforeunload
+  onChange({ path, text, patches }) {},    // after every edit, undo, redo (not setYaml)
+  onSelect({ id, kind, name }) {},         // outline / 3D / YAML selection; id: usage path
+  onDiagnostics(diagnostics) {},           // parse, schema, STL and mesh diagnostics, on change
 });
 
-editor.setYaml({ path, text });            // replace the file (keeps the store)
-editor.setAssets(assets);                  // STL/PPM changed in the project
-editor.getText();                          // current YAML text
-editor.select(path);                       // reveal a node, e.g. from a solver error
+await editor.ready;                        // the `yaml` above is shown, its STLs read
+await editor.setYaml({ path, text }, assets?); // another file: edits and history dropped
+await editor.setAssets(assets);            // STL/PPM changed: text, history, selection kept
+editor.getText();                          // current YAML text (null when none)
+editor.select(id);                         // reveal a node by usage path, e.g. from a solver error
+editor.markSaved();                        // the host saved: clears the unsaved mark
 editor.unmount();                          // frees React, WebGL and caches
 ```
 
-The standalone app is `mount(document.getElementById('root'), { toolbar: all })`.
+`patches` holds one patch, `{ start, end, insert }` over the smallest span
+that differs from the previous text (UTF-16 offsets). Options are read once,
+at `mount`. `onChange` follows the store's `editCount`, bumped by edits,
+undo and redo only, so an edit made while STL files are still loading is
+reported too. After `unmount()` the handle does nothing, but `ready` and a
+pending `setYaml` or `setAssets` still settle. The standalone app is
+`mount(document.getElementById('root'), { toolbar: ALL_BUTTONS })` (`src/main.tsx`).
+
+### Spec links
+Diagnostics and forms link to `docs/solstice-format.md` at `specUrl#anchor`.
+The default points at this repository's `main`, so an embedded editor would
+link to the latest spec, not to the one of the version it bundles. A host
+should pass a URL pinned to that version, e.g.
+`https://github.com/eguillot/solstice-gui/blob/<tag or commit>/docs/solstice-format.md`,
+or the URL of a copy it serves itself (offline use). The library build
+(next roadmap item) will pin the default to the commit it is built from.
 
 ### Assets
 The editor asks for files by path, relative to the project root, once
@@ -89,12 +110,12 @@ the node.
 ## Rules the editor follows
 | # | Rule | Why | State |
 | - | ---- | --- | ----- |
-| 1 | `mount(element, options)` is the only entry point; React is internal | the host is vanilla JS | to do (M3) |
+| 1 | `mount(element, options)` is the only entry point; React is internal | the host is vanilla JS | ✅ (`src/app/mount.tsx`; `src/main.tsx` uses it; tests in `tests/mount.test.tsx`) |
 | 2 | One store per instance, passed by React context; no module-level state | two editors on a page, clean unmount | ✅ (`createAppStore`, `StoreProvider`). Shared on purpose, no editor state: the quadric mesh cache (a memo of a pure function), the anchor marker geometry and materials and a scratch vector (`SceneContent.tsx`; each WebGL renderer keeps its own GPU buffers) |
-| 3 | I/O through options and callbacks; Open/Example/Export buttons optional | the host owns files and storage | to do (M3) |
+| 3 | I/O through options and callbacks; Open/Example/Export buttons optional | the host owns files and storage | ✅ (`yaml`, `assets`, `runDir`, the callbacks; `toolbar` buttons off by default, drag and drop with `open`). `panes` to do |
 | 4 | `src/yaml`, `src/schema`, `src/model`, `src/geometry` import no React, DOM or three.js scene object | reuse in a Worker or the host | ✅ (rule 3 of AGENTS.md) |
 | 5 | CSS scoped under `.solstice-gui`, classes prefixed `sg-`; theme through `--sg-*` custom properties | no leak into the host page, no clash with its classes (solstice-web has `.panel`, `.muted`…) | ✅ (`src/ui/app.css`, checked by `tests/css-scope.test.ts`; page rules in `standalone.css`) |
-| 6 | No fixed URL, no global (`window`, `localStorage`, `location`) unless opted in | several hosts, offline use | partial: spec URL hard-coded |
+| 6 | No fixed URL, no global (`window`, `localStorage`, `location`) unless opted in | several hosts, offline use | ✅ for the spec URL (`specUrl`, default: this repository's `docs/solstice-format.md`) and the unsaved-edits guard (`guardUnsaved`, default on: `window.confirm` before discarding, `beforeunload` warning); both in `src/app/options.ts`, one `OptionsProvider` per instance |
 | 7 | Sizes from the container, not the viewport | the editor is a pane of the host | ✅ (`src/ui/layout.ts`, PR #14) |
 
 ### Theme
@@ -130,9 +151,15 @@ bare controls.
 The editor keeps edits in memory while its files stay open (`edited` in the
 store, ADR 0007). The standalone app asks with `window.confirm` before
 opening other files, and warns on leaving the page. Embedded, the host owns
-the files: `mount` will report `edited` through `onChange` and take a
-`confirmDiscard` option, so solstice-web can use its own dialog and its
-IndexedDB saving instead. To do with `mount` (M3).
+the files: `mount` reports every change through `onChange`, and
+`guardUnsaved: false` turns both browser prompts off, so solstice-web can use
+its own dialog and its IndexedDB saving instead; `markSaved()` clears the
+editor's unsaved mark (●) once the host has saved. ✅
+
+`guardUnsaved` defaults to `true` for embedded editors too: a host that does
+not turn it off gets the browser's `beforeunload` prompt on its own page
+while the scene has unsaved edits. It is the safe default (no edit lost
+silently); solstice-web, which saves itself, passes `false`.
 
 ## Points to agree with solstice-web
 - **YAML text editor.** solstice-web has CodeMirror 6 (its ADR 0009);

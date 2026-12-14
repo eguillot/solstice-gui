@@ -1,0 +1,178 @@
+// @vitest-environment jsdom
+import { act, fireEvent, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { mount, type EditorHandle } from '../src/app/mount';
+
+// ADR 0006 rules 1 and 3 — mount() is the entry point; I/O through options and callbacks.
+
+// The 3D view needs WebGL, absent from jsdom; it is covered by the e2e tests.
+vi.mock('../src/ui/Viewport', () => ({ Viewport: () => null }));
+// The layout follows the container's size (useLayoutSize); jsdom has no ResizeObserver.
+vi.stubGlobal(
+  'ResizeObserver',
+  class {
+    observe() {}
+    disconnect() {}
+  },
+);
+// The outline scrolls the revealed node into view; jsdom does no layout.
+Element.prototype.scrollIntoView = () => {};
+
+const SCENE = '- entity: {name: box, primary: 0, geometry: [{cuboid: {size: [1, 1, 1]}}]}\n';
+const STL = new TextEncoder().encode(
+  'solid t\nfacet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex 1 0 0\nvertex 0 1 0\n' +
+    'endloop\nendfacet\nendsolid t\n',
+);
+const handles: EditorHandle[] = [];
+const host = () => {
+  const el = document.createElement('div');
+  document.body.append(el);
+  return el;
+};
+const open = async (...args: Parameters<typeof mount>) => {
+  const h = mount(...args);
+  handles.push(h);
+  await act(() => h.ready);
+  return h;
+};
+
+afterEach(() => {
+  act(() => handles.splice(0).forEach((h) => h.unmount()));
+  document.body.innerHTML = '';
+});
+
+describe('mount', () => {
+  it('shows the given YAML and returns its text untouched', async () => {
+    const el = host();
+    const h = await open(el, { yaml: { path: 'scene.yaml', text: SCENE } });
+    expect(h.getText()).toBe(SCENE);
+    expect(el.querySelector('.solstice-gui')).not.toBeNull();
+    expect(el.textContent).toContain('box');
+  });
+
+  it('hides the file buttons unless asked', async () => {
+    const plain = host();
+    await open(plain);
+    expect(plain.textContent).not.toContain('Open files');
+    expect(plain.textContent).not.toContain('Load example');
+    expect(plain.textContent).not.toContain('Export');
+    const full = host();
+    await open(full, { toolbar: { open: true, example: true, export: true } });
+    expect(full.textContent).toContain('Open files');
+    expect(full.textContent).toContain('Load example');
+    expect(full.textContent).toContain('Export');
+  });
+
+  it('reports edits, not loads, through onChange', async () => {
+    const onChange = vi.fn();
+    const el = host();
+    const h = await open(el, { yaml: { path: 'a.yaml', text: SCENE }, onChange });
+    await act(() => h.setYaml({ path: 'a.yaml', text: SCENE.replace('box', 'cube') }));
+    expect(onChange).not.toHaveBeenCalled();
+    // A form edit: the cuboid's size x.
+    act(() => h.select('0/entity/geometry/0'));
+    const sizeX = within(el).getByLabelText('size x');
+    fireEvent.change(sizeX, { target: { value: '2' } });
+    const text = SCENE.replace('box', 'cube').replace('[1, 1, 1]', '[2, 1, 1]');
+    const at = text.indexOf('[2, 1, 1]') + 1;
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith({
+      path: 'a.yaml',
+      text,
+      patches: [{ start: at, end: at + 1, insert: '2' }],
+    });
+    fireEvent.keyDown(sizeX, { key: 'z', ctrlKey: true });
+    expect(onChange).toHaveBeenCalledTimes(2);
+    expect(h.getText()).toBe(SCENE.replace('box', 'cube'));
+  });
+
+  it('reports an edit made while STL files are still loading', async () => {
+    // The STL is read only once `release` is called: the load stays pending.
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const slow = new Blob([STL]);
+    const read = slow.arrayBuffer.bind(slow);
+    slow.arrayBuffer = () => gate.then(read);
+    const text =
+      '- entity: {name: box, primary: 0, geometry: [{cuboid: {size: [1, 1, 1]}}]}\n' +
+      '- entity: {name: m, primary: 0, geometry: [{stl: {path: t.stl}}]}\n';
+    const onChange = vi.fn();
+    const el = host();
+    const h = mount(el, { yaml: { path: 's.yaml', text }, assets: { 't.stl': slow }, onChange });
+    handles.push(h);
+    await act(async () => {
+      await vi.waitFor(() => expect(h.getText()).toBe(text));
+    });
+    act(() => h.select('0/entity/geometry/0'));
+    fireEvent.change(within(el).getByLabelText('size x'), { target: { value: '2' } });
+    expect(h.getText()).toContain('[2, 1, 1]');
+    expect(onChange).toHaveBeenCalledTimes(1);
+    release();
+    await act(() => h.ready);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange.mock.calls[0]?.[0]).toMatchObject({ text: h.getText() });
+  });
+
+  it('selects by usage path and reports it', async () => {
+    const onSelect = vi.fn();
+    const h = await open(host(), { yaml: { path: 'a.yaml', text: SCENE }, onSelect });
+    act(() => h.select('0/entity'));
+    expect(onSelect).toHaveBeenLastCalledWith({ id: '0/entity', kind: 'entity', name: 'box' });
+    act(() => h.select(null));
+    expect(onSelect).toHaveBeenLastCalledWith({ id: null });
+  });
+
+  it('reports diagnostics when they change', async () => {
+    const onDiagnostics = vi.fn();
+    const h = await open(host(), {
+      yaml: { path: 'a.yaml', text: SCENE.replace('{size: [1, 1, 1]}', '{}') },
+      onDiagnostics,
+    });
+    expect(onDiagnostics).toHaveBeenCalledTimes(1);
+    expect(onDiagnostics.mock.calls[0]?.[0]).toEqual([
+      expect.objectContaining({ severity: 'error', spec: 'cuboid' }),
+    ]);
+    await act(() => h.setYaml({ path: 'a.yaml', text: SCENE }));
+    expect(onDiagnostics).toHaveBeenLastCalledWith([]);
+  });
+
+  it('resolves STL files from the assets, and from new assets', async () => {
+    const yaml = '- entity: {name: m, primary: 0, geometry: [{stl: {path: mesh.stl}}]}\n';
+    const onDiagnostics = vi.fn();
+    const h = await open(host(), { yaml: { path: 'p/s.yaml', text: yaml }, onDiagnostics });
+    expect(onDiagnostics).toHaveBeenLastCalledWith([
+      expect.objectContaining({ message: expect.stringMatching(/STL not found/) }),
+    ]);
+    await act(() => h.setAssets({ 'p/mesh.stl': STL }));
+    expect(onDiagnostics).toHaveBeenLastCalledWith([]);
+    expect(h.getText()).toBe(yaml);
+  });
+
+  it('resolves from the given run folder, kept across setYaml', async () => {
+    const assets = { 'meshes/m.stl': STL };
+    const yaml = '- entity: {name: m, primary: 0, geometry: [{stl: {path: meshes/m.stl}}]}\n';
+    const onDiagnostics = vi.fn();
+    const h = await open(host(), {
+      yaml: { path: 'scenes/a.yaml', text: yaml },
+      assets,
+      runDir: '',
+      onDiagnostics,
+    });
+    expect(onDiagnostics.mock.calls.flat()).toEqual([]);
+    await act(() => h.setYaml({ path: 'scenes/deep/b.yaml', text: yaml }));
+    expect(onDiagnostics.mock.calls.flat()).toEqual([]);
+  });
+
+  it('keeps two editors independent and leaves nothing on unmount', async () => {
+    const a = host();
+    const b = host();
+    const ha = await open(a, { yaml: { path: 'a.yaml', text: SCENE } });
+    const hb = await open(b, { yaml: { path: 'b.yaml', text: SCENE.replace('box', 'other') } });
+    expect(a.textContent).toContain('box');
+    expect(b.textContent).toContain('other');
+    act(() => ha.unmount());
+    expect(a.innerHTML).toBe('');
+    expect(hb.getText()).toContain('other');
+    act(() => ha.select('0/entity')); // no-op after unmount
+  });
+});

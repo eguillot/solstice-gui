@@ -6,7 +6,7 @@ import { arity, checkField } from '../schema/fields';
 import type { FormSection } from '../schema/forms';
 import type { ParamSpec } from '../schema/params';
 import { historyKey } from './keys';
-import { specLink } from './spec';
+import { useSpecLink } from './spec';
 
 const AXES = ['x', 'y', 'z'];
 
@@ -45,6 +45,7 @@ interface FieldProps {
  * invalid one only shows why, and the YAML keeps the last valid value.
  */
 function Field({ owner, section, name, spec, locked, policy }: FieldProps) {
+  const specLink = useSpecLink();
   const store = useAppStoreApi();
   const path = [...section.prefix, name];
   const state: FieldState = readField(section.base, path, spec, policy.shared);
@@ -199,6 +200,7 @@ export function ParamForm({
   locked?: string;
   policy: AliasPolicy;
 }) {
+  const specLink = useSpecLink();
   // Re-render on every text change: fields read their state from the current Document.
   useAppStore((s) => s.file);
   return (

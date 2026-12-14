@@ -1,5 +1,7 @@
-/** Online copy of docs/solstice-format.md, the reference every rule cites. */
-export const SPEC_URL =
-  'https://github.com/eguillot/solstice-gui/blob/main/docs/solstice-format.md';
+import { specHref, useEditorOptions } from '../app/options';
 
-export const specLink = (anchor: string): string => `${SPEC_URL}#${anchor}`;
+/** Link to `anchor` in docs/solstice-format.md, at the editor's `specUrl` (ADR 0006). */
+export function useSpecLink(): (anchor: string) => string {
+  const { specUrl } = useEditorOptions();
+  return (anchor) => specHref(specUrl, anchor);
+}

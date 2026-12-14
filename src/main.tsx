@@ -1,16 +1,9 @@
-import { StrictMode } from 'react';
-import { createRoot } from 'react-dom/client';
-import { StoreProvider } from './app/StoreProvider';
-import { App } from './ui/App';
+import { mount } from './app/mount';
+import { ALL_BUTTONS } from './app/options';
 import './ui/app.css';
 import './ui/standalone.css';
 
+// The standalone app is the embedded editor with its file buttons on (ADR 0006).
 const root = document.getElementById('root');
 if (!root) throw new Error('#root element missing');
-createRoot(root).render(
-  <StrictMode>
-    <StoreProvider>
-      <App />
-    </StoreProvider>
-  </StrictMode>,
-);
+mount(root, { toolbar: ALL_BUTTONS });
