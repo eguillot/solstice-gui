@@ -50,6 +50,14 @@ read only the first document? The tool loads the first document and warns.
 Does Solstice resolve `<<:` merge keys or explicit tags (`!!float`)? libyaml
 does not implement merge keys; likely rejected as an unknown key.
 
+### Q13 — Number syntax accepted by the parser
+Which number spellings does `solparser` accept, and how does it read them
+(`strtod`/`strtol` on the libyaml scalar text?): `017`, `0x10`, `1_000`,
+`1e3` for an integer, `.5`, `5.`? The `yaml` library reads some of them as
+YAML 1.1 octal, hexadecimal or sexagesimal. Until confirmed, the forms accept
+only plain decimals that both readers agree on, and integers without fraction
+or exponent (`src/schema/fields.ts`).
+
 ## To report upstream (Méso-Star)
 
 Behaviours of Solstice that look like bugs, found while porting. The tool

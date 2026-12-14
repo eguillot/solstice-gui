@@ -202,7 +202,11 @@ export function YamlEditor() {
     const unsubscribe = store.subscribe((state, previous) => {
       // A new selection with the same text comes from outside the pane; one
       // that changes with the text is the edit's mapping of the same node.
-      if (state.selection !== previous.selection && state.file === previous.file) {
+      // A click on the tree reveals even an unchanged selection.
+      if (
+        (state.selection !== previous.selection && state.file === previous.file) ||
+        state.revealTick !== previous.revealTick
+      ) {
         toReveal = state.selection !== null;
       }
       schedule();

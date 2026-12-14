@@ -22,6 +22,8 @@ export interface ParamSpec {
   min?: Bound;
   max?: Bound;
   default?: number | string | readonly number[];
+  /** Form placeholder for a default that is not a constant (e.g. `slices / 2`, `auto`). */
+  defaultText?: string;
   /** Anchor in docs/solstice-format.md. */
   spec: string;
 }
@@ -35,13 +37,13 @@ export interface ReadResult {
   diagnostics: Diagnostic[];
 }
 
-function interval(p: ParamSpec): string {
+export function interval(p: ParamSpec): string {
   const lo = p.min ? `${p.min.open ? ']' : '['}${p.min.value}` : '(-INF';
   const hi = p.max ? `${p.max.value}${p.max.open ? '[' : ']'}` : 'INF)';
   return `${lo}, ${hi}`;
 }
 
-function inBounds(p: ParamSpec, v: number): boolean {
+export function inBounds(p: ParamSpec, v: number): boolean {
   if (p.min && (p.min.open ? v <= p.min.value : v < p.min.value)) return false;
   if (p.max && (p.max.open ? v >= p.max.value : v > p.max.value)) return false;
   return true;

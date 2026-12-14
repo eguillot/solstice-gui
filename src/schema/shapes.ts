@@ -29,7 +29,13 @@ export const CYLINDER: ParamSchema = {
 export const SPHERE: ParamSchema = {
   radius: { type: 'real', required: true, min: POSITIVE, spec: 'sphere' },
   slices: { type: 'int', min: { value: 4 }, max: { value: 4096 }, default: 16, spec: 'sphere' },
-  stacks: { type: 'int', min: { value: 2 }, max: { value: 4096 }, spec: 'sphere' },
+  stacks: {
+    type: 'int',
+    min: { value: 2 },
+    max: { value: 4096 },
+    defaultText: 'slices / 2',
+    spec: 'sphere',
+  },
 };
 
 /** spec: solstice-format.md#stl */
@@ -37,7 +43,12 @@ export const STL: ParamSchema = {
   path: { type: 'string', required: true, spec: 'stl' },
 };
 
-const QUADRIC_SLICES = { type: 'int', min: { value: 4 }, max: { value: 4096 } } as const;
+const QUADRIC_SLICES = {
+  type: 'int',
+  min: { value: 4 },
+  max: { value: 4096 },
+  defaultText: 'auto',
+} as const;
 const CLIP = { type: 'external', required: true, spec: 'clip' } as const;
 
 /** spec: solstice-format.md#plane */

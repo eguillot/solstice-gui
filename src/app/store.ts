@@ -66,6 +66,13 @@ export interface AppState {
   setRunDir: (dir: string) => Promise<void>;
   select: (id: string | null) => void;
   /**
+   * Counter bumped by `reveal`: views showing the source (YAML pane) bring
+   * the selected node into view when it changes, even if the selection did not.
+   */
+  revealTick: number;
+  /** Select `id` and ask the source views to show it (a click on the tree). */
+  reveal: (id: string) => void;
+  /**
    * Undo/redo history of the open file (ADR 0007). Kept per file while the
    * files stay open: switching scenes and back restores text and history.
    */
@@ -223,6 +230,7 @@ export function createAppStore(): AppStore {
       folders: [],
       runDirPinned: false,
       selection: null,
+      revealTick: 0,
       history: EMPTY_HISTORY,
       edited: new Set(),
       openFiles: async (files, prefer) => {
@@ -250,6 +258,7 @@ export function createAppStore(): AppStore {
         await loadStl(gen, file.assets, pending);
       },
       select: (id) => set({ selection: id }),
+      reveal: (id) => set((s) => ({ selection: id, revealTick: s.revealTick + 1 })),
       edit: (patches, options) => {
         const file = get().file;
         if (!file) return;

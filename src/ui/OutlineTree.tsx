@@ -19,7 +19,7 @@ const ICONS: Record<OutlineKind, string> = {
 
 function Item({ node }: { node: OutlineNode }) {
   const selected = useAppStore((s) => s.selection === node.id);
-  const select = useAppStore((s) => s.select);
+  const reveal = useAppStore((s) => s.reveal);
   const ref = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     if (selected) ref.current?.scrollIntoView({ block: 'nearest' });
@@ -30,7 +30,7 @@ function Item({ node }: { node: OutlineNode }) {
       className={`sg-tree__label${selected ? ' sg-tree__label--selected' : ''}`}
       onClick={(e) => {
         e.preventDefault();
-        select(node.id);
+        reveal(node.id);
       }}
       data-kind={node.kind}
     >

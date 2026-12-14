@@ -36,7 +36,15 @@ Tick a box in the same PR that delivers it.
 - [x] Anchors displayed and selectable
 
 ## M3 — Editing
-- [ ] Declarative schema → validated forms
+- [x] Declarative schema → validated forms (Properties tab): entity and
+      object transforms, cuboid, cylinder, sphere, stl path, quadric
+      `slices`, hyperbol `focals`; validated as typed with the schema bounds
+      and spec links; each keystroke is a text patch of the changed scalar (a
+      missing key is inserted in the local style), one undo step per field;
+      read-only through an alias until the alias policy; a click on the
+      selected tree node shows it again in the YAML pane
+- [ ] Forms for structured parameters: clips, materials, sun, pivots, anchors,
+      names; removing an optional key (back to its default)
 - [x] Text patches and one undo/redo history in the store (ADR 0007); Undo/Redo controls come with the YAML pane
 - [x] Synchronised YAML editor (CodeMirror 6, ADR 0007): YAML tab next to
       Properties; typing re-derives the tree, properties, 3D and diagnostics;
