@@ -111,5 +111,12 @@ diverges where noted in [format: divergences](solstice-format.md#divergences-bet
   `inf`, `nan` are valid reals; `1_000` and `1:30` are not; `017` is the
   integer 17 and `1e3` or `1.0` are not integers. The forms accept a safe
   subset (plain decimals the `yaml` library reads alike, integers without
-  fraction or exponent). Open divergence: `readParams` reads existing files
-  through the `yaml` library (`017` → 15); see ROADMAP M3.
+  fraction or exponent). The tool reads parameters the same way
+  (`src/yaml/numbers.ts`), never through the `yaml` library's typing.
+- **Q14 — `inf` and `nan` as parameter values** — `parse_real`
+  (`src/parser/solparser.c`) checks only `*dst < lower_bound || *dst >
+  upper_bound` after `cstr_to_double`, and its callers use finite bounds
+  (`±DBL_MAX` at the widest). So `inf` (and an overflow such as `1e999`) is
+  rejected, but `nan` passes both comparisons: Solstice accepts `radius: nan`
+  silently. [PARSER] The tool is deliberately stricter and reports `nan` as an
+  error too (a NaN parameter only produces garbage downstream).

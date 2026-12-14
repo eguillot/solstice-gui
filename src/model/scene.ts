@@ -4,7 +4,8 @@ import { readAnchors } from '../schema/anchor';
 import { asMap, readParams, type ParamValues } from '../schema/params';
 import { isSupportedShape, readShapeParams, type SupportedShape } from '../schema/shapes';
 import { TRANSFORM } from '../schema/transform';
-import { deref, getScalar, getText, getValue, keysOf } from '../yaml/nodes';
+import { deref, getText, getValue, keysOf } from '../yaml/nodes';
+import { integerOf } from '../yaml/numbers';
 import type { Polyclip } from '../geometry/clip/polyclip';
 import type { Diagnostic } from '../yaml/types';
 import { MATERIAL_KEYS, SHAPE_KEYS } from './outline';
@@ -124,7 +125,7 @@ class SceneBuilder {
         id,
         name,
         transform: this.transform(node, `entity ${name}`),
-        primary: getScalar(this.doc, node, 'primary') === 1,
+        primary: integerOf(deref(this.doc, getValue(node, 'primary')).node) === 1,
         objects: [],
         anchors: [],
         children: [],

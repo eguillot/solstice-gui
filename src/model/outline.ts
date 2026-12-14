@@ -4,13 +4,13 @@ import {
   anchorOf,
   brief,
   deref,
-  getScalar,
   getText,
   getValue,
   keysOf,
   nodeRange,
   spanRange,
 } from '../yaml/nodes';
+import { integerOf } from '../yaml/numbers';
 import type { Range } from '../yaml/types';
 
 /**
@@ -163,7 +163,7 @@ class Builder {
       const name = getText(this.doc, node, 'name');
       const out = this.base(id, kind, name === undefined ? '(unnamed)' : String(name), raw);
       const details: string[] = [];
-      if (getScalar(this.doc, node, 'primary') === 1) details.push('primary');
+      if (integerOf(deref(this.doc, getValue(node, 'primary')).node) === 1) details.push('primary');
 
       const geometry = getValue(node, 'geometry');
       if (geometry !== undefined) out.children.push(this.geometry(geometry, `${id}/geometry`));
@@ -265,8 +265,9 @@ class Builder {
   private sunSummary(raw: unknown): string {
     const { node } = deref(this.doc, raw);
     if (!isMap(node)) return '';
-    const dni = getScalar(this.doc, node, 'dni');
-    const parts = [dni === undefined ? 'dni missing' : `dni ${String(dni)}`];
+    // As written: Solstice reads the text (Q13), not the YAML 1.1 value.
+    const dni = getText(this.doc, node, 'dni');
+    const parts = [dni === undefined ? 'dni missing' : `dni ${dni}`];
     const shape = keysOf(node).find((k) => ['pillbox', 'gaussian', 'buie'].includes(k));
     parts.push(shape ?? 'point source');
     return parts.join(', ');

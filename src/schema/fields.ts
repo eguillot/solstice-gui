@@ -7,10 +7,11 @@ import { inBounds, interval, type ParamSpec } from './params';
  * plus one of the tool's own: only plain decimal numbers are accepted.
  *
  * libyaml hands Solstice the scalar's text, read with `strtod` (reals) or
- * `strtol` base 10 (integers), only blanks allowed after (Q13, resolved),
- * while the `yaml` library (YAML 1.1) reads `017` as octal 15, `1:30` as
- * sexagesimal 90 or `1_000` as 1000. Accepting only text that both read
- * alike, a subset of what Solstice accepts, keeps them in agreement.
+ * `strtol` base 10 (integers), only blanks allowed after (Q13; the viewer
+ * reads files the same way, `yaml/numbers.ts`). A YAML 1.1 reader such as
+ * the `yaml` library reads `017` as octal 15, `1:30` as sexagesimal 90 or
+ * `1_000` as 1000. The forms write only text that both read alike, a subset
+ * of what Solstice accepts, so that other YAML tools agree on the file.
  */
 const DECIMAL = /^[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?$/;
 

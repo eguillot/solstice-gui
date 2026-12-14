@@ -5,6 +5,7 @@ import {
   type Polyclip,
   type Vec2,
 } from '../geometry/clip/polyclip';
+import { realOf } from '../yaml/numbers';
 import { deref, getValue, keysOf, nodeRange } from '../yaml/nodes';
 import type { Diagnostic } from '../yaml/types';
 import { asMap, readParams, type ParamSchema } from './params';
@@ -121,14 +122,9 @@ function readVertices(
   for (const it of node.items) {
     const { node: v } = deref(doc, it);
     const xy = isSeq(v) ? v.items.map((c) => deref(doc, c).node) : [];
-    const [x, y] = xy.map((c) => (isScalar(c) ? c.value : undefined));
-    if (
-      xy.length !== 2 ||
-      typeof x !== 'number' ||
-      typeof y !== 'number' ||
-      !isFinite(x) ||
-      !isFinite(y)
-    ) {
+    // Read from the scalar text as Solstice does (strtod, Q13).
+    const [x, y] = xy.map((c) => (isScalar(c) ? realOf(c) : undefined));
+    if (xy.length !== 2 || x === undefined || y === undefined || !isFinite(x) || !isFinite(y)) {
       err('each vertex must be a list of 2 numbers', v ?? it);
       return undefined;
     }
