@@ -41,7 +41,8 @@ Tick a box in the same PR that delivers it.
 - [x] Synchronised YAML editor (CodeMirror 6, ADR 0007): YAML tab next to
       Properties; typing re-derives the tree, properties, 3D and diagnostics;
       lint marks in place; cursor ⇄ selection; Undo/Redo in the toolbar and
-      keys; edited marker, confirmation before discarding, warning on leave
+      keys; edited marker (Export counts as a save), confirmation before
+      discarding, warning on leave
 - [ ] Shared alias policy (edit for all / duplicate locally)
 - [ ] Full diagnostics with source positions and spec links
 

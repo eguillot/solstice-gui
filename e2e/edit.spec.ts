@@ -52,11 +52,17 @@ test('types in the YAML pane, updates the scene, undoes and exports', async ({ p
   expect(readFileSync(path, 'utf8')).toBe(
     EXAMPLE.replace('name: control_room', 'name: control_room_2'),
   );
+  // The export counts as a save.
+  await expect(page.locator('.sg-toolbar__edited')).toHaveCount(0);
 
-  // Opening other files asks before dropping the edit.
+  // Opening other files asks before dropping an unsaved edit.
+  await page.locator('.cm-line', { hasText: 'name: control_room_2' }).click();
+  await page.keyboard.press('End');
+  await page.keyboard.type('3');
+  await expect(page.locator('.sg-toolbar__edited')).toBeVisible();
   page.once('dialog', (d) => void d.dismiss());
   await page.getByRole('button', { name: 'Load example' }).click();
-  await expect(tree.locator('.sg-tree__label', { hasText: 'control_room_2' })).toBeVisible();
+  await expect(tree.locator('.sg-tree__label', { hasText: 'control_room_23' })).toBeVisible();
 
   expect(errors).toEqual([]);
 });
@@ -74,3 +80,31 @@ test('a syntax error typed in the pane is marked in place and undone', async ({ 
   await page.keyboard.press('ControlOrMeta+z');
   await expect(page.locator('.sg-diag--error')).toHaveCount(0);
 });
+
+// PR #20 review: typing a new top-level item renumbers the usage paths; the
+// cursor must not jump to the selected node while typing.
+for (const where of ['start', 'end'] as const) {
+  test(`types a new entity char by char at the ${where} of the file`, async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Load example' }).click();
+    const tree = page.locator('.sg-tree');
+    await tree.locator('.sg-tree__label', { hasText: 'control_room' }).click();
+    await page.getByRole('tab', { name: 'YAML' }).click();
+    const editor = page.getByRole('textbox', { name: 'YAML source' });
+    await expect(editor).toContainText('heliostat');
+    await editor.focus();
+    const line = '- entity: {name: q, primary: 0}';
+    if (where === 'start') {
+      await page.keyboard.press('ControlOrMeta+Home');
+      await page.keyboard.type(`${line}\n`, { delay: 20 });
+    } else {
+      await page.keyboard.press('ControlOrMeta+End');
+      await page.keyboard.type(`\n${line}`, { delay: 20 });
+    }
+    await expect(tree.locator('.sg-tree__label', { hasText: /^\W*q$/ })).toBeVisible();
+    // The typed line is whole, where it was typed (CodeMirror renders the
+    // lines in view, which include the cursor's).
+    const lines = editor.locator('.cm-line');
+    await expect(where === 'start' ? lines.first() : lines.last()).toHaveText(line);
+  });
+}

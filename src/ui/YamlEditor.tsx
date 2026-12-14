@@ -129,16 +129,20 @@ export function YamlEditor() {
     if (!parent) return;
     let path: string | undefined;
     let shownFile: OpenFile | null = null;
-    let revealed: string | null = null;
+    /**
+     * A selection made outside the pane (tree, 3D view) waits to move the
+     * cursor. Only those do: an edit renumbers usage paths and maps the
+     * selection to the node's new id (mapSelection), and moving the cursor
+     * then would jump it away while typing.
+     */
+    let toReveal = false;
 
     const onCursor = (pos: number) => {
       const file = store.getState().file;
       if (!file) return;
       const id = nodeAt(file.outline, pos)?.id ?? null;
-      if (id !== null && id !== store.getState().selection) {
-        revealed = id; // the cursor is already there
-        store.getState().select(id);
-      }
+      if (id !== null && id !== store.getState().selection) store.getState().select(id);
+      toReveal = false; // the cursor is already where the user put it
     };
     const create = (doc: string) =>
       EditorState.create({ doc, extensions: extensions(store, onCursor) });
@@ -158,7 +162,7 @@ export function YamlEditor() {
         // Another scene: a fresh editor state (the store keeps its history).
         path = file.path;
         view.setState(create(file.yaml.text));
-        revealed = null;
+        toReveal = selection !== null;
       } else if (file !== shownFile) {
         const current = view.state.doc.toString();
         const p = diffPatch(current, file.yaml.text);
@@ -174,8 +178,8 @@ export function YamlEditor() {
         shownFile = file;
         view.dispatch(setDiagnostics(view.state, lintOf(file, view.state.doc.length)));
       }
-      if (selection !== revealed) {
-        revealed = selection;
+      if (toReveal) {
+        toReveal = false;
         const range = selection === null ? undefined : findNode(file.outline, selection)?.range;
         if (range && range[0] <= view.state.doc.length) {
           view.dispatch({
@@ -193,8 +197,16 @@ export function YamlEditor() {
       queueMicrotask(flush);
     };
 
+    toReveal = store.getState().selection !== null;
     flush();
-    const unsubscribe = store.subscribe(schedule);
+    const unsubscribe = store.subscribe((state, previous) => {
+      // A new selection with the same text comes from outside the pane; one
+      // that changes with the text is the edit's mapping of the same node.
+      if (state.selection !== previous.selection && state.file === previous.file) {
+        toReveal = state.selection !== null;
+      }
+      schedule();
+    });
     return () => {
       unsubscribe();
       destroyed = true;

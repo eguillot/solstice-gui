@@ -49,6 +49,7 @@ export function Toolbar({ focus, onFocus, compact }: ToolbarProps) {
   const undo = useAppStore((s) => s.undo);
   const redo = useAppStore((s) => s.redo);
   const edited = useAppStore((s) => s.edited);
+  const markSaved = useAppStore((s) => s.markSaved);
   const undoStep = history.undo.at(-1);
   const redoStep = history.redo.at(-1);
   const open = (files: InputFile[]) => {
@@ -133,8 +134,13 @@ export function Toolbar({ focus, onFocus, compact }: ToolbarProps) {
       <button
         type="button"
         disabled={!file}
-        onClick={() => file && downloadText(file.name, exportYaml(file.yaml))}
-        title="Download the YAML: the original text with your edits, nothing else changed"
+        onClick={() => {
+          if (!file) return;
+          downloadText(file.name, exportYaml(file.yaml));
+          // An export is the save of a browser app: the text becomes the baseline.
+          markSaved();
+        }}
+        title="Download the YAML: the original text with your edits, nothing else changed. Counts as a save."
       >
         Export
       </button>

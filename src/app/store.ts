@@ -81,6 +81,12 @@ export interface AppState {
   replaceText: (text: string, options: EditOptions) => void;
   undo: () => void;
   redo: () => void;
+  /**
+   * The open file's current text was saved (exported): it becomes the
+   * baseline, so the file is no longer edited until the next change. Undo
+   * past it marks it edited again.
+   */
+  markSaved: () => void;
   /** Record the diagnostics of meshing one object (D10 holes, display caps…); applied in batches. */
   reportMeshDiagnostics: (objectId: string, diagnostics: readonly Diagnostic[]) => void;
 }
@@ -255,6 +261,16 @@ export function createAppStore(): AppStore {
         if (!file) return;
         const patch = diffPatch(file.yaml.text, text);
         if (patch) get().edit([patch], options);
+      },
+      markSaved: () => {
+        const file = get().file;
+        if (!file) return;
+        originals.set(file.path, file.yaml.text);
+        if (get().edited.has(file.path)) {
+          const edited = new Set(get().edited);
+          edited.delete(file.path);
+          set({ edited });
+        }
       },
       undo: () => {
         const file = get().file;
