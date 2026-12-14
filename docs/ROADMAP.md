@@ -119,7 +119,8 @@ See [`EMBEDDING.md`](EMBEDDING.md).
 - [x] Spec link URL as an option (`specUrl`), with the opt-in unsaved-edits
       guard (`guardUnsaved`): `src/app/options.ts`
 - [x] `mount(element, options) → handle` entry point; the standalone app uses it
-      (`src/app/mount.tsx`; `panes` option still to do)
+      (`src/app/mount.tsx`)
+- [x] `panes` option: hide the tree, properties, 3D view or YAML editor (`src/ui/layout.ts`)
 - [x] Library build (ES module + `.d.ts`), lazy 3D chunk resolved from `import.meta.url`
       (`npm run build:lib`, checked by `scripts/check-lib.mjs`; default spec link
       pinned to the build's commit)

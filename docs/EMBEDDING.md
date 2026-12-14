@@ -28,7 +28,7 @@ const editor = mount(element, {
   yaml: { path: 'scene.yaml', text },      // the file to edit
   assets,                                  // see "Assets"
   runDir: '',                              // project root: see "Run folder"
-  panes: { tree: true, properties: true, view3d: true, yaml: true }, // proposed, not yet
+  panes: { tree: true, properties: true, view3d: true, yaml: true }, // the default
   toolbar: { open: false, example: false, export: false }, // the default
   specUrl: 'https://github.com/eguillot/solstice-gui/blob/main/docs/solstice-format.md',
   guardUnsaved: false,                     // no window.confirm / beforeunload
@@ -45,6 +45,13 @@ editor.select(id);                         // reveal a node by usage path, e.g. 
 editor.markSaved();                        // the host saved: clears the unsaved mark
 editor.unmount();                          // frees React, WebGL and caches
 ```
+
+`panes` hides areas the host does not want. With `yaml: false` the right
+panel shows the properties without tabs, and the host syncs its own editor
+through `onChange` / `setYaml`. `view3d: false` never loads three.js. The
+Text/Both/3D switch is shown only when both the 3D view and a text pane
+remain, and the freed space goes to the other panes (`gridTemplate` in
+`src/ui/layout.ts`). ✅
 
 `patches` holds one patch, `{ start, end, insert }` over the smallest span
 that differs from the previous text (UTF-16 offsets). Options are read once,
@@ -184,7 +191,7 @@ the node.
 | - | ---- | --- | ----- |
 | 1 | `mount(element, options)` is the only entry point; React is internal | the host is vanilla JS | ✅ (`src/app/mount.tsx`; `src/main.tsx` uses it; tests in `tests/mount.test.tsx`) |
 | 2 | One store per instance, passed by React context; no module-level state | two editors on a page, clean unmount | ✅ (`createAppStore`, `StoreProvider`). Shared on purpose, no editor state: the quadric mesh cache (a memo of a pure function), the anchor marker geometry and materials and a scratch vector (`SceneContent.tsx`; each WebGL renderer keeps its own GPU buffers) |
-| 3 | I/O through options and callbacks; Open/Example/Export buttons optional | the host owns files and storage | ✅ (`yaml`, `assets`, `runDir`, the callbacks; `toolbar` buttons off by default, drag and drop with `open`). `panes` to do |
+| 3 | I/O through options and callbacks; Open/Example/Export buttons optional | the host owns files and storage | ✅ (`yaml`, `assets`, `runDir`, the callbacks; `toolbar` buttons off by default, drag and drop with `open`; `panes` to hide the tree, the properties, the 3D view or the YAML editor) |
 | 4 | `src/yaml`, `src/schema`, `src/model`, `src/geometry` import no React, DOM or three.js scene object | reuse in a Worker or the host | ✅ (rule 3 of AGENTS.md) |
 | 5 | CSS scoped under `.solstice-gui`, classes prefixed `sg-`; theme through `--sg-*` custom properties | no leak into the host page, no clash with its classes (solstice-web has `.panel`, `.muted`…) | ✅ (`src/ui/app.css`, checked by `tests/css-scope.test.ts`; page rules in `standalone.css`) |
 | 6 | No fixed URL, no global (`window`, `localStorage`, `location`) unless opted in | several hosts, offline use | ✅ for the spec URL (`specUrl`, default: this repository's `docs/solstice-format.md`) and the unsaved-edits guard (`guardUnsaved`, default on: `window.confirm` before discarding, `beforeunload` warning); both in `src/app/options.ts`, one `OptionsProvider` per instance |
