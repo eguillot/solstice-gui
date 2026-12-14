@@ -41,7 +41,9 @@ re-quote scalars, re-flow collections, re-indent and re-space comments). So:
    source span of one scalar/collection with a freshly stringified fragment
    matching the local style (flow vs block, indentation) — then the text is
    re-parsed. Undo = inverse patch. Tests assert that the diff is limited to
-   the edited span.
+   the edited span. Every source (forms, the YAML pane, a host's editor)
+   records its patches in one history in the store (`src/edit/`, ADR 0007);
+   the model, outline and STL entries are derived again from the new text.
 4. `doc.toJS()` + re-serialisation is forbidden for export.
 
 Shared nodes: an edit targeting a node reached through an alias (`*name`)
@@ -59,7 +61,7 @@ anchored text, then patch the copy).
 | `src/schema/` | Declarative parameter definitions (type, bounds, default, spec anchor) → validation + generated forms | `model/` |
 | `src/geometry/` | Pure meshers per shape (params → positions/indices), 2D clip engine (`clip/`: polyclips, carved sheets on clipper2-ts, ADR 0005; D10 check on the solver grid when the display cap applies), transforms, pivot solver. **No React, no three.js scene objects** (typed arrays only) | — |
 | `src/scene/` | Build the three.js graph from the model, material colours, selection highlight, anchors; quadric meshes cached by parameters (template instances share one; keys hold only mesh inputs; least-recently-used, bounded by vertex count); meshing diagnostics (D10 holes, display cap, with the clip's source range) reported back to the store in batches, dropped on unmount | `three`, `geometry/` |
-| `src/edit/` | Command pattern (do/undo) producing text patches; alias policy | `yaml/` |
+| `src/edit/` | Text patches (`patch.ts`: apply, invert, minimal diff, offset mapping) and the undo/redo history (`history.ts`, merged typing steps) shared by every edit source (ADR 0007); commands and alias policy | `yaml/` |
 | `src/ui/` | React components: outline tree, properties, YAML editor (M3), sun control (M4), toolbar, diagnostics. Layout by the app's **own container size** (`layout.ts`: compact / medium / wide, focus text / both / 3D), not the window, so the GUI also fits when embedded in a host page. Styles scoped to `.solstice-gui` with `sg-` classes and `--sg-*` theme properties (`app.css`); page rules only in `standalone.css` (ADR 0006) | everything above |
 | `src/app/` | Composition root; Zustand store created per editor instance (`createAppStore`), given to components by `StoreProvider` and read with `useAppStore` (ADR 0006) | everything |
 
@@ -79,7 +81,8 @@ leaf so meshers stay unit-testable in Node.
   } | null,
   candidates: string[],            // YAML files available (folder with several scenes)
   selection: NodeId | null,        // id = usage path, e.g. "6/entity/children/0"
-  // M3: history { undo: Patch[], redo: Patch[] }; M4: sun { azimuth, elevation }
+  history: { undo: Step[], redo: Step[] }, // text patches + inverses (ADR 0007), per file
+  // M4: sun { azimuth, elevation }
 }
 ```
 

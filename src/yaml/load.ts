@@ -50,8 +50,8 @@ export function loadYaml(text: string): LoadedYaml {
 }
 
 /**
- * Export the current YAML. Without edits this is the original text, byte for
- * byte (ADR 0002). Edits (M3) will be applied as text patches upstream of this.
+ * Export the current YAML: the text as loaded, after the edits' text patches
+ * (ADR 0002, ADR 0007). Without edits, the original byte for byte.
  */
 export function exportYaml(loaded: LoadedYaml): string {
   return loaded.text;

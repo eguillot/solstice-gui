@@ -2,8 +2,17 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { Mesh } from '../geometry/mesh';
 import { parseStl } from '../geometry/stl';
 import { defaultRunDir, folders, resolveAsset, type AssetFiles } from '../io/assets';
+import {
+  EMPTY_HISTORY,
+  record,
+  redo as redoStep,
+  undo as undoStep,
+  type EditOptions,
+  type History,
+} from '../edit/history';
+import { diffPatch, type Patch } from '../edit/patch';
 import { readTextFile } from '../io/files';
-import { buildOutline, type OutlineNode } from '../model/outline';
+import { buildOutline, hasNode, type OutlineNode } from '../model/outline';
 import { buildSceneModel, stlPaths, type SceneModel } from '../model/scene';
 import { loadYaml, type LoadedYaml } from '../yaml/load';
 import type { Diagnostic } from '../yaml/types';
@@ -54,6 +63,17 @@ export interface AppState {
   /** Pin the run folder and re-resolve the STL paths. */
   setRunDir: (dir: string) => Promise<void>;
   select: (id: string | null) => void;
+  /**
+   * Undo/redo history of the open file (ADR 0007). Kept per file while the
+   * files stay open: switching scenes and back restores text and history.
+   */
+  history: History;
+  /** Apply text patches to the open file as one undoable step (or merged into the last). */
+  edit: (patches: readonly Patch[], options: EditOptions) => void;
+  /** Replace the whole text (host editor, paste): recorded as the minimal patch. */
+  replaceText: (text: string, options: EditOptions) => void;
+  undo: () => void;
+  redo: () => void;
   /** Record the diagnostics of meshing one object (D10 holes, display caps…); applied in batches. */
   reportMeshDiagnostics: (objectId: string, diagnostics: readonly Diagnostic[]) => void;
 }
@@ -70,25 +90,41 @@ export type AppStore = StoreApi<AppState>;
  */
 export function createAppStore(): AppStore {
   return createStore<AppState>((set, get) => {
-    /** Bumped by every `show`: STL loads of an older file are dropped. */
+    /** Bumped when another file or run folder is shown: STL loads for the previous one are dropped. */
     let generation = 0;
     /** Mesh diagnostics waiting to be applied in one store update (see reportMeshDiagnostics). */
     const pendingMeshReports = new Map<string, readonly Diagnostic[]>();
     let flushScheduled = false;
+    /** Text and history of every file edited since the files were opened, by path. */
+    const sessions = new Map<string, { text: string; history: History }>();
 
-    async function show(path: string, assets: AssetFiles, runDir: string): Promise<void> {
-      const blob = assets.get(path);
-      if (!blob) return;
-      const yaml = loadYaml(await readTextFile(blob));
+    /**
+     * Derive the open file from its text: parse, model, outline, STL
+     * resolution. STL meshes already loaded for the same reference are kept;
+     * the others are loaded asynchronously.
+     */
+    function derive(
+      path: string,
+      text: string,
+      assets: AssetFiles,
+      runDir: string,
+      previous?: OpenFile,
+    ): { file: OpenFile; pending: [string, string][] } {
+      const yaml = loadYaml(text);
       const scene = buildSceneModel(yaml.doc);
-      const refs = stlPaths(scene);
       const stl = new Map<string, StlEntry>();
       const pending: [string, string][] = [];
-      for (const ref of refs) {
+      for (const ref of stlPaths(scene)) {
         const r = resolveAsset(assets, runDir, ref);
         if ('key' in r) {
-          stl.set(ref, { status: 'loading' });
-          pending.push([ref, r.key]);
+          const before = previous?.stl.get(ref);
+          if (before?.status === 'ok' && before.key === r.key) stl.set(ref, before);
+          else if (before?.status === 'loading')
+            stl.set(ref, before); // already on its way
+          else {
+            stl.set(ref, { status: 'loading' });
+            pending.push([ref, r.key]);
+          }
         } else {
           stl.set(ref, {
             status: 'missing',
@@ -97,22 +133,21 @@ export function createAppStore(): AppStore {
           });
         }
       }
-      const gen = ++generation;
-      set({
-        file: {
-          path,
-          name: nameOf(path),
-          yaml,
-          outline: buildOutline(yaml.doc),
-          scene,
-          assets,
-          runDir,
-          stl,
-          meshDiagnostics: new Map(),
-        },
-        selection: null,
-      });
+      const file: OpenFile = {
+        path,
+        name: nameOf(path),
+        yaml,
+        outline: buildOutline(yaml.doc),
+        scene,
+        assets,
+        runDir,
+        stl,
+        meshDiagnostics: previous?.meshDiagnostics ?? new Map(),
+      };
+      return { file, pending };
+    }
 
+    async function loadStl(gen: number, assets: AssetFiles, pending: [string, string][]) {
       for (const [ref, key] of pending) {
         let entry: StlEntry;
         try {
@@ -125,8 +160,37 @@ export function createAppStore(): AppStore {
         }
         const file = get().file;
         if (gen !== generation || !file) return; // another file was opened meanwhile
+        // An edit may have removed the reference meanwhile.
+        if (file.stl.get(ref)?.status !== 'loading') continue;
         set({ file: { ...file, stl: new Map(file.stl).set(ref, entry) } });
       }
+    }
+
+    /** Show a file: its edited text if it was edited in this session, else its contents. */
+    async function show(path: string, assets: AssetFiles, runDir: string): Promise<void> {
+      const blob = assets.get(path);
+      if (!blob) return;
+      const session = sessions.get(path);
+      const text = session?.text ?? (await readTextFile(blob));
+      const gen = ++generation;
+      const { file, pending } = derive(path, text, assets, runDir);
+      set({ file, selection: null, history: session?.history ?? EMPTY_HISTORY });
+      await loadStl(gen, assets, pending);
+    }
+
+    /** Replace the open file's text after an edit, undo or redo. */
+    function update(text: string, history: History): void {
+      const before = get().file;
+      if (!before) return;
+      const { file, pending } = derive(before.path, text, before.assets, before.runDir, before);
+      const selection = get().selection;
+      set({
+        file,
+        history,
+        selection: selection !== null && hasNode(file.outline, selection) ? selection : null,
+      });
+      sessions.set(file.path, { text, history });
+      void loadStl(generation, file.assets, pending);
     }
 
     return {
@@ -135,8 +199,10 @@ export function createAppStore(): AppStore {
       folders: [],
       runDirPinned: false,
       selection: null,
+      history: EMPTY_HISTORY,
       openFiles: async (files, prefer) => {
         const assets = new Map(files.map((f) => [f.path, f.blob]));
+        sessions.clear();
         const candidates = [...assets.keys()].filter(isYaml).sort();
         const path = prefer && assets.has(prefer) ? prefer : candidates[0];
         set({ candidates, folders: folders(assets.keys()), runDirPinned: false });
@@ -151,9 +217,34 @@ export function createAppStore(): AppStore {
         const file = get().file;
         if (!file) return;
         set({ runDirPinned: true });
-        await show(file.path, file.assets, dir);
+        const gen = ++generation;
+        const { file: next, pending } = derive(file.path, file.yaml.text, file.assets, dir);
+        set({ file: next });
+        await loadStl(gen, file.assets, pending);
       },
       select: (id) => set({ selection: id }),
+      edit: (patches, options) => {
+        const file = get().file;
+        if (!file) return;
+        const r = record(get().history, file.yaml.text, patches, options);
+        if (r.text !== file.yaml.text) update(r.text, r.history);
+      },
+      replaceText: (text, options) => {
+        const file = get().file;
+        if (!file) return;
+        const patch = diffPatch(file.yaml.text, text);
+        if (patch) get().edit([patch], options);
+      },
+      undo: () => {
+        const file = get().file;
+        const r = file && undoStep(get().history, file.yaml.text);
+        if (r) update(r.text, r.history);
+      },
+      redo: () => {
+        const file = get().file;
+        const r = file && redoStep(get().history, file.yaml.text);
+        if (r) update(r.text, r.history);
+      },
       reportMeshDiagnostics: (objectId, diagnostics) => {
         // Batched: every mesh of a large field reports in the same commit, so
         // apply them in one update (one map copy) instead of one per instance.

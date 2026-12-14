@@ -37,8 +37,8 @@ Tick a box in the same PR that delivers it.
 
 ## M3 — Editing
 - [ ] Declarative schema → validated forms
-- [ ] Text-patch commands with undo/redo
-- [ ] Synchronised YAML editor (CodeMirror 6, ADR required)
+- [x] Text patches and one undo/redo history in the store (ADR 0007); Undo/Redo controls come with the YAML pane
+- [ ] Synchronised YAML editor (CodeMirror 6, ADR 0007)
 - [ ] Shared alias policy (edit for all / duplicate locally)
 - [ ] Full diagnostics with source positions and spec links
 
