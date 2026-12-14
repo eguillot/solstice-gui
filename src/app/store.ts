@@ -88,6 +88,12 @@ export interface AppState {
    */
   history: History;
   /**
+   * Bumped, in the same update as the new text, by every edit, undo and redo
+   * of the open file, never by opening, switching or re-resolving files: how
+   * an observer (mount's onChange) tells a change of the text from a load.
+   */
+  editCount: number;
+  /**
    * Paths of the opened files whose text differs from the file read (unsaved
    * edits). Opening other files discards them: the UI asks first.
    */
@@ -217,15 +223,16 @@ export function createAppStore(): AppStore {
       if (!before) return;
       const { file, pending } = derive(before.path, text, before.assets, before.runDir, before);
       const selection = get().selection;
-      set({
+      set((s) => ({
         file,
         history,
+        editCount: s.editCount + 1,
         // Ids are usage paths: follow the selected node by its source text.
         selection:
           selection === null
             ? null
             : mapSelection(before.outline, file.outline, selection, applied),
-      });
+      }));
       sessions.set(file.path, { text, history });
       const edited = new Set(get().edited);
       if (text === originals.get(file.path)) edited.delete(file.path);
@@ -242,6 +249,7 @@ export function createAppStore(): AppStore {
       selection: null,
       revealTick: 0,
       history: EMPTY_HISTORY,
+      editCount: 0,
       edited: new Set(),
       openFiles: async (files, prefer, runDir) => {
         const assets = new Map(files.map((f) => [f.path, f.blob]));

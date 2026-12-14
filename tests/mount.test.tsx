@@ -86,6 +86,33 @@ describe('mount', () => {
     expect(h.getText()).toBe(SCENE.replace('box', 'cube'));
   });
 
+  it('reports an edit made while STL files are still loading', async () => {
+    // The STL is read only once `release` is called: the load stays pending.
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const slow = new Blob([STL]);
+    const read = slow.arrayBuffer.bind(slow);
+    slow.arrayBuffer = () => gate.then(read);
+    const text =
+      '- entity: {name: box, primary: 0, geometry: [{cuboid: {size: [1, 1, 1]}}]}\n' +
+      '- entity: {name: m, primary: 0, geometry: [{stl: {path: t.stl}}]}\n';
+    const onChange = vi.fn();
+    const el = host();
+    const h = mount(el, { yaml: { path: 's.yaml', text }, assets: { 't.stl': slow }, onChange });
+    handles.push(h);
+    await act(async () => {
+      await vi.waitFor(() => expect(h.getText()).toBe(text));
+    });
+    act(() => h.select('0/entity/geometry/0'));
+    fireEvent.change(within(el).getByLabelText('size x'), { target: { value: '2' } });
+    expect(h.getText()).toContain('[2, 1, 1]');
+    expect(onChange).toHaveBeenCalledTimes(1);
+    release();
+    await act(() => h.ready);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange.mock.calls[0]?.[0]).toMatchObject({ text: h.getText() });
+  });
+
   it('selects by usage path and reports it', async () => {
     const onSelect = vi.fn();
     const h = await open(host(), { yaml: { path: 'a.yaml', text: SCENE }, onSelect });

@@ -56,7 +56,10 @@ export interface MountOptions extends EditorOptionsInput {
 }
 
 export interface EditorHandle {
-  /** Settles once the `yaml` given to `mount` is shown. */
+  /**
+   * Settles once the `yaml` given to `mount` is shown and its STL files read.
+   * It, and a pending `setYaml` or `setAssets`, still settles after `unmount`.
+   */
   readonly ready: Promise<void>;
   /** Show another file, dropping the edits and history; `assets` default to the current ones. */
   setYaml(yaml: YamlFile, assets?: Assets): Promise<void>;
@@ -102,21 +105,14 @@ const diagnosticsKey = (list: readonly Diagnostic[]) =>
 export function mount(element: HTMLElement, options: MountOptions = {}): EditorHandle {
   const store = createAppStore();
   let assets = inputFiles(options.assets);
-  let loading = 0;
   let mounted = true;
   let lastDiagnostics = diagnosticsKey([]);
 
   const unsubscribe = store.subscribe((s, prev) => {
     const file = s.file;
     const before = prev.file;
-    if (
-      options.onChange &&
-      loading === 0 &&
-      file &&
-      before &&
-      file.path === before.path &&
-      file.yaml.text !== before.yaml.text
-    ) {
+    // An edit, undo or redo (not a load, whatever is pending): see editCount.
+    if (options.onChange && s.editCount !== prev.editCount && file && before) {
       const patch = diffPatch(before.yaml.text, file.yaml.text);
       if (patch) options.onChange({ path: file.path, text: file.yaml.text, patches: [patch] });
     }
@@ -137,13 +133,8 @@ export function mount(element: HTMLElement, options: MountOptions = {}): EditorH
   });
 
   async function open(yaml: YamlFile): Promise<void> {
-    loading++;
-    try {
-      const files = [...assets, { path: yaml.path, blob: new Blob([yaml.text]) }];
-      await store.getState().openFiles(files, yaml.path, options.runDir);
-    } finally {
-      loading--;
-    }
+    const files = [...assets, { path: yaml.path, blob: new Blob([yaml.text]) }];
+    await store.getState().openFiles(files, yaml.path, options.runDir);
   }
 
   const root = createRoot(element);

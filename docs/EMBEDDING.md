@@ -35,7 +35,7 @@ const editor = mount(element, {
   onDiagnostics(diagnostics) {},           // parse, schema, STL and mesh diagnostics, on change
 });
 
-await editor.ready;                        // the `yaml` above is shown
+await editor.ready;                        // the `yaml` above is shown, its STLs read
 await editor.setYaml({ path, text }, assets?); // another file: edits and history dropped
 await editor.setAssets(assets);            // STL/PPM changed: text, history, selection kept
 editor.getText();                          // current YAML text (null when none)
@@ -46,8 +46,20 @@ editor.unmount();                          // frees React, WebGL and caches
 
 `patches` holds one patch, `{ start, end, insert }` over the smallest span
 that differs from the previous text (UTF-16 offsets). Options are read once,
-at `mount`. The standalone app is
+at `mount`. `onChange` follows the store's `editCount`, bumped by edits,
+undo and redo only, so an edit made while STL files are still loading is
+reported too. After `unmount()` the handle does nothing, but `ready` and a
+pending `setYaml` or `setAssets` still settle. The standalone app is
 `mount(document.getElementById('root'), { toolbar: ALL_BUTTONS })` (`src/main.tsx`).
+
+### Spec links
+Diagnostics and forms link to `docs/solstice-format.md` at `specUrl#anchor`.
+The default points at this repository's `main`, so an embedded editor would
+link to the latest spec, not to the one of the version it bundles. A host
+should pass a URL pinned to that version, e.g.
+`https://github.com/eguillot/solstice-gui/blob/<tag or commit>/docs/solstice-format.md`,
+or the URL of a copy it serves itself (offline use). The library build
+(next roadmap item) will pin the default to the commit it is built from.
 
 ### Assets
 The editor asks for files by path, relative to the project root, once
@@ -143,6 +155,11 @@ the files: `mount` reports every change through `onChange`, and
 `guardUnsaved: false` turns both browser prompts off, so solstice-web can use
 its own dialog and its IndexedDB saving instead; `markSaved()` clears the
 editor's unsaved mark (●) once the host has saved. ✅
+
+`guardUnsaved` defaults to `true` for embedded editors too: a host that does
+not turn it off gets the browser's `beforeunload` prompt on its own page
+while the scene has unsaved edits. It is the safe default (no edit lost
+silently); solstice-web, which saves itself, passes `false`.
 
 ## Points to agree with solstice-web
 - **YAML text editor.** solstice-web has CodeMirror 6 (its ADR 0009);
