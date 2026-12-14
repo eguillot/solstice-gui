@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { Alias, Document, YAMLMap, YAMLSeq } from 'yaml';
 import { useAppStore, useAppStoreApi } from '../app/storeContext';
 import { readField, setField, type FieldState } from '../edit/params';
 import { arity, checkField } from '../schema/fields';
@@ -17,6 +18,16 @@ function placeholder(spec: ParamSpec, c: number): string {
   return spec.defaultText ?? '';
 }
 
+/** The M3 alias policy, chosen in the properties panel. */
+export interface AliasPolicy {
+  /** The Document while editing shared text for every usage; aliases are read-only otherwise. */
+  shared?: Document;
+  /** Switch to editing the shared text for every usage. */
+  onEditAll: () => void;
+  /** Replace this alias by a local copy of its anchored node. */
+  onCopy: (alias: Alias, parent: YAMLMap | YAMLSeq) => void;
+}
+
 interface FieldProps {
   /** Outline id of the selected node: merges a field's keystrokes into one undo step. */
   owner: string;
@@ -25,6 +36,7 @@ interface FieldProps {
   spec: ParamSpec;
   /** Why the field cannot be edited here, if it cannot. */
   locked?: string;
+  policy: AliasPolicy;
 }
 
 /**
@@ -32,10 +44,10 @@ interface FieldProps {
  * keystroke patches the YAML (merged into one undo step per field); an
  * invalid one only shows why, and the YAML keeps the last valid value.
  */
-function Field({ owner, section, name, spec, locked }: FieldProps) {
+function Field({ owner, section, name, spec, locked, policy }: FieldProps) {
   const store = useAppStoreApi();
   const path = [...section.prefix, name];
-  const state: FieldState = readField(section.base, path, spec);
+  const state: FieldState = readField(section.base, path, spec, policy.shared);
   const n = arity(spec);
   const source = state.kind === 'value' ? state.texts : [];
   const [drafts, setDrafts] = useState<string[] | null>(null);
@@ -63,10 +75,10 @@ function Field({ owner, section, name, spec, locked }: FieldProps) {
     if (checkField(spec, texts).some((e) => e !== undefined)) return;
     const { file } = store.getState();
     if (!file) return;
-    const patches = setField(file.yaml.text, section.base, path, spec, texts);
+    const patches = setField(file.yaml.text, section.base, path, spec, texts, policy.shared);
     if (patches.length > 0) {
       store.getState().edit(patches, {
-        label: `Set ${name}`,
+        label: policy.shared ? `Set ${name} (all usages)` : `Set ${name}`,
         mergeKey: `form:${owner}:${path.join('.')}`,
       });
     }
@@ -119,7 +131,17 @@ function Field({ owner, section, name, spec, locked }: FieldProps) {
       {state.kind === 'invalid' && !drafts && (
         <p className="sg-field__note">Not a valid value: typing rewrites it.</p>
       )}
-      {alias && !locked && <p className="sg-field__note">Read-only here: {alias}.</p>}
+      {state.kind === 'alias' && !locked && (
+        <p className="sg-field__note sg-shared">
+          Shared through <code>*{state.alias}</code>.{' '}
+          <button type="button" onClick={policy.onEditAll}>
+            Edit all usages
+          </button>{' '}
+          <button type="button" onClick={() => policy.onCopy(state.node, state.parent)}>
+            Copy here
+          </button>
+        </p>
+      )}
       {error && (
         <p className="sg-field__error" id={`${id}-error`} role="alert">
           {error}{' '}
@@ -137,10 +159,12 @@ export function ParamForm({
   owner,
   sections,
   locked,
+  policy,
 }: {
   owner: string;
   sections: FormSection[];
   locked?: string;
+  policy: AliasPolicy;
 }) {
   // Re-render on every text change: fields read their state from the current Document.
   useAppStore((s) => s.file);
@@ -161,6 +185,7 @@ export function ParamForm({
               section={section}
               name={name}
               spec={spec}
+              policy={policy}
               {...(locked ? { locked } : {})}
             />
           ))}
