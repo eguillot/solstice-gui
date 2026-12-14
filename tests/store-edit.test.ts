@@ -116,6 +116,15 @@ describe('edits', () => {
     expect(state().selection).toBeNull();
   });
 
+  it('mark a file edited until its text is back to the original', () => {
+    expect(state().edited.size).toBe(0);
+    const [start, end] = valueRange('radius');
+    state().edit([{ start, end, insert: '3' }], { label: 'Edit radius' });
+    expect([...state().edited]).toEqual(['examples/heliostat-field.yaml']);
+    state().undo();
+    expect(state().edited.size).toBe(0);
+  });
+
   it('record a whole-text replacement as one minimal step', () => {
     const next = EXAMPLE.replace('radius: 2,', 'radius: 2.25,');
     state().replaceText(next, { label: 'Typing', mergeKey: 'typing' });

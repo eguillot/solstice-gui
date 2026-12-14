@@ -38,7 +38,10 @@ Tick a box in the same PR that delivers it.
 ## M3 — Editing
 - [ ] Declarative schema → validated forms
 - [x] Text patches and one undo/redo history in the store (ADR 0007); Undo/Redo controls come with the YAML pane
-- [ ] Synchronised YAML editor (CodeMirror 6, ADR 0007)
+- [x] Synchronised YAML editor (CodeMirror 6, ADR 0007): YAML tab next to
+      Properties; typing re-derives the tree, properties, 3D and diagnostics;
+      lint marks in place; cursor ⇄ selection; Undo/Redo in the toolbar and
+      keys; edited marker, confirmation before discarding, warning on leave
 - [ ] Shared alias policy (edit for all / duplicate locally)
 - [ ] Full diagnostics with source positions and spec links
 
@@ -91,6 +94,8 @@ See [`EMBEDDING.md`](EMBEDDING.md).
 - [ ] Host page e2e test: two instances, foreign stylesheet
 
 ## Later
+- [ ] Third-party licence notices of the bundled packages (three.js, React,
+      CodeMirror…) shipped with the build
 - [ ] Compare with `solstice -g` OBJ dumps
 - [ ] Display simulation outputs (`solstice-output(5)`)
 - [ ] Installable PWA

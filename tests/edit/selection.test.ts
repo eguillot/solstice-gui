@@ -83,6 +83,16 @@ describe('mapSelection', () => {
     expect(parent?.label).toBe('e2');
   });
 
+  it('keeps a node typed at the very end of a file without a final newline', () => {
+    const text = '- entity:\n    name: a\n    primary: 0\n- entity:\n    name: b\n    primary: 0';
+    const r = follow(
+      text,
+      [{ start: text.length, end: text.length, insert: '1' }],
+      (n) => n.label === 'b',
+    );
+    expect(r.node?.label).toBe('b');
+  });
+
   it('returns null for an unknown id', () => {
     expect(mapSelection(outline(TWO), outline(TWO), 'nope', [])).toBeNull();
   });

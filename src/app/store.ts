@@ -70,6 +70,11 @@ export interface AppState {
    * files stay open: switching scenes and back restores text and history.
    */
   history: History;
+  /**
+   * Paths of the opened files whose text differs from the file read (unsaved
+   * edits). Opening other files discards them: the UI asks first.
+   */
+  edited: ReadonlySet<string>;
   /** Apply text patches to the open file as one undoable step (or merged into the last). */
   edit: (patches: readonly Patch[], options: EditOptions) => void;
   /** Replace the whole text (host editor, paste): recorded as the minimal patch. */
@@ -99,6 +104,8 @@ export function createAppStore(): AppStore {
     let flushScheduled = false;
     /** Text and history of every file edited since the files were opened, by path. */
     const sessions = new Map<string, { text: string; history: History }>();
+    /** Text of each file as read from disk, to tell edited files apart. */
+    const originals = new Map<string, string>();
 
     /**
      * Derive the open file from its text: parse, model, outline, STL
@@ -174,6 +181,7 @@ export function createAppStore(): AppStore {
       if (!blob) return;
       const session = sessions.get(path);
       const text = session?.text ?? (await readTextFile(blob));
+      if (!originals.has(path)) originals.set(path, text);
       const gen = ++generation;
       const { file, pending } = derive(path, text, assets, runDir);
       set({ file, selection: null, history: session?.history ?? EMPTY_HISTORY });
@@ -196,6 +204,10 @@ export function createAppStore(): AppStore {
             : mapSelection(before.outline, file.outline, selection, applied),
       });
       sessions.set(file.path, { text, history });
+      const edited = new Set(get().edited);
+      if (text === originals.get(file.path)) edited.delete(file.path);
+      else edited.add(file.path);
+      if (edited.size !== get().edited.size) set({ edited });
       void loadStl(generation, file.assets, pending);
     }
 
@@ -206,9 +218,12 @@ export function createAppStore(): AppStore {
       runDirPinned: false,
       selection: null,
       history: EMPTY_HISTORY,
+      edited: new Set(),
       openFiles: async (files, prefer) => {
         const assets = new Map(files.map((f) => [f.path, f.blob]));
         sessions.clear();
+        originals.clear();
+        set({ edited: new Set() });
         const candidates = [...assets.keys()].filter(isYaml).sort();
         const path = prefer && assets.has(prefer) ? prefer : candidates[0];
         set({ candidates, folders: folders(assets.keys()), runDirPinned: false });

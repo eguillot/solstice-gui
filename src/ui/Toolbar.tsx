@@ -4,6 +4,7 @@ import { useAppStore } from '../app/storeContext';
 import { downloadText } from '../io/files';
 import { exportYaml } from '../yaml/load';
 import type { Focus } from './layout';
+import { confirmDiscard } from './unsaved';
 // Bundled verbatim (`?raw`), so the demo page works without local files.
 import exampleText from '../../examples/heliostat-field.yaml?raw';
 import exampleStl from '../../examples/assets/control-room.stl?raw';
@@ -44,9 +45,18 @@ export function Toolbar({ focus, onFocus, compact }: ToolbarProps) {
   const switchTo = useAppStore((s) => s.switchTo);
   const folders = useAppStore((s) => s.folders);
   const setRunDir = useAppStore((s) => s.setRunDir);
+  const history = useAppStore((s) => s.history);
+  const undo = useAppStore((s) => s.undo);
+  const redo = useAppStore((s) => s.redo);
+  const edited = useAppStore((s) => s.edited);
+  const undoStep = history.undo.at(-1);
+  const redoStep = history.redo.at(-1);
+  const open = (files: InputFile[]) => {
+    if (confirmDiscard(edited)) void openFiles(files);
+  };
 
   const onPick = (e: ChangeEvent<HTMLInputElement>) => {
-    void openFiles(inputFiles(e));
+    open(inputFiles(e));
     e.target.value = '';
   };
 
@@ -97,14 +107,34 @@ export function Toolbar({ focus, onFocus, compact }: ToolbarProps) {
         hidden
         onChange={onPick}
       />
-      <button type="button" onClick={() => void openFiles(EXAMPLE)}>
+      <button type="button" onClick={() => open(EXAMPLE)}>
         Load example
       </button>
+      <span className="sg-group" role="group" aria-label="History">
+        <button
+          type="button"
+          disabled={!undoStep}
+          onClick={undo}
+          title={undoStep ? `Undo ${undoStep.label} (Ctrl+Z)` : 'Nothing to undo'}
+          aria-label="Undo"
+        >
+          ↶
+        </button>
+        <button
+          type="button"
+          disabled={!redoStep}
+          onClick={redo}
+          title={redoStep ? `Redo ${redoStep.label} (Ctrl+Shift+Z)` : 'Nothing to redo'}
+          aria-label="Redo"
+        >
+          ↷
+        </button>
+      </span>
       <button
         type="button"
         disabled={!file}
         onClick={() => file && downloadText(file.name, exportYaml(file.yaml))}
-        title="Download the YAML (identical to the original until edits exist)"
+        title="Download the YAML: the original text with your edits, nothing else changed"
       >
         Export
       </button>
@@ -123,6 +153,12 @@ export function Toolbar({ focus, onFocus, compact }: ToolbarProps) {
           </select>
         ) : (
           (file?.path ?? 'No file')
+        )}
+        {file && edited.has(file.path) && (
+          <span className="sg-toolbar__edited" title="Edited: Export to keep the changes">
+            {' '}
+            ●
+          </span>
         )}
       </span>
       {file && folders.length > 1 ? (

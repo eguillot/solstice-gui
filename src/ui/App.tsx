@@ -4,14 +4,29 @@ import { DiagnosticsBar } from './DiagnosticsBar';
 import { effectiveFocus, useLayoutSize, type Focus } from './layout';
 import { OutlineTree } from './OutlineTree';
 import { PropertiesPanel } from './PropertiesPanel';
+import { confirmDiscard, isTextField, useUnsavedWarning } from './unsaved';
 import { Toolbar } from './Toolbar';
+
+const TABS: { value: RightTab; label: string }[] = [
+  { value: 'properties', label: 'Properties' },
+  { value: 'yaml', label: 'YAML' },
+];
 
 // three.js is the bulk of the bundle: load it after the UI shell.
 const Viewport = lazy(() => import('./Viewport').then((m) => ({ default: m.Viewport })));
+// CodeMirror: loaded when the YAML tab is first shown (ADR 0007).
+const YamlEditor = lazy(() => import('./YamlEditor').then((m) => ({ default: m.YamlEditor })));
+
+type RightTab = 'properties' | 'yaml';
 
 export function App() {
   const openFiles = useAppStore((s) => s.openFiles);
   const file = useAppStore((s) => s.file);
+  const edited = useAppStore((s) => s.edited);
+  const undo = useAppStore((s) => s.undo);
+  const redo = useAppStore((s) => s.redo);
+  const [tab, setTab] = useState<RightTab>('properties');
+  useUnsavedWarning(edited.size > 0);
   const [dragging, setDragging] = useState(false);
   const [focus, setFocus] = useState<Focus>('both');
   const ref = useRef<HTMLDivElement>(null);
@@ -24,9 +39,9 @@ export function App() {
       e.preventDefault();
       setDragging(false);
       const dropped = Array.from(e.dataTransfer.files).map((f) => ({ path: f.name, blob: f }));
-      if (dropped.length > 0) await openFiles(dropped);
+      if (dropped.length > 0 && confirmDiscard(edited)) await openFiles(dropped);
     },
-    [openFiles],
+    [openFiles, edited],
   );
 
   return (
@@ -41,6 +56,15 @@ export function App() {
         if (e.currentTarget === e.target) setDragging(false);
       }}
       onDrop={(e) => void onDrop(e)}
+      onKeyDown={(e) => {
+        // Undo/redo anywhere but in a text field (the YAML pane has its own keys).
+        if (!(e.ctrlKey || e.metaKey) || isTextField(e.target)) return;
+        const key = e.key.toLowerCase();
+        if (key === 'z' && !e.shiftKey) undo();
+        else if ((key === 'z' && e.shiftKey) || key === 'y') redo();
+        else return;
+        e.preventDefault();
+      }}
     >
       <Toolbar focus={shown} onFocus={setFocus} compact={compact} />
       <aside className="sg-panel sg-panel--left">
@@ -59,8 +83,31 @@ export function App() {
         </Suspense>
       </main>
       <aside className="sg-panel sg-panel--right">
-        <h2>Properties</h2>
-        <PropertiesPanel />
+        <div className="sg-tabs" role="tablist" aria-label="Details">
+          {TABS.map((t) => (
+            <button
+              key={t.value}
+              type="button"
+              role="tab"
+              aria-selected={tab === t.value}
+              className="sg-tab"
+              onClick={() => setTab(t.value)}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+        <div className="sg-tabpanel" role="tabpanel">
+          {tab === 'properties' ? (
+            <PropertiesPanel />
+          ) : file ? (
+            <Suspense fallback={<p className="sg-hint">Loading editor…</p>}>
+              <YamlEditor />
+            </Suspense>
+          ) : (
+            <p className="sg-hint">No file loaded.</p>
+          )}
+        </div>
       </aside>
       <DiagnosticsBar compact={compact} />
     </div>
