@@ -33,6 +33,7 @@ function* nodes(list: readonly OutlineNode[]): Generator<OutlineNode> {
 /** Another valid text for one component, or undefined when none is found. */
 function another(spec: ParamSpec, text: string): string | undefined {
   if (spec.type === 'string') return `${text.trim()}_2`;
+  if (spec.type === 'enum') return spec.values?.find((v) => v !== text.trim());
   const v = Number(text);
   const candidates =
     spec.type === 'int' ? [v + 1, v - 1, v + 2] : [v + 0.25, v * 0.5, v - 0.25, v * 2 + 1];
@@ -60,7 +61,7 @@ describe('form fields over every fixture and example', () => {
     for (const node of nodes(buildOutline(doc))) {
       const located = locate(doc, node.id);
       if (!located || located.viaAliases.length > 0) continue;
-      for (const section of formSections(node.kind, located.node)) {
+      for (const section of formSections(node.kind, located.node, doc)) {
         for (const [name, spec] of Object.entries(section.schema)) {
           const path = [...section.prefix, name];
           const state = readField(section.base, path, spec);
@@ -81,9 +82,10 @@ describe('form fields over every fixture and example', () => {
           expect(diff.end).toBeLessThanOrEqual(range[1]);
           // Same YAML diagnostics, the new value read back, an exact undo.
           expect(kinds(after)).toEqual(kinds(text));
-          const again = locate(parseDocument(after, PARSE_OPTIONS), node.id);
+          const afterDoc = parseDocument(after, PARSE_OPTIONS);
+          const again = locate(afterDoc, node.id);
           const sectionBase = again
-            ? formSections(node.kind, again.node).find(
+            ? formSections(node.kind, again.node, afterDoc).find(
                 (s) => s.prefix.join('.') === section.prefix.join('.'),
               )?.base
             : undefined;

@@ -43,8 +43,16 @@ Tick a box in the same PR that delivers it.
       missing key is inserted in the local style), one undo step per field;
       read-only through an alias until the alias policy; a click on the
       selected tree node shows it again in the YAML pane
-- [ ] Forms for structured parameters: clips, materials, sun, pivots, anchors,
-      names; removing an optional key (back to its default)
+- [x] Sun and material forms: `dni` and the sun shape's parameter
+      (pillbox, gaussian, buie); material descriptors on top-level materials
+      and on objects (`front`/`back` sections), `reflectivity`,
+      `slope_error`, `microfacet` (a list), `thickness`; a spectrum where a
+      real may stand stays read-only; shared materials follow the alias policy
+- [ ] Forms for structured parameters: clips, spectra, media, normal maps,
+      pivots, anchors, names; switching a sun shape or a material descriptor;
+      removing an optional key (back to its default)
+- [ ] Validate sun and material parameters in the diagnostics (the forms
+      already apply their bounds)
 - [x] Text patches and one undo/redo history in the store (ADR 0007); Undo/Redo controls come with the YAML pane
 - [x] Synchronised YAML editor (CodeMirror 6, ADR 0007): YAML tab next to
       Properties; typing re-derives the tree, properties, 3D and diagnostics;
