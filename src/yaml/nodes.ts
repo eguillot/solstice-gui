@@ -53,12 +53,6 @@ export function getValue(map: YAMLMap, key: string): unknown {
   return undefined;
 }
 
-/** Scalar value of `key` (resolving an alias), or undefined. */
-export function getScalar(doc: Document, map: YAMLMap, key: string): unknown {
-  const { node } = deref(doc, getValue(map, key));
-  return isScalar(node) ? node.value : undefined;
-}
-
 /**
  * Text of a scalar as Solstice sees it: libyaml has no types, so `2025`,
  * `1.0`, `yes` or `~` are the strings "2025", "1.0", "yes", "~" (the source
