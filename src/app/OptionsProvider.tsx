@@ -9,8 +9,11 @@ export function OptionsProvider({
   options?: EditorOptionsInput;
   children: ReactNode;
 }) {
-  const specUrl = options?.specUrl;
-  const guardUnsaved = options?.guardUnsaved;
-  const value = useMemo(() => resolveOptions({ specUrl, guardUnsaved }), [specUrl, guardUnsaved]);
+  const { specUrl, guardUnsaved, toolbar } = options ?? {};
+  const { open, example, export: exp } = toolbar ?? {};
+  const value = useMemo(
+    () => resolveOptions({ specUrl, guardUnsaved, toolbar: { open, example, export: exp } }),
+    [specUrl, guardUnsaved, open, example, exp],
+  );
   return <OptionsContext.Provider value={value}>{children}</OptionsContext.Provider>;
 }

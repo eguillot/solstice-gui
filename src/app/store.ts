@@ -58,10 +58,20 @@ export interface AppState {
   /** True once the user chose "Run from": kept when switching scenes. */
   runDirPinned: boolean;
   selection: string | null;
-  /** Open a set of files; the YAML shown is `prefer` or the first one found. */
-  openFiles: (files: InputFile[], prefer?: string) => Promise<void>;
+  /**
+   * Open a set of files; the YAML shown is `prefer` or the first one found.
+   * `runDir`, when given, is pinned (a host's project root); otherwise the
+   * run folder is the YAML's folder.
+   */
+  openFiles: (files: InputFile[], prefer?: string, runDir?: string) => Promise<void>;
   /** Switch to another YAML among the already opened files (keeps a pinned run folder). */
   switchTo: (path: string) => Promise<void>;
+  /**
+   * Replace the files other than the open YAML (STL, PPM, other scenes) and
+   * re-resolve the references, keeping the open file's text, history and
+   * selection. For a host whose project changed (ADR 0006).
+   */
+  setAssets: (files: InputFile[]) => Promise<void>;
   /** Pin the run folder and re-resolve the STL paths. */
   setRunDir: (dir: string) => Promise<void>;
   select: (id: string | null) => void;
@@ -233,20 +243,38 @@ export function createAppStore(): AppStore {
       revealTick: 0,
       history: EMPTY_HISTORY,
       edited: new Set(),
-      openFiles: async (files, prefer) => {
+      openFiles: async (files, prefer, runDir) => {
         const assets = new Map(files.map((f) => [f.path, f.blob]));
         sessions.clear();
         originals.clear();
         set({ edited: new Set() });
         const candidates = [...assets.keys()].filter(isYaml).sort();
         const path = prefer && assets.has(prefer) ? prefer : candidates[0];
-        set({ candidates, folders: folders(assets.keys()), runDirPinned: false });
-        if (path) await show(path, assets, defaultRunDir(path));
+        const pinned = runDir !== undefined;
+        set({ candidates, folders: folders(assets.keys()), runDirPinned: pinned });
+        if (path) await show(path, assets, pinned ? runDir : defaultRunDir(path));
       },
       switchTo: async (path) => {
         const file = get().file;
         if (!file) return;
         await show(path, file.assets, get().runDirPinned ? file.runDir : defaultRunDir(path));
+      },
+      setAssets: async (files) => {
+        const file = get().file;
+        if (!file) return;
+        const assets = new Map(files.map((f) => [f.path, f.blob]));
+        // The open YAML stays what the editor holds, whatever `files` says.
+        const own = file.assets.get(file.path);
+        if (own) assets.set(file.path, own);
+        set({
+          candidates: [...assets.keys()].filter(isYaml).sort(),
+          folders: folders(assets.keys()),
+        });
+        const gen = ++generation;
+        // No `previous`: an STL may have changed under the same path.
+        const { file: next, pending } = derive(file.path, file.yaml.text, assets, file.runDir);
+        set({ file: next });
+        await loadStl(gen, assets, pending);
       },
       setRunDir: async (dir) => {
         const file = get().file;

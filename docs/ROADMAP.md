@@ -108,7 +108,8 @@ See [`EMBEDDING.md`](EMBEDDING.md).
 - [x] CSS scoped under `.solstice-gui`, theme through `--sg-*` properties — before M3
 - [x] Spec link URL as an option (`specUrl`), with the opt-in unsaved-edits
       guard (`guardUnsaved`): `src/app/options.ts`
-- [ ] `mount(element, options) → handle` entry point; the standalone app uses it
+- [x] `mount(element, options) → handle` entry point; the standalone app uses it
+      (`src/app/mount.tsx`; `panes` option still to do)
 - [ ] Library build (ES module + `.d.ts`), lazy 3D chunk resolved from `import.meta.url`
 - [ ] Host page e2e test: two instances, foreign stylesheet
 
