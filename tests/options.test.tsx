@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_OPTIONS, resolveOptions, specHref } from '../src/app/options';
+import { DEFAULT_OPTIONS, resolveOptions, SPEC_REF, specHref } from '../src/app/options';
 import { OptionsProvider } from '../src/app/OptionsProvider';
 import { createAppStore } from '../src/app/store';
 import { StoreProvider } from '../src/app/StoreProvider';
@@ -13,6 +13,15 @@ import { confirmDiscard } from '../src/ui/unsaved';
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+});
+
+describe('default spec URL', () => {
+  it('links to main outside a build (pinned to the commit by vite build)', () => {
+    expect(SPEC_REF).toBe('main');
+    expect(DEFAULT_OPTIONS.specUrl).toBe(
+      'https://github.com/eguillot/solstice-gui/blob/main/docs/solstice-format.md',
+    );
+  });
 });
 
 describe('resolveOptions', () => {

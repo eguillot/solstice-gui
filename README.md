@@ -45,7 +45,7 @@ npm run dev        # http://localhost:5173
 
 Then open [`examples/heliostat-field.yaml`](examples/heliostat-field.yaml).
 
-Other commands: `npm test`, `npm run e2e` (Playwright), `npm run lint`, `npm run typecheck`, `npm run build`, `npm run preview`.
+Other commands: `npm test`, `npm run e2e` (Playwright), `npm run lint`, `npm run typecheck`, `npm run build`, `npm run build:lib` (library for host pages, `docs/EMBEDDING.md`), `npm run preview`.
 
 **Online demo: <https://eguillot.github.io/solstice-gui/>** (click _Load example_ or open your own file).
 

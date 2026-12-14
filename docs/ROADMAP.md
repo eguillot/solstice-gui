@@ -120,7 +120,9 @@ See [`EMBEDDING.md`](EMBEDDING.md).
       guard (`guardUnsaved`): `src/app/options.ts`
 - [x] `mount(element, options) → handle` entry point; the standalone app uses it
       (`src/app/mount.tsx`; `panes` option still to do)
-- [ ] Library build (ES module + `.d.ts`), lazy 3D chunk resolved from `import.meta.url`
+- [x] Library build (ES module + `.d.ts`), lazy 3D chunk resolved from `import.meta.url`
+      (`npm run build:lib`, checked by `scripts/check-lib.mjs`; default spec link
+      pinned to the build's commit)
 - [ ] Host page e2e test: two instances, foreign stylesheet
 
 ## Later
