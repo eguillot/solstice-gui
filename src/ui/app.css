@@ -427,3 +427,40 @@
 .sg-diag--info strong {
   color: var(--sg-info);
 }
+
+.sg-group {
+  display: inline-flex;
+  gap: 0.25rem;
+}
+
+.sg-toolbar__edited {
+  color: var(--sg-accent);
+}
+
+/* Right panel: Properties / YAML tabs; the YAML pane fills the height. */
+.sg-panel--right {
+  display: flex;
+  flex-direction: column;
+}
+
+.sg-tabs {
+  display: flex;
+  gap: 0.25rem;
+  margin-bottom: 0.5rem;
+}
+
+.sg-tab[aria-selected='true'] {
+  border-color: var(--sg-accent);
+  color: var(--sg-accent);
+}
+
+.sg-tabpanel {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.sg-yaml {
+  height: 100%;
+  border: 1px solid var(--sg-border);
+}

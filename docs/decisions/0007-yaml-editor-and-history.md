@@ -81,8 +81,9 @@ dedupes the packages.
 
 ## Consequences
 - Bundle: CodeMirror adds about 125 kB gzipped, in its own lazy chunk (the
-  figure solstice-web measured for the same packages). The MIT notices join
-  the third-party notices.
+  figure solstice-web measured for the same packages; 126 kB measured here).
+  The licence notices of bundled packages (CodeMirror, and already three.js
+  and React) are not gathered in the build yet: ROADMAP item.
 - Undo is the same everywhere: in the pane, in a form, or from the toolbar.
 - A host keeping its own CodeMirror history alongside would have two undo
   stacks for the scene file. `EMBEDDING.md` asks the host to hide its editor

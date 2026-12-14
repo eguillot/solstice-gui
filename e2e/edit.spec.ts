@@ -1,0 +1,110 @@
+import { readFileSync } from 'node:fs';
+import { expect, test } from '@playwright/test';
+
+// M3 / ADR 0007: the YAML pane edits the text through the store's history.
+
+const EXAMPLE = readFileSync('examples/heliostat-field.yaml', 'utf8');
+
+test('types in the YAML pane, updates the scene, undoes and exports', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Load example' }).click();
+  const tree = page.locator('.sg-tree');
+  await expect(tree.locator('.sg-tree__label', { hasText: 'control_room' })).toBeVisible();
+
+  await page.getByRole('tab', { name: 'YAML' }).click();
+  const editor = page.getByRole('textbox', { name: 'YAML source' });
+  await expect(editor).toContainText('heliostat');
+
+  // Selecting in the tree moves the cursor to the node (line 84: `- entity:`).
+  await tree.locator('.sg-tree__label', { hasText: 'control_room' }).click();
+  await expect(page.locator('.cm-lineNumbers .cm-activeLineGutter')).toHaveText('84');
+
+  // Rename the entity by typing: the tree follows, the file is marked edited.
+  await editor.focus();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('End');
+  await page.keyboard.type('_2');
+  await expect(tree.locator('.sg-tree__label', { hasText: 'control_room_2' })).toBeVisible();
+  await expect(page.locator('.sg-toolbar__edited')).toBeVisible();
+  // Still the selected node after the edit.
+  await expect(tree.locator('.sg-tree__label--selected')).toHaveText(/control_room_2/);
+
+  // Undo from the toolbar: one step for the word typed.
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(tree.locator('.sg-tree__label', { hasText: 'control_room_2' })).toHaveCount(0);
+  await expect(editor).toContainText('name: control_room');
+  await expect(page.locator('.sg-toolbar__edited')).toHaveCount(0);
+
+  // Redo with the keyboard, then export: exactly the original plus the edit.
+  await editor.focus();
+  // Shift+Z: what a browser sends for Ctrl+Shift+Z.
+  await page.keyboard.press('ControlOrMeta+Shift+Z');
+  await expect(tree.locator('.sg-tree__label', { hasText: 'control_room_2' })).toBeVisible();
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Export' }).click(),
+  ]);
+  const path = await download.path();
+  expect(readFileSync(path, 'utf8')).toBe(
+    EXAMPLE.replace('name: control_room', 'name: control_room_2'),
+  );
+  // The export counts as a save.
+  await expect(page.locator('.sg-toolbar__edited')).toHaveCount(0);
+
+  // Opening other files asks before dropping an unsaved edit.
+  await page.locator('.cm-line', { hasText: 'name: control_room_2' }).click();
+  await page.keyboard.press('End');
+  await page.keyboard.type('3');
+  await expect(page.locator('.sg-toolbar__edited')).toBeVisible();
+  page.once('dialog', (d) => void d.dismiss());
+  await page.getByRole('button', { name: 'Load example' }).click();
+  await expect(tree.locator('.sg-tree__label', { hasText: 'control_room_23' })).toBeVisible();
+
+  expect(errors).toEqual([]);
+});
+
+test('a syntax error typed in the pane is marked in place and undone', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Load example' }).click();
+  await page.getByRole('tab', { name: 'YAML' }).click();
+  const editor = page.getByRole('textbox', { name: 'YAML source' });
+  await editor.focus();
+  await page.keyboard.press('ControlOrMeta+Home');
+  await page.keyboard.type('{{{');
+  await expect(page.locator('.sg-diag--error').first()).toBeVisible();
+  await expect(page.locator('.cm-lint-marker-error').first()).toBeVisible();
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(page.locator('.sg-diag--error')).toHaveCount(0);
+});
+
+// PR #20 review: typing a new top-level item renumbers the usage paths; the
+// cursor must not jump to the selected node while typing.
+for (const where of ['start', 'end'] as const) {
+  test(`types a new entity char by char at the ${where} of the file`, async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Load example' }).click();
+    const tree = page.locator('.sg-tree');
+    await tree.locator('.sg-tree__label', { hasText: 'control_room' }).click();
+    await page.getByRole('tab', { name: 'YAML' }).click();
+    const editor = page.getByRole('textbox', { name: 'YAML source' });
+    await expect(editor).toContainText('heliostat');
+    await editor.focus();
+    const line = '- entity: {name: q, primary: 0}';
+    if (where === 'start') {
+      await page.keyboard.press('ControlOrMeta+Home');
+      await page.keyboard.type(`${line}\n`, { delay: 20 });
+    } else {
+      await page.keyboard.press('ControlOrMeta+End');
+      await page.keyboard.type(`\n${line}`, { delay: 20 });
+    }
+    await expect(tree.locator('.sg-tree__label', { hasText: /^\W*q$/ })).toBeVisible();
+    // The typed line is whole, where it was typed (CodeMirror renders the
+    // lines in view, which include the cursor's).
+    const lines = editor.locator('.cm-line');
+    await expect(where === 'start' ? lines.first() : lines.last()).toHaveText(line);
+  });
+}

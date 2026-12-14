@@ -126,6 +126,14 @@ about 14 % larger. Buttons and selects use the theme font at the browser's
 control size (0.9524 em, 13.33 px for 14 px text), whatever the host sets on
 bare controls.
 
+### Unsaved edits
+The editor keeps edits in memory while its files stay open (`edited` in the
+store, ADR 0007). The standalone app asks with `window.confirm` before
+opening other files, and warns on leaving the page. Embedded, the host owns
+the files: `mount` will report `edited` through `onChange` and take a
+`confirmDiscard` option, so solstice-web can use its own dialog and its
+IndexedDB saving instead. To do with `mount` (M3).
+
 ## Points to agree with solstice-web
 - **YAML text editor.** solstice-web has CodeMirror 6 (its ADR 0009);
   solstice-gui M3 plans one too. Options: solstice-gui embeds its own and the

@@ -54,9 +54,12 @@ export function mapSelection(
       if (!range) return null; // its text was edited away
     }
     found = range
-      ? level.find(
+      ? (level.find(
           (n) => n.kind === node.kind && n.range?.[0] === range[0] && n.range[1] === range[1],
-        )
+        ) ??
+        // Typing at the very end of a node that ends the file (no trailing
+        // newline) extends it past its mapped end: same kind, same start.
+        level.find((n) => n.kind === node.kind && n.range?.[0] === range[0]))
       : // No source range (rare): same kind at the same position.
         level.find((n, i) => n.kind === node.kind && i === siblings.indexOf(node));
     if (!found) return null;
