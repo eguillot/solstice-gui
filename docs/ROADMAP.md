@@ -121,16 +121,19 @@ See [`EMBEDDING.md`](EMBEDDING.md).
 - [x] Spec link URL as an option (`specUrl`), with the opt-in unsaved-edits
       guard (`guardUnsaved`): `src/app/options.ts`
 - [x] `mount(element, options) → handle` entry point; the standalone app uses it
-      (`src/app/mount.tsx`; `panes` option still to do)
+      (`src/app/mount.tsx`)
+- [x] `panes` option: hide the tree, properties, 3D view or YAML editor (`src/ui/layout.ts`)
 - [x] Library build (ES module + `.d.ts`), lazy 3D chunk resolved from `import.meta.url`
       (`npm run build:lib`, checked by `scripts/check-lib.mjs`; default spec link
       pinned to the build's commit)
 - [x] Host page e2e test: two instances, foreign stylesheet (`e2e/host.spec.ts`,
       library build served under a sub-path)
+- [x] Releases: version tag → GitHub release with the library archive and its
+      SHA-256 (`.github/workflows/release.yml`, `scripts/pack-lib.sh`)
 
 ## Later
-- [ ] Third-party licence notices of the bundled packages (three.js, React,
-      CodeMirror…) shipped with the build
+- [x] Third-party licence notices of the bundled packages (three.js, React,
+      CodeMirror…) shipped with the build (`THIRD_PARTY_LICENSES.txt`)
 - [ ] Compare with `solstice -g` OBJ dumps
 - [ ] Display simulation outputs (`solstice-output(5)`)
 - [ ] Installable PWA

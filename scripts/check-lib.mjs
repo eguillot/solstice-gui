@@ -8,7 +8,7 @@ const dir = 'dist/lib';
 const errors = [];
 const need = (cond, message) => cond || errors.push(message);
 
-for (const f of ['solstice-gui.js', 'style.css', 'types/index.d.ts'])
+for (const f of ['solstice-gui.js', 'style.css', 'types/index.d.ts', 'THIRD_PARTY_LICENSES.txt'])
   need(existsSync(join(dir, f)), `missing ${dir}/${f}`);
 
 const chunks = readdirSync(dir).filter((f) => f.endsWith('.js'));

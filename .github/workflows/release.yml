@@ -1,0 +1,49 @@
+name: Release
+
+# Publishes the library build (docs/EMBEDDING.md, "Releases") when a version
+# tag is pushed: `git tag v0.1.0 && git push origin v0.1.0`. The tag must
+# match the version in package.json. Hosts download the archive from the
+# release; nothing goes to the npm registry.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Tag matches package.json
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          test "v$version" = "$GITHUB_REF_NAME" || {
+            echo "tag $GITHUB_REF_NAME does not match package.json version $version" >&2
+            exit 1
+          }
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npx playwright install --with-deps chromium
+      # Builds the app and dist/lib, and runs the host page test against dist/lib.
+      - run: npm run e2e
+        env:
+          CI: '1'
+      - run: scripts/pack-lib.sh "$VERSION" dist/release
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            "dist/release/solstice-gui-$VERSION.tar.gz" \
+            "dist/release/solstice-gui-$VERSION.tar.gz.sha256" \
+            --title "solstice-gui $VERSION" \
+            --notes "Library build for host pages: see docs/EMBEDDING.md (Releases) at this tag."

@@ -32,6 +32,20 @@ describe('resolveOptions', () => {
       guardUnsaved: false,
     });
   });
+  it('merges panes one by one, all on by default', () => {
+    expect(DEFAULT_OPTIONS.panes).toEqual({
+      tree: true,
+      properties: true,
+      view3d: true,
+      yaml: true,
+    });
+    expect(resolveOptions({ panes: { yaml: false, tree: undefined } }).panes).toEqual({
+      tree: true,
+      properties: true,
+      view3d: true,
+      yaml: false,
+    });
+  });
   it('merges toolbar buttons one by one, all off by default', () => {
     expect(DEFAULT_OPTIONS.toolbar).toEqual({ open: false, example: false, export: false });
     expect(resolveOptions({ toolbar: { export: true, open: undefined } }).toolbar).toEqual({

@@ -1,6 +1,7 @@
 import { execSync } from 'node:child_process';
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
+import { thirdPartyLicenses } from './scripts/third-party-licenses';
 
 /** Commit being built, for the default spec links (EMBEDDING.md, "Spec links"); null outside git. */
 function commit(): string | null {
@@ -25,7 +26,7 @@ export default defineConfig(({ command, mode }) => {
   const sha = command === 'build' ? commit() : null;
   return {
     base: './',
-    plugins: [react()],
+    plugins: [react(), thirdPartyLicenses()],
     define: {
       // A build links to the spec of its own commit; dev and tests use `main`.
       ...(sha ? { __SOLSTICE_GUI_COMMIT__: JSON.stringify(sha) } : {}),

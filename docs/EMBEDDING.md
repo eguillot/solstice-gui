@@ -16,19 +16,19 @@ and reports changes back.
 ## API
 
 `mount()` ✅ (`src/app/mount.tsx`), packaged by `npm run build:lib` ✅ (see
-"Library build"). The package name in the import lines is the one of
-`package.json`; how solstice-web installs it (npm or git dependency) is still
-to agree.
+"Library build") and published as a GitHub release archive ✅ (see
+"Releases"). The host copies the archive's folder, here to
+`vendor/solstice-gui/`, and imports it by path.
 
 ```js
-import { mount } from 'solstice-gui';      // ES module, React bundled inside
-import 'solstice-gui/style.css';           // scoped under .solstice-gui
+import { mount } from './vendor/solstice-gui/solstice-gui.js'; // ES module, React inside
+// <link rel="stylesheet" href="vendor/solstice-gui/style.css">  scoped under .solstice-gui
 
 const editor = mount(element, {
   yaml: { path: 'scene.yaml', text },      // the file to edit
   assets,                                  // see "Assets"
   runDir: '',                              // project root: see "Run folder"
-  panes: { tree: true, properties: true, view3d: true, yaml: true }, // proposed, not yet
+  panes: { tree: true, properties: true, view3d: true, yaml: true }, // the default
   toolbar: { open: false, example: false, export: false }, // the default
   specUrl: 'https://github.com/eguillot/solstice-gui/blob/main/docs/solstice-format.md',
   guardUnsaved: false,                     // no window.confirm / beforeunload
@@ -45,6 +45,13 @@ editor.select(id);                         // reveal a node by usage path, e.g. 
 editor.markSaved();                        // the host saved: clears the unsaved mark
 editor.unmount();                          // frees React, WebGL and caches
 ```
+
+`panes` hides areas the host does not want. With `yaml: false` the right
+panel shows the properties without tabs, and the host syncs its own editor
+through `onChange` / `setYaml`. `view3d: false` never loads three.js. The
+Text/Both/3D switch is shown only when both the 3D view and a text pane
+remain, and the freed space goes to the other panes (`gridTemplate` in
+`src/ui/layout.ts`). ✅
 
 `patches` holds one patch, `{ start, end, insert }` over the smallest span
 that differs from the previous text (UTF-16 offsets). Options are read once,
@@ -95,9 +102,43 @@ origin and has a foreign stylesheet (`button`, `h2`, `ul` and `*` rules,
 - unmounting one leaves the other working.
 
 The test also checks that the page has no console error and no failed
-request. `package.json` maps `solstice-gui` and
-`solstice-gui/style.css` to these files (`exports`); it stays `private` until
-the way of distributing it is agreed.
+request. `package.json` also maps `solstice-gui` and
+`solstice-gui/style.css` to these files (`exports`), for a host that links
+the folder as a package; it stays `private`: nothing is published to the npm
+registry.
+
+The build also writes `THIRD_PARTY_LICENSES.txt`: the name, version, licence
+and licence text of every package bundled (`scripts/third-party-licenses.ts`,
+a Vite plugin reading the bundle's modules), for the app (`dist/`) and the
+library. ✅
+
+### Releases
+Pushing a tag `v<version>` that matches `package.json` runs
+`.github/workflows/release.yml` ✅. The workflow runs lint, typecheck, unit
+tests and e2e, the host page test included. It then attaches two files to a
+GitHub release:
+
+- `solstice-gui-<version>.tar.gz`: a `solstice-gui/` folder with the library
+  (`dist/lib`), `LICENSE`, `THIRD_PARTY_LICENSES.txt` and `BUILD.json`
+  (`version`, `commit`, `source`: the repository at that commit, the
+  corresponding source under GPL-3.0);
+- `solstice-gui-<version>.tar.gz.sha256`.
+
+The archive is reproducible: `scripts/pack-lib.sh <version>` builds the same
+bytes from the same `dist/lib`, with sorted names and fixed owners and dates.
+A host fetches a pinned version and checks it, with no npm registry involved:
+
+```sh
+v=0.1.0
+base=https://github.com/eguillot/solstice-gui/releases/download/v$v
+curl -fsSLO "$base/solstice-gui-$v.tar.gz" -O "$base/solstice-gui-$v.tar.gz.sha256"
+sha256sum -c "solstice-gui-$v.tar.gz.sha256"
+rm -rf vendor/solstice-gui && tar -xzf "solstice-gui-$v.tar.gz" -C vendor
+```
+
+The host may commit `vendor/solstice-gui/` (builds without network, about
+2 MB per update) or fetch it at build time. Its spec links point at the
+tagged commit.
 
 ### Assets
 The editor asks for files by path, relative to the project root, once
@@ -150,7 +191,7 @@ the node.
 | - | ---- | --- | ----- |
 | 1 | `mount(element, options)` is the only entry point; React is internal | the host is vanilla JS | ✅ (`src/app/mount.tsx`; `src/main.tsx` uses it; tests in `tests/mount.test.tsx`) |
 | 2 | One store per instance, passed by React context; no module-level state | two editors on a page, clean unmount | ✅ (`createAppStore`, `StoreProvider`). Shared on purpose, no editor state: the quadric mesh cache (a memo of a pure function), the anchor marker geometry and materials and a scratch vector (`SceneContent.tsx`; each WebGL renderer keeps its own GPU buffers) |
-| 3 | I/O through options and callbacks; Open/Example/Export buttons optional | the host owns files and storage | ✅ (`yaml`, `assets`, `runDir`, the callbacks; `toolbar` buttons off by default, drag and drop with `open`). `panes` to do |
+| 3 | I/O through options and callbacks; Open/Example/Export buttons optional | the host owns files and storage | ✅ (`yaml`, `assets`, `runDir`, the callbacks; `toolbar` buttons off by default, drag and drop with `open`; `panes` to hide the tree, the properties, the 3D view or the YAML editor) |
 | 4 | `src/yaml`, `src/schema`, `src/model`, `src/geometry` import no React, DOM or three.js scene object | reuse in a Worker or the host | ✅ (rule 3 of AGENTS.md) |
 | 5 | CSS scoped under `.solstice-gui`, classes prefixed `sg-`; theme through `--sg-*` custom properties | no leak into the host page, no clash with its classes (solstice-web has `.panel`, `.muted`…) | ✅ (`src/ui/app.css`, checked by `tests/css-scope.test.ts`; page rules in `standalone.css`) |
 | 6 | No fixed URL, no global (`window`, `localStorage`, `location`) unless opted in | several hosts, offline use | ✅ for the spec URL (`specUrl`, default: this repository's `docs/solstice-format.md`) and the unsaved-edits guard (`guardUnsaved`, default on: `window.confirm` before discarding, `beforeunload` warning); both in `src/app/options.ts`, one `OptionsProvider` per instance |
@@ -207,10 +248,11 @@ silently); solstice-web, which saves itself, passes `false`.
   patches keep both in step either way.
 - **three.js.** Both use 0.187. The library build bundles its own copy; a host
   that wants one copy aliases `three` at build time. Keep the versions aligned.
-- **Packaging.** An npm package or a git dependency pinned to a tag; ES module
-  only, with `.d.ts`. The 3D chunk stays lazy and is resolved from the
-  module's URL, so it works under any base path. The build exists (see
-  "Library build"); the distribution channel is still to choose.
+- **Packaging.** A GitHub release archive per version tag, no npm registry
+  (see "Releases"). ES module only, with `.d.ts`. The 3D chunk stays lazy and
+  is resolved from the module's URL, so it works under any base path. Whether
+  solstice-web commits `vendor/solstice-gui/` or fetches it at build time is
+  its choice.
 - **Cross-origin isolation.** The editor fetches nothing cross-origin, so
   COOP/COEP in the host need no change.
 - **Licence.** Both GPL-3.0.
