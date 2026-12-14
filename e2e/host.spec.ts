@@ -99,9 +99,11 @@ test('two editors in a foreign host page, from the library build', async ({ page
   const undo = a.getByRole('button', { name: 'Undo' });
   const style = await undo.evaluate((el) => {
     const s = getComputedStyle(el);
-    return { fontSize: s.fontSize, background: s.backgroundColor };
+    return { fontSize: s.fontSize, background: s.backgroundColor, boxSizing: s.boxSizing };
   });
   expect(style.fontSize).not.toBe('40px');
+  // The host's `* { box-sizing: content-box }` loses to the scoped reset.
+  expect(style.boxSizing).toBe('border-box');
   expect(style.background).not.toBe('rgb(255, 0, 0)');
   const h2 = await a
     .locator('h2')
