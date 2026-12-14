@@ -9,6 +9,10 @@ patches. See the yaml-roundtrip skill.
 - `params.ts`: a form field (key path under a mapping) → patches: only the
   changed scalars are replaced; a missing key is inserted in the mapping's
   style (flow `, k: v` or a new block line at the key column, file line
-  endings); a value reached through an alias is refused until the alias policy.
+  endings); a value reached through an alias is refused unless `shared` (the
+  Document) is given: then the anchored text is edited, for every usage.
+- `alias.ts`: the other alias choice, a local copy: `*name` becomes the text
+  of its anchored node, without anchors, re-indented (a flow collection
+  holding it is rewritten in block style when safe).
 
 The store (`src/app/store.ts`) applies them: `edit`, `replaceText`, `undo`, `redo`.

@@ -53,7 +53,13 @@ Tick a box in the same PR that delivers it.
       discarding, warning on leave
 - [ ] Read numeric parameters from the scalar text as Solstice does
       (`strtod`/`strtol`, Q13): today `slices: 017` shows as 15, Solstice uses 17
-- [ ] Shared alias policy (edit for all / duplicate locally)
+- [x] Shared alias policy: a node or a field reached through `*alias` is
+      read-only until the user chooses, per selection, **Edit all usages**
+      (the form patches the anchored text; a note lists the anchors and
+      their usages) or **Copy here** (the alias becomes a copy of the
+      anchored text, without anchors, re-indented; a flow collection holding
+      it, as in `children: [*tpl]`, is rewritten in block style when safe,
+      otherwise the copy is refused with the reason)
 - [ ] Full diagnostics with source positions and spec links
 
 ## M4 — Sun and pivots

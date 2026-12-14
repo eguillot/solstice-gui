@@ -178,12 +178,80 @@ describe('properties form', () => {
     expect((height as HTMLInputElement).value).toBe('25');
   });
 
-  it('is read-only through an alias', async () => {
+  it('is read-only through an alias until the user chooses', async () => {
     const store = await open(SCENE);
     act(() => store.getState().select('1/entity/geometry/0'));
     panel(store);
     expect(screen.getByLabelText('size x')).toHaveProperty('readOnly', true);
-    expect(screen.getByText(/Read-only: shared through \*g/)).toBeTruthy();
+    expect(screen.getByRole('group', { name: 'Shared node' }).textContent).toMatch(
+      /reached through \*g/,
+    );
+  });
+
+  it('edits all usages: the anchored text changes', async () => {
+    const store = await open(SCENE);
+    act(() => store.getState().select('1/entity/geometry/0'));
+    panel(store);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit all usages' }));
+    expect(screen.getByRole('group', { name: 'Shared node' }).textContent).toMatch(
+      /every usage of &g \(1 alias\)/,
+    );
+    const x = screen.getByLabelText('size x');
+    expect(x).toHaveProperty('readOnly', false);
+    fireEvent.change(x, { target: { value: '4' } });
+    expect(store.getState().file?.yaml.text).toBe(SCENE.replace('[1, 2, 3]', '[4, 2, 3]'));
+    expect(store.getState().history.undo.at(-1)?.label).toBe('Set size (all usages)');
+    // The choice holds for this selection only.
+    act(() => store.getState().select('0/geometry/0'));
+    act(() => store.getState().select('1/entity/geometry/0'));
+    expect(screen.getByLabelText('size x')).toHaveProperty('readOnly', true);
+  });
+
+  it('copies the shared node here, then edits this usage alone', async () => {
+    const store = await open(SCENE);
+    act(() => store.getState().select('1/entity/geometry/0'));
+    panel(store);
+    fireEvent.click(screen.getByRole('button', { name: 'Copy *g here' }));
+    const copied = SCENE.replace(
+      '    geometry: *g\n',
+      '    geometry:\n      - cuboid: { size: [1, 2, 3] }\n',
+    );
+    expect(store.getState().file?.yaml.text).toBe(copied);
+    expect(store.getState().selection).toBe('1/entity/geometry/0');
+    const x = screen.getByLabelText('size x');
+    expect(x).toHaveProperty('readOnly', false);
+    fireEvent.change(x, { target: { value: '9' } });
+    expect(store.getState().file?.yaml.text).toBe(
+      copied.replace('      - cuboid: { size: [1, 2, 3] }', '      - cuboid: { size: [9, 2, 3] }'),
+    );
+    act(() => store.getState().undo());
+    act(() => store.getState().undo());
+    expect(store.getState().file?.yaml.text).toBe(SCENE);
+  });
+
+  it('offers the same choice on a field whose value is an alias', async () => {
+    const text =
+      '- entity: { name: a, transform: { rotation: &r [0, 0, 45] } }\n- entity: { name: b, transform: { rotation: *r } }\n';
+    const store = await open(text);
+    act(() => store.getState().select('1/entity'));
+    panel(store);
+    expect(screen.getByLabelText('rotation z')).toHaveProperty('readOnly', true);
+    fireEvent.click(screen.getByRole('button', { name: 'Copy here' }));
+    expect(store.getState().file?.yaml.text).toBe(
+      text.replace('rotation: *r', 'rotation: [0, 0, 45]'),
+    );
+    expect(screen.getByLabelText('rotation z')).toHaveProperty('readOnly', false);
+  });
+
+  it('says why a copy is refused', async () => {
+    const text =
+      '- geometry: &g\n    - cuboid: { size: [1, 1, 1] }\n- entity:\n    name: a\n    children: [{ name: b, primary: 0, geometry: *g }]\n';
+    const store = await open(text);
+    act(() => store.getState().select('1/entity/children/0/geometry/0'));
+    panel(store);
+    fireEvent.click(screen.getByRole('button', { name: 'Copy *g here' }));
+    expect(screen.getByRole('alert').textContent).toMatch(/flow collection/);
+    expect(store.getState().file?.yaml.text).toBe(text);
   });
 
   it('warns that editing an anchored node changes its usages', async () => {
