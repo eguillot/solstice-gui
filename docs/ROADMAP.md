@@ -59,7 +59,8 @@ Tick a box in the same PR that delivers it.
       their usages) or **Copy here** (the alias becomes a copy of the
       anchored text, without anchors, re-indented; a flow collection holding
       it, as in `children: [*tpl]`, is rewritten in block style when safe,
-      otherwise the copy is refused with the reason)
+      otherwise the copy is refused with the reason, as it is when an alias
+      inside the copy would name an anchor redefined in between)
 - [ ] Full diagnostics with source positions and spec links
 
 ## M4 — Sun and pivots

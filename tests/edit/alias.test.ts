@@ -1,4 +1,4 @@
-import { basename } from 'node:path';
+import { basename, join } from 'node:path';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
@@ -14,7 +14,7 @@ import {
 import { duplicateAlias } from '../../src/edit/alias';
 import { applyPatch } from '../../src/edit/patch';
 import { PARSE_OPTIONS } from '../../src/yaml/load';
-import { yamlFiles } from '../helpers';
+import { FIXTURES, yamlFiles } from '../helpers';
 
 /** Every alias of a document with the collection holding it, in document order. */
 function aliases(text: string) {
@@ -144,6 +144,19 @@ describe('duplicateAlias', () => {
     }
   });
 
+  it('refuses a copy whose inner alias would name a redefined anchor (review #22)', () => {
+    const text = readFileSync(join(FIXTURES, 'redefined-anchor.yaml'), 'utf8');
+    const { doc, out } = aliases(text);
+    const x = out.find((a) => a.alias.source === 'x');
+    if (!x) throw new Error('no *x');
+    expect(() => duplicateAlias(text, doc, x.alias, x.parent)).toThrow(/\*m .*redefined/);
+  });
+
+  it('copies when the inner aliases still name the same nodes', () => {
+    const text = '- m: &m 1\n- t: &t {a: *m}\n- u: *t\n- m2: &m 2\n';
+    expect(copyNth(text, 1)).toBe('- m: &m 1\n- t: &t {a: *m}\n- u: {a: *m}\n- m2: &m 2\n');
+  });
+
   // Property: on every fixture and example, copying any alias keeps the data
   //, text valid.
   for (const file of yamlFiles()) {
@@ -160,7 +173,7 @@ describe('duplicateAlias', () => {
         try {
           after = applyPatch(text, duplicateAlias(text, doc, a.alias, a.parent));
         } catch (e) {
-          expect(String(e)).toMatch(/flow collection/);
+          expect(String(e)).toMatch(/flow collection|redefined/);
           continue;
         }
         const parsed = parseDocument(after, PARSE_OPTIONS);

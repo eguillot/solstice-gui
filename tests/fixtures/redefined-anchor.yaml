@@ -1,0 +1,22 @@
+# An anchor redefined after a template that uses it: YAML resolves an alias to
+# the last `&name` before it. A local copy of `*x` placed after the second `&m`
+# would silently rebind its `*m`, so the editor refuses it (review #22).
+- sun: {dni: 1000}
+
+- material: &m {matte: {reflectivity: 1}}
+
+- template: &x
+    name: x
+    transform: {translation: [0, 0, 1]}
+    geometry: [{material: *m, cuboid: {size: [1, 1, 1]}}]
+
+- material: &m {matte: {reflectivity: 0.5}}
+
+- entity:
+    name: e
+    children: [*x]
+
+- entity:
+    name: f
+    primary: 0
+    geometry: [{material: *m, cuboid: {size: [2, 2, 2]}}]

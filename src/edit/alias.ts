@@ -30,7 +30,9 @@ import type { Patch } from './patch';
  * - in a flow collection (`children: [*tpl]`), a block copy cannot go: that
  *   collection is rewritten in block style, its other items kept as written,
  *   when it sits in a block context, holds no comment and each other item
- *   fits on one line. Otherwise the copy is refused (edit in the YAML tab).
+ *   fits on one line. Otherwise the copy is refused (edit in the YAML tab);
+ * - is refused when an alias inside it would name another node where it is
+ *   written (an anchor redefined in between: `checkBindings`).
  */
 export function duplicateAlias(
   text: string,
@@ -41,6 +43,7 @@ export function duplicateAlias(
   const copy = anchoredCopy(text, doc, alias);
   const at = nodeRange(alias);
   if (!at) throw new Error(`*${alias.source} has no source range`);
+  checkBindings(doc, alias, at[0]);
   if (!parent.flow || !copy.block) return place(text, at, keyOf(parent, alias), copy);
   const holder = containerOf(doc, parent);
   if (holder?.flow) {
@@ -51,6 +54,41 @@ export function duplicateAlias(
     column: 0,
     block: true,
   });
+}
+
+/**
+ * Aliases keep their text in the copy, so they resolve against the anchors in
+ * force where the copy is written (the last `&name` before it), not where the
+ * original is. Refuse the copy when one would then name another node, e.g.
+ * an anchor redefined between the original and the copy (review #22).
+ */
+function checkBindings(doc: Document, alias: Alias, at: number): void {
+  const target = deref(doc, alias).node;
+  const inner: Alias[] = [];
+  visit(target as Node, {
+    Alias(_, node) {
+      inner.push(node);
+    },
+  });
+  if (inner.length === 0) return;
+  // The definition of each anchor in force at `at`: the last one before it.
+  const inForce = new Map<string, unknown>();
+  visit(doc, {
+    Node(_, node) {
+      const start = nodeRange(node)?.[0];
+      if (start === undefined) return undefined;
+      if (start >= at) return visit.BREAK; // document order: nothing before `at` follows
+      if (!isAlias(node) && node.anchor) inForce.set(node.anchor, node);
+      return undefined;
+    },
+  });
+  for (const a of inner) {
+    if (inForce.get(a.source) !== deref(doc, a).node) {
+      throw new Error(
+        `*${a.source} inside the copy would name another &${a.source} (redefined before this place)`,
+      );
+    }
+  }
 }
 
 interface Copy {
