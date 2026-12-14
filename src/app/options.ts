@@ -18,23 +18,47 @@ export interface EditorOptions {
    * the files itself turns it off.
    */
   guardUnsaved: boolean;
+  /**
+   * Toolbar buttons that read or write files. Off by default: an embedding
+   * host owns the files (`setYaml`, `setAssets`, `onChange`); the standalone
+   * app turns them all on. `open` also covers dropping files on the editor.
+   */
+  toolbar: ToolbarButtons;
 }
+
+export interface ToolbarButtons {
+  /** Open files…, Open folder… and drag and drop. */
+  open: boolean;
+  /** Load example. */
+  example: boolean;
+  /** Export (download the YAML). */
+  export: boolean;
+}
+
+/** What a host passes: any option, left out or undefined for the default. */
+export type EditorOptionsInput = {
+  [K in keyof Omit<EditorOptions, 'toolbar'>]?: EditorOptions[K] | undefined;
+} & { toolbar?: { [K in keyof ToolbarButtons]?: boolean | undefined } | undefined };
 
 export const DEFAULT_OPTIONS: EditorOptions = {
   specUrl: 'https://github.com/eguillot/solstice-gui/blob/main/docs/solstice-format.md',
   guardUnsaved: true,
+  toolbar: { open: false, example: false, export: false },
 };
 
-/** What a host passes: any option, left out or undefined for the default. */
-export type EditorOptionsInput = { [K in keyof EditorOptions]?: EditorOptions[K] | undefined };
+/** Every file button on: the standalone app. */
+export const ALL_BUTTONS: ToolbarButtons = { open: true, example: true, export: true };
 
 /** The defaults overridden by `options` (undefined entries keep the default). */
 export function resolveOptions(options: EditorOptionsInput = {}): EditorOptions {
-  const out: EditorOptions = { ...DEFAULT_OPTIONS };
-  for (const [k, v] of Object.entries(options) as [keyof EditorOptions, never][]) {
-    if (v !== undefined) out[k] = v;
-  }
-  return out;
+  const toolbar = { ...DEFAULT_OPTIONS.toolbar };
+  for (const [k, v] of Object.entries(options.toolbar ?? {}) as [keyof ToolbarButtons, unknown][])
+    if (typeof v === 'boolean') toolbar[k] = v;
+  return {
+    specUrl: options.specUrl ?? DEFAULT_OPTIONS.specUrl,
+    guardUnsaved: options.guardUnsaved ?? DEFAULT_OPTIONS.guardUnsaved,
+    toolbar,
+  };
 }
 
 export const OptionsContext = createContext<EditorOptions>(DEFAULT_OPTIONS);

@@ -23,6 +23,14 @@ describe('resolveOptions', () => {
       guardUnsaved: false,
     });
   });
+  it('merges toolbar buttons one by one, all off by default', () => {
+    expect(DEFAULT_OPTIONS.toolbar).toEqual({ open: false, example: false, export: false });
+    expect(resolveOptions({ toolbar: { export: true, open: undefined } }).toolbar).toEqual({
+      open: false,
+      example: false,
+      export: true,
+    });
+  });
 });
 
 describe('specHref', () => {

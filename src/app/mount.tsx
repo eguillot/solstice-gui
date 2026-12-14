@@ -1,0 +1,179 @@
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import { diffPatch, type Patch } from '../edit/patch';
+import type { OutlineKind, OutlineNode } from '../model/outline';
+import { App } from '../ui/App';
+import type { Diagnostic } from '../yaml/types';
+import type { EditorOptionsInput } from './options';
+import { OptionsProvider } from './OptionsProvider';
+import { allDiagnostics, createAppStore, type InputFile } from './store';
+import { StoreProvider } from './StoreProvider';
+
+/** File contents as a host holds them. */
+export type Bytes = Blob | Uint8Array;
+/** Project files by path, relative to the project root (`docs/EMBEDDING.md`, "Assets"). */
+export type Assets = ReadonlyMap<string, Bytes> | Readonly<Record<string, Bytes>>;
+
+/** The YAML scene to edit. */
+export interface YamlFile {
+  path: string;
+  text: string;
+}
+
+export interface ChangeEvent {
+  /** Path of the edited YAML. */
+  path: string;
+  /** Its whole text after the edit. */
+  text: string;
+  /** The change from the previous text: one patch over the smallest span that differs. */
+  patches: readonly Patch[];
+}
+
+export interface SelectEvent {
+  /** Usage path of the selected node (e.g. `3/entity/children/0`), null when none. */
+  id: string | null;
+  kind?: OutlineKind;
+  /** Label shown in the outline (entity name, shape…). */
+  name?: string;
+}
+
+export interface MountOptions extends EditorOptionsInput {
+  /** The file to edit; none leaves the editor empty until `setYaml`. */
+  yaml?: YamlFile | undefined;
+  /** The other project files (STL, PPM), looked up from the YAML's references. */
+  assets?: Assets | undefined;
+  /**
+   * Folder Solstice runs from, relative to the project root: relative STL
+   * paths are resolved from it. Default: the YAML's folder.
+   */
+  runDir?: string | undefined;
+  /** After every edit, undo or redo of the text (not after `setYaml`). */
+  onChange?: ((change: ChangeEvent) => void) | undefined;
+  /** When the selection changes (outline, 3D view, YAML pane or `select`). */
+  onSelect?: ((selection: SelectEvent) => void) | undefined;
+  /** When the list of diagnostics (parse, schema, STL, meshes) changes. */
+  onDiagnostics?: ((diagnostics: readonly Diagnostic[]) => void) | undefined;
+}
+
+export interface EditorHandle {
+  /**
+   * Settles once the `yaml` given to `mount` is shown and its STL files read.
+   * It, and a pending `setYaml` or `setAssets`, still settles after `unmount`.
+   */
+  readonly ready: Promise<void>;
+  /** Show another file, dropping the edits and history; `assets` default to the current ones. */
+  setYaml(yaml: YamlFile, assets?: Assets): Promise<void>;
+  /** The project files changed: re-resolve, keeping the text, history and selection. */
+  setAssets(assets: Assets): Promise<void>;
+  /** Current text of the YAML, null when none is open. */
+  getText(): string | null;
+  /** Select a node by usage path and bring it into view (e.g. from a solver error). */
+  select(id: string | null): void;
+  /** The host saved the text: it becomes the baseline of the unsaved-edits guard. */
+  markSaved(): void;
+  /** Remove the editor: frees React, WebGL and caches. The handle does nothing afterwards. */
+  unmount(): void;
+}
+
+function inputFiles(assets: Assets | undefined): InputFile[] {
+  if (!assets) return [];
+  const entries = assets instanceof Map ? [...assets] : Object.entries(assets);
+  return entries.map(([path, bytes]: [string, Bytes]) => ({
+    path,
+    // Copied into a Blob: the host may reuse its buffer.
+    blob: bytes instanceof Blob ? bytes : new Blob([bytes.slice()]),
+  }));
+}
+
+function findNode(nodes: readonly OutlineNode[], id: string): OutlineNode | undefined {
+  for (const n of nodes) {
+    if (n.id === id) return n;
+    const inner = findNode(n.children, id);
+    if (inner) return inner;
+  }
+  return undefined;
+}
+
+const diagnosticsKey = (list: readonly Diagnostic[]) =>
+  JSON.stringify(list.map((d) => [d.severity, d.message, d.line, d.col, d.spec]));
+
+/**
+ * Mount an editor in `element` (ADR 0006, `docs/EMBEDDING.md`): the only
+ * entry point, used by the standalone app too. Each call makes an
+ * independent editor with its own store; React stays inside.
+ */
+export function mount(element: HTMLElement, options: MountOptions = {}): EditorHandle {
+  const store = createAppStore();
+  let assets = inputFiles(options.assets);
+  let mounted = true;
+  let lastDiagnostics = diagnosticsKey([]);
+
+  const unsubscribe = store.subscribe((s, prev) => {
+    const file = s.file;
+    const before = prev.file;
+    // An edit, undo or redo (not a load, whatever is pending): see editCount.
+    if (options.onChange && s.editCount !== prev.editCount && file && before) {
+      const patch = diffPatch(before.yaml.text, file.yaml.text);
+      if (patch) options.onChange({ path: file.path, text: file.yaml.text, patches: [patch] });
+    }
+    if (options.onSelect && s.selection !== prev.selection) {
+      const node = s.selection === null || !file ? undefined : findNode(file.outline, s.selection);
+      options.onSelect(
+        node ? { id: node.id, kind: node.kind, name: node.label } : { id: s.selection },
+      );
+    }
+    if (options.onDiagnostics && file !== before) {
+      const list = file ? allDiagnostics(file) : [];
+      const key = diagnosticsKey(list);
+      if (key !== lastDiagnostics) {
+        lastDiagnostics = key;
+        options.onDiagnostics(list);
+      }
+    }
+  });
+
+  async function open(yaml: YamlFile): Promise<void> {
+    const files = [...assets, { path: yaml.path, blob: new Blob([yaml.text]) }];
+    await store.getState().openFiles(files, yaml.path, options.runDir);
+  }
+
+  const root = createRoot(element);
+  root.render(
+    <StrictMode>
+      <OptionsProvider options={options}>
+        <StoreProvider store={store}>
+          <App />
+        </StoreProvider>
+      </OptionsProvider>
+    </StrictMode>,
+  );
+
+  return {
+    ready: options.yaml ? open(options.yaml) : Promise.resolve(),
+    setYaml: async (yaml, next) => {
+      if (!mounted) return;
+      if (next) assets = inputFiles(next);
+      await open(yaml);
+    },
+    setAssets: async (next) => {
+      if (!mounted) return;
+      assets = inputFiles(next);
+      await store.getState().setAssets(assets);
+    },
+    getText: () => store.getState().file?.yaml.text ?? null,
+    select: (id) => {
+      if (!mounted) return;
+      if (id === null) store.getState().select(null);
+      else store.getState().reveal(id);
+    },
+    markSaved: () => {
+      if (mounted) store.getState().markSaved();
+    },
+    unmount: () => {
+      if (!mounted) return;
+      mounted = false;
+      unsubscribe();
+      root.unmount();
+    },
+  };
+}
