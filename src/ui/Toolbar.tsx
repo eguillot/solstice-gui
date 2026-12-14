@@ -32,7 +32,8 @@ const FOCI: { value: Focus; label: string; title: string }[] = [
 interface ToolbarProps {
   /** Focus actually shown (see effectiveFocus). */
   focus: Focus;
-  onFocus: (focus: Focus) => void;
+  /** Absent when there is no choice (a pane turned off by the `panes` option). */
+  onFocus?: ((focus: Focus) => void) | undefined;
   /** Compact layout: no side by side panes, so no `Both`. */
   compact: boolean;
 }
@@ -66,19 +67,21 @@ export function Toolbar({ focus, onFocus, compact }: ToolbarProps) {
   return (
     <header className="sg-toolbar">
       <strong className="sg-toolbar__title">Solstice GUI</strong>
-      <span className="sg-focus" role="group" aria-label="Panes">
-        {FOCI.filter((f) => !(compact && f.value === 'both')).map((f) => (
-          <button
-            key={f.value}
-            type="button"
-            aria-pressed={focus === f.value}
-            title={f.title}
-            onClick={() => onFocus(f.value)}
-          >
-            {f.label}
-          </button>
-        ))}
-      </span>
+      {onFocus && (
+        <span className="sg-focus" role="group" aria-label="Panes">
+          {FOCI.filter((f) => !(compact && f.value === 'both')).map((f) => (
+            <button
+              key={f.value}
+              type="button"
+              aria-pressed={focus === f.value}
+              title={f.title}
+              onClick={() => onFocus(f.value)}
+            >
+              {f.label}
+            </button>
+          ))}
+        </span>
+      )}
       {toolbar.open && (
         <>
           <button

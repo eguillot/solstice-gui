@@ -163,6 +163,35 @@ describe('mount', () => {
     expect(onDiagnostics.mock.calls.flat()).toEqual([]);
   });
 
+  it('shows only the panes asked for', async () => {
+    const text = { path: 'a.yaml', text: SCENE };
+    const all = host();
+    await open(all, { yaml: text });
+    expect(
+      within(all)
+        .getAllByRole('tab')
+        .map((t) => t.textContent),
+    ).toEqual(['Properties', 'YAML']);
+    expect(all.querySelector('.sg-viewport')).not.toBeNull();
+    expect(within(all).getByRole('group', { name: 'Panes' })).toBeDefined();
+
+    // A host with its own YAML editor and no 3D view.
+    const host2 = host();
+    await open(host2, { yaml: text, panes: { yaml: false, view3d: false } });
+    expect(within(host2).queryAllByRole('tab')).toHaveLength(0);
+    expect(host2.querySelector('.sg-viewport')).toBeNull();
+    expect(within(host2).queryByRole('group', { name: 'Panes' })).toBeNull();
+    expect(host2.querySelector('.sg-tree')).not.toBeNull();
+    expect(host2.querySelector('.sg-app')?.className).toContain('sg-app--focus-text');
+
+    // The 3D view alone.
+    const view = host();
+    await open(view, { yaml: text, panes: { tree: false, properties: false, yaml: false } });
+    expect(view.querySelector('.sg-panel')).toBeNull();
+    expect(view.querySelector('.sg-viewport')).not.toBeNull();
+    expect(view.querySelector('.sg-app')?.className).toContain('sg-app--focus-3d');
+  });
+
   it('keeps two editors independent and leaves nothing on unmount', async () => {
     const a = host();
     const b = host();
