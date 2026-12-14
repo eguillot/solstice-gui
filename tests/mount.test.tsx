@@ -18,7 +18,9 @@ vi.stubGlobal(
 // The outline scrolls the revealed node into view; jsdom does no layout.
 Element.prototype.scrollIntoView = () => {};
 
-const SCENE = '- entity: {name: box, primary: 0, geometry: [{cuboid: {size: [1, 1, 1]}}]}\n';
+const SCENE =
+  '- entity: {name: box, primary: 0, geometry: [{cuboid: {size: [1, 1, 1]}, material: {virtual: ""}}]}\n' +
+  '- sun: {dni: 1000}\n';
 const STL = new TextEncoder().encode(
   'solid t\nfacet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex 1 0 0\nvertex 0 1 0\n' +
     'endloop\nendfacet\nendsolid t\n',
@@ -137,7 +139,9 @@ describe('mount', () => {
   });
 
   it('resolves STL files from the assets, and from new assets', async () => {
-    const yaml = '- entity: {name: m, primary: 0, geometry: [{stl: {path: mesh.stl}}]}\n';
+    const yaml =
+      '- sun: {dni: 1000}\n' +
+      '- entity: {name: m, primary: 0, geometry: [{stl: {path: mesh.stl}, material: {virtual: ""}}]}\n';
     const onDiagnostics = vi.fn();
     const h = await open(host(), { yaml: { path: 'p/s.yaml', text: yaml }, onDiagnostics });
     expect(onDiagnostics).toHaveBeenLastCalledWith([
@@ -150,7 +154,9 @@ describe('mount', () => {
 
   it('resolves from the given run folder, kept across setYaml', async () => {
     const assets = { 'meshes/m.stl': STL };
-    const yaml = '- entity: {name: m, primary: 0, geometry: [{stl: {path: meshes/m.stl}}]}\n';
+    const yaml =
+      '- sun: {dni: 1000}\n' +
+      '- entity: {name: m, primary: 0, geometry: [{stl: {path: meshes/m.stl}, material: {virtual: ""}}]}\n';
     const onDiagnostics = vi.fn();
     const h = await open(host(), {
       yaml: { path: 'scenes/a.yaml', text: yaml },

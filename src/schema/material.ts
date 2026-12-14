@@ -1,4 +1,7 @@
-import type { ParamSchema } from './params';
+import { isMap, isScalar, type Document, type YAMLMap } from 'yaml';
+import { deref, getValue, keysOf, nodeRange, scalarText } from '../yaml/nodes';
+import type { Diagnostic } from '../yaml/types';
+import { asMap, readParams, type ParamSchema } from './params';
 
 /**
  * Scalar parameters of the material descriptors (spec:
@@ -40,3 +43,101 @@ export const MATERIAL_SCHEMAS = {
 
 export type MaterialKind = keyof typeof MATERIAL_SCHEMAS;
 export const isMaterialKind = (k: string): k is MaterialKind => k in MATERIAL_SCHEMAS;
+
+/** Structured keys, checked for presence here and read by their own editors. */
+const NORMAL_MAP = { type: 'external', spec: 'normal-map' } as const;
+const MEDIUM = { type: 'external', required: true, spec: 'medium' } as const;
+
+/** Every key a descriptor accepts: the scalar ones plus the structured ones. */
+const DESCRIPTOR_KEYS: Record<Exclude<MaterialKind, 'virtual'>, ParamSchema> = {
+  mirror: { ...MIRROR, normal_map: NORMAL_MAP },
+  matte: { ...MATTE, normal_map: NORMAL_MAP },
+  dielectric: { medium_i: MEDIUM, medium_t: MEDIUM, normal_map: NORMAL_MAP },
+  thin_dielectric: {
+    ...THIN_DIELECTRIC,
+    medium_i: MEDIUM,
+    medium_t: MEDIUM,
+    normal_map: NORMAL_MAP,
+  },
+};
+
+/**
+ * Validate a material value (spec: solstice-format.md#material): one
+ * descriptor, or `front` and `back` descriptors, with their parameters.
+ * `seen` holds the nodes already checked, so that a material or descriptor
+ * shared through aliases is reported once.
+ */
+export function readMaterial(
+  doc: Document,
+  raw: unknown,
+  context: string,
+  seen: Set<unknown> = new Set(),
+): Diagnostic[] {
+  const { node, alias } = deref(doc, raw);
+  if (node !== undefined && seen.has(node)) return [];
+  if (node !== undefined) seen.add(node);
+  const ctx = alias ? `material *${alias}` : context;
+  const { map, diagnostics } = asMap(doc, raw, ctx, 'material');
+  if (!map) return diagnostics;
+  const keys = keysOf(map);
+  if (!keys.includes('front') && !keys.includes('back')) return descriptor(doc, map, ctx);
+  // spec: solstice-format.md#material — `<double-sided-mtl>` is `front` and `back`, both required.
+  const out: Diagnostic[] = [];
+  for (const key of keys) {
+    if (key !== 'front' && key !== 'back')
+      out.push(error(`${ctx}: unknown parameter \`${key}\``, map));
+  }
+  for (const side of ['front', 'back'] as const) {
+    const value = getValue(map, side);
+    if (value === undefined) {
+      out.push(
+        error(`${ctx}: missing \`${side}\` (a double-sided material needs both sides)`, map),
+      );
+      continue;
+    }
+    const d = deref(doc, value);
+    if (d.node !== undefined && seen.has(d.node)) continue;
+    if (d.node !== undefined) seen.add(d.node);
+    const sideCtx = d.alias ? `material *${d.alias}` : `${ctx} ${side}`;
+    const m = asMap(doc, value, sideCtx, 'material');
+    out.push(...m.diagnostics);
+    if (m.map) out.push(...descriptor(doc, m.map, sideCtx));
+  }
+  return out;
+}
+
+function error(message: string, node: unknown): Diagnostic {
+  const d: Diagnostic = { severity: 'error', message, spec: 'material' };
+  const range = nodeRange(node);
+  if (range) d.range = range;
+  return d;
+}
+
+/** A single-key mapping `<descriptor>: <params>`. */
+function descriptor(doc: Document, map: YAMLMap, ctx: string): Diagnostic[] {
+  const keys = keysOf(map);
+  const kind = keys[0];
+  if (kind === undefined || keys.length !== 1) {
+    return [
+      error(
+        keys.length === 0
+          ? `${ctx}: missing material descriptor (${Object.keys(MATERIAL_SCHEMAS).join(', ')})`
+          : `${ctx}: expected one material descriptor, found ${keys.map((k) => `\`${k}\``).join(', ')}`,
+        map,
+      ),
+    ];
+  }
+  if (!isMaterialKind(kind)) return [error(`${ctx}: unknown material descriptor \`${kind}\``, map)];
+  const value = getValue(map, kind);
+  if (kind === 'virtual') {
+    // spec: solstice-format.md#material — `virtual:` or `virtual: ""`.
+    const { node } = deref(doc, value);
+    if (node === null || (isScalar(node) && (scalarText(node) ?? '') === '')) return [];
+    // TODO(verify): Q15 — whether the parser accepts `virtual: {}`.
+    if (isMap(node) && node.items.length === 0) return [];
+    return [error(`${ctx}: \`virtual\` takes an empty value (\`virtual: ""\`)`, node ?? map)];
+  }
+  const { map: params, diagnostics } = asMap(doc, value, `${ctx} ${kind}`, 'material');
+  if (!params) return diagnostics;
+  return readParams(doc, params, DESCRIPTOR_KEYS[kind], `${ctx} ${kind}`).diagnostics;
+}
