@@ -1,13 +1,16 @@
-import { useMemo } from 'react';
-import { useAppStore } from '../app/storeContext';
+import { useMemo, useState } from 'react';
+import type { Alias, YAMLMap, YAMLSeq } from 'yaml';
+import { useAppStore, useAppStoreApi } from '../app/storeContext';
+import { duplicateAlias } from '../edit/alias';
 import { locate } from '../model/locate';
 import { findNode } from '../model/outline';
 import { formSections } from '../schema/forms';
 import { sourceSnippet } from '../yaml/nodes';
-import { ParamForm } from './ParamForm';
+import { ParamForm, type AliasPolicy } from './ParamForm';
 
 /** Selected node: what it is, its generated form (M3) and its YAML source. */
 export function PropertiesPanel() {
+  const store = useAppStoreApi();
   const file = useAppStore((s) => s.file);
   const selection = useAppStore((s) => s.selection);
   const node = file && selection ? findNode(file.outline, selection) : undefined;
@@ -15,19 +18,51 @@ export function PropertiesPanel() {
     () => (file && selection ? locate(file.yaml.doc, selection) : undefined),
     [file, selection],
   );
+  // M3 alias policy: shared text is read-only until the user picks "edit all
+  // usages" (for this selection only) or "copy here".
+  const [editAllFor, setEditAllFor] = useState<string | null>(null);
+  const [copyError, setCopyError] = useState<{ id: string; message: string } | null>(null);
+  const [shownFor, setShownFor] = useState(selection);
+  if (shownFor !== selection) {
+    // Another node: the choice was for the previous one (React's "adjust state on prop change").
+    setShownFor(selection);
+    setEditAllFor(null);
+    setCopyError(null);
+  }
   if (!file || !selection) return <p className="sg-hint">Select a node in the tree.</p>;
   if (!node) return null;
   const source = node.range ? sourceSnippet(file.yaml.text, node.range) : '';
   const line = node.range ? file.yaml.text.slice(0, node.range[0]).split('\n').length : undefined;
   const sections = located ? formSections(node.kind, located.node) : [];
   const syntaxErrors = file.yaml.doc.errors.length > 0;
-  const via = located?.viaAliases[0];
+  const editAll = editAllFor === selection && !syntaxErrors;
+  const via = located?.via ?? [];
   const locked = syntaxErrors
     ? 'fix the YAML syntax errors first'
-    : via !== undefined
-      ? `shared through *${via}: edit it where &${via} is defined`
+    : via.length > 0 && !editAll
+      ? `shared through ${via.map((v) => `*${v.alias.source}`).join(', ')}`
       : undefined;
   const shared = located?.sharedAnchors ?? [];
+
+  const copy = (alias: Alias, parent: YAMLMap | YAMLSeq) => {
+    const current = store.getState().file;
+    if (!current) return;
+    try {
+      const patch = duplicateAlias(current.yaml.text, current.yaml.doc, alias, parent);
+      store.getState().edit([patch], { label: `Copy *${alias.source} here` });
+      // Same structure, same usage path: keep this node selected (and shown).
+      store.getState().select(selection);
+      setCopyError(null);
+    } catch (e) {
+      setCopyError({ id: selection, message: e instanceof Error ? e.message : String(e) });
+    }
+  };
+  const policy: AliasPolicy = {
+    onEditAll: () => setEditAllFor(selection),
+    onCopy: copy,
+    ...(editAll ? { shared: file.yaml.doc } : {}),
+  };
+  const outer = via[0];
 
   return (
     <div className="sg-props">
@@ -63,23 +98,67 @@ export function PropertiesPanel() {
       </dl>
       {sections.length > 0 && (
         <>
-          {locked ? (
-            <p className="sg-props__note">Read-only: {locked}.</p>
-          ) : (
-            shared.length > 0 && (
-              <p className="sg-props__note">
-                Edits here also change{' '}
+          {syntaxErrors && <p className="sg-props__note">Read-only: {locked}.</p>}
+          {!syntaxErrors && outer && !editAll && (
+            <div className="sg-props__note sg-shared" role="group" aria-label="Shared node">
+              <p>
+                Shared: reached through{' '}
+                {via.map((v, i) => (
+                  <span key={i}>
+                    {i > 0 && ', '}
+                    <code>*{v.alias.source}</code>
+                  </span>
+                ))}
+                . Read-only until you choose:
+              </p>
+              <button type="button" onClick={() => setEditAllFor(selection)}>
+                Edit all usages
+              </button>{' '}
+              <button type="button" onClick={() => copy(outer.alias, outer.parent)}>
+                Copy *{outer.alias.source} here
+              </button>
+            </div>
+          )}
+          {!syntaxErrors && editAll && (
+            <div className="sg-props__note sg-shared" role="group" aria-label="Shared node">
+              <p>
+                Editing shared text: every usage of{' '}
                 {shared.map((a, i) => (
                   <span key={a.name}>
                     {i > 0 && ', '}
-                    the {a.usages} usage(s) of <code>&amp;{a.name}</code>
+                    <code>&amp;{a.name}</code> ({a.usages} alias{a.usages === 1 ? '' : 'es'})
                   </span>
                 ))}
-                .
+                {shared.length === 0 && 'the anchored values'} changes.
               </p>
-            )
+              <button type="button" onClick={() => setEditAllFor(null)}>
+                Done
+              </button>
+            </div>
           )}
-          <ParamForm owner={node.id} sections={sections} {...(locked ? { locked } : {})} />
+          {!syntaxErrors && !outer && !editAll && shared.length > 0 && (
+            <p className="sg-props__note">
+              Edits here also change{' '}
+              {shared.map((a, i) => (
+                <span key={a.name}>
+                  {i > 0 && ', '}
+                  the {a.usages} usage(s) of <code>&amp;{a.name}</code>
+                </span>
+              ))}
+              .
+            </p>
+          )}
+          {copyError?.id === selection && (
+            <p className="sg-field__error" role="alert">
+              {copyError.message}: edit it in the YAML tab.
+            </p>
+          )}
+          <ParamForm
+            owner={node.id}
+            sections={sections}
+            policy={policy}
+            {...(locked ? { locked } : {})}
+          />
         </>
       )}
       <details className="sg-props__details" open={sections.length === 0}>
