@@ -8,7 +8,7 @@ import type { Diagnostic } from '../yaml/types';
  * (from M3) generated forms. Every definition cites the spec.
  */
 /** `external`: a structured value (e.g. a clip list) validated by a dedicated reader; readParams only checks presence. */
-export type ParamType = 'real' | 'int' | 'real2' | 'real3' | 'string' | 'external';
+export type ParamType = 'real' | 'int' | 'real2' | 'real3' | 'string' | 'enum' | 'external';
 
 export interface Bound {
   value: number;
@@ -25,6 +25,13 @@ export interface ParamSpec {
   default?: number | string | readonly number[];
   /** Form placeholder for a default that is not a constant (e.g. `slices / 2`, `auto`). */
   defaultText?: string;
+  /** `enum`: the accepted words, as written in the file. */
+  values?: readonly string[];
+  /**
+   * A real that may instead be a spectrum data list (`<mtl-data>`, spec:
+   * solstice-format.md#material). A list is left to its own reader.
+   */
+  spectrum?: true;
   /** Anchor in docs/solstice-format.md. */
   spec: string;
 }
@@ -91,6 +98,16 @@ export function readParams(
     const where = node ?? raw;
 
     if (p.type === 'external') continue;
+
+    if (p.type === 'enum') {
+      const text = scalarText(node);
+      if (text !== undefined && p.values?.includes(text)) values[key] = text;
+      else err(`\`${key}\` must be one of ${(p.values ?? []).join(', ')}`, where, p.spec);
+      continue;
+    }
+
+    // `<mtl-data>` written as a spectrum list: not a scalar to read here.
+    if (p.spectrum && (isSeq(node) || isMap(node))) continue;
 
     if (p.type === 'string') {
       // Any non-empty scalar, as `parse_string`: libyaml has no types (`name: 2025`).

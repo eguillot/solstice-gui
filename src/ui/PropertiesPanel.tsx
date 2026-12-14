@@ -33,7 +33,7 @@ export function PropertiesPanel() {
   if (!node) return null;
   const source = node.range ? sourceSnippet(file.yaml.text, node.range) : '';
   const line = node.range ? file.yaml.text.slice(0, node.range[0]).split('\n').length : undefined;
-  const sections = located ? formSections(node.kind, located.node) : [];
+  const sections = located ? formSections(node.kind, located.node, file.yaml.doc) : [];
   const syntaxErrors = file.yaml.doc.errors.length > 0;
   const editAll = editAllFor === selection && !syntaxErrors;
   const via = located?.via ?? [];

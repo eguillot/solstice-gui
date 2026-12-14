@@ -35,6 +35,11 @@ export function arity(spec: ParamSpec): number {
  */
 export function checkComponent(spec: ParamSpec, text: string): string | undefined {
   if (spec.type === 'external') return 'edited elsewhere';
+  if (spec.type === 'enum') {
+    return spec.values?.includes(text.trim())
+      ? undefined
+      : `must be one of ${(spec.values ?? []).join(', ')}`;
+  }
   if (spec.type === 'string') {
     const t = text.trim();
     if (!t) return 'must be a non-empty string';
