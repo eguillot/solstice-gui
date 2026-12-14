@@ -78,7 +78,7 @@ describe('buildSceneModel — validation', () => {
   });
 
   it('reports invalid transforms and falls back to identity', () => {
-    const m = model('- entity: {name: e, transform: {translation: [1, 2]}}\n');
+    const m = model('- sun: {dni: 1}\n- entity: {name: e, transform: {translation: [1, 2]}}\n');
     expect(m.diagnostics.map((d) => d.message)).toEqual([
       'entity e transform: `translation` must be a list of 3 numbers',
     ]);

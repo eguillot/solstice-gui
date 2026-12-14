@@ -4,7 +4,7 @@ import { createAppStore, type AppStore, type InputFile } from '../src/app/store'
 // spec: solstice-format.md#stl, OPEN_QUESTIONS Q5 — run folder standing for Solstice's CWD.
 
 const yaml = (stl: string) =>
-  `- sun: {dni: 1}\n- entity: {name: e, primary: 0, geometry: [{material: {virtual: {}}, stl: {path: ${stl}}}]}\n`;
+  `- sun: {dni: 1}\n- entity: {name: e, primary: 0, geometry: [{material: {virtual: ""}, stl: {path: ${stl}}}]}\n`;
 const stl =
   'solid s\nfacet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex 1 0 0\nvertex 0 1 0\nendloop\nendfacet\nendsolid s\n';
 const file = (path: string, text: string): InputFile => ({ path, blob: new Blob([text]) });

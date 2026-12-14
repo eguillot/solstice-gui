@@ -8,7 +8,7 @@ import { loadYaml } from '../src/yaml/load';
 function firstObject(shape: string): SceneObject {
   const m = buildSceneModel(
     loadYaml(
-      `- sun: {dni: 1}\n- entity: {name: e, primary: 1, geometry: [{material: {virtual: {}}, ${shape}}]}\n`,
+      `- sun: {dni: 1}\n- entity: {name: e, primary: 1, geometry: [{material: {virtual: ""}, ${shape}}]}\n`,
     ).doc,
   );
   const o = m.roots[0]?.objects[0];

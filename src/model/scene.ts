@@ -1,10 +1,12 @@
 import { isMap, isSeq, type Document, type YAMLMap } from 'yaml';
 import { fromTransform, IDENTITY, type Mat34, type Vec3 } from '../geometry/transform';
 import { readAnchors } from '../schema/anchor';
+import { readMaterial } from '../schema/material';
 import { asMap, readParams, type ParamValues } from '../schema/params';
 import { isSupportedShape, readShapeParams, type SupportedShape } from '../schema/shapes';
+import { readSun } from '../schema/sun';
 import { TRANSFORM } from '../schema/transform';
-import { deref, getText, getValue, keysOf } from '../yaml/nodes';
+import { anchorOf, deref, getText, getValue, keysOf, nodeRange } from '../yaml/nodes';
 import { integerOf } from '../yaml/numbers';
 import type { Polyclip } from '../geometry/clip/polyclip';
 import type { Diagnostic } from '../yaml/types';
@@ -69,6 +71,8 @@ class SceneBuilder {
   private readonly stack = new Set<unknown>();
   /** Anchor lists already reported: template instances share them. */
   private readonly reportedAnchors = new Set<unknown>();
+  /** Materials and descriptors already validated: aliases share them. */
+  private readonly checkedMaterials = new Set<unknown>();
 
   constructor(private readonly doc: Document) {}
 
@@ -76,6 +80,7 @@ class SceneBuilder {
     const roots: SceneEntity[] = [];
     const root = this.doc.contents;
     if (isSeq(root)) {
+      this.topLevel(root.items);
       root.items.forEach((item, i) => {
         if (!isMap(item) || item.items.length !== 1) return;
         const value = getValue(item, 'entity');
@@ -99,6 +104,50 @@ class SceneBuilder {
       });
     }
     return { roots, diagnostics: this.diagnostics };
+  }
+
+  /**
+   * Top-level sun and materials. spec: solstice-format.md#top-level — exactly
+   * one `sun`; top-level materials are parsed, so validated, even unused.
+   */
+  private topLevel(items: readonly unknown[]): void {
+    let suns = 0;
+    for (const item of items) {
+      if (!isMap(item) || item.items.length !== 1) continue;
+      const sun = getValue(item, 'sun');
+      if (sun !== undefined) {
+        if (++suns > 1) {
+          this.error('a sun is already defined (exactly one `sun` is allowed)', item, 'top-level');
+        }
+        if (suns === 1) this.diagnostics.push(...readSun(this.doc, sun));
+      }
+      const material = getValue(item, 'material');
+      if (material !== undefined) {
+        const anchor = anchorOf(material);
+        this.diagnostics.push(
+          ...readMaterial(
+            this.doc,
+            material,
+            anchor ? `material &${anchor}` : 'material',
+            this.checkedMaterials,
+          ),
+        );
+      }
+    }
+    if (suns === 0) {
+      this.diagnostics.push({
+        severity: 'error',
+        message: 'no sun definition (exactly one `sun` is required)',
+        spec: 'top-level',
+      });
+    }
+  }
+
+  private error(message: string, node: unknown, spec: string): void {
+    const d: Diagnostic = { severity: 'error', message, spec };
+    const range = nodeRange(node);
+    if (range) d.range = range;
+    this.diagnostics.push(d);
   }
 
   private transform(map: YAMLMap, context: string): Mat34 {
@@ -173,7 +222,16 @@ class SceneBuilder {
     if (!isMap(node)) return undefined;
     const shape = keysOf(node).find((k) => (SHAPE_KEYS as readonly string[]).includes(k));
     if (!shape) return undefined;
-    const [front, back] = this.materialKinds(getValue(node, 'material'));
+    const material = getValue(node, 'material');
+    // spec: solstice-format.md#geometry — an object is a shape and a material.
+    if (material === undefined) {
+      this.error(`${entityName} ${shape}: missing required \`material\``, node, 'geometry');
+    } else {
+      this.diagnostics.push(
+        ...readMaterial(this.doc, material, `${entityName} material`, this.checkedMaterials),
+      );
+    }
+    const [front, back] = this.materialKinds(material);
     const out: SceneObject = {
       id,
       label: `${entityName} ${shape}`,

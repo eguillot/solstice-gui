@@ -126,7 +126,10 @@ Transforms follow [solstice-format.md#transform](solstice-format.md#transform):
 
 `{ severity: 'error'|'warning'|'info', message, range: [start, end], spec?: anchor }`.
 Phase 0: YAML syntax errors/warnings only. M3: every schema rule, each linked
-to a section of `solstice-format.md`.
+to a section of `solstice-format.md`. `model/scene.ts` collects them while it
+builds the scene: transforms, anchors and shapes of instantiated entities,
+plus the sun (`readSun`) and every top-level or object material
+(`readMaterial`). Nodes shared through aliases are reported once.
 
 ## Testing
 

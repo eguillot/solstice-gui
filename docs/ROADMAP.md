@@ -51,8 +51,10 @@ Tick a box in the same PR that delivers it.
 - [ ] Forms for structured parameters: clips, spectra, media, normal maps,
       pivots, anchors, names; switching a sun shape or a material descriptor;
       removing an optional key (back to its default)
-- [ ] Validate sun and material parameters in the diagnostics (the forms
-      already apply their bounds)
+- [x] Validate sun and material parameters in the diagnostics: exactly one
+      `sun`, its `dni`, at most one shape and its bound; one descriptor or
+      `front` and `back`, each with its parameters, media and keys; a
+      material on every object. A shared material is reported once
 - [x] Text patches and one undo/redo history in the store (ADR 0007); Undo/Redo controls come with the YAML pane
 - [x] Synchronised YAML editor (CodeMirror 6, ADR 0007): YAML tab next to
       Properties; typing re-derives the tree, properties, 3D and diagnostics;

@@ -31,7 +31,7 @@ describe('patchesOf', () => {
 
 describe('nodeAt', () => {
   const text =
-    '- template: &t\n    name: t\n    primary: 0\n    geometry: [{material: {virtual: {}}, cuboid: {size: [1, 1, 1]}}]\n' +
+    '- template: &t\n    name: t\n    primary: 0\n    geometry: [{material: {virtual: ""}, cuboid: {size: [1, 1, 1]}}]\n' +
     '- entity:\n    name: e\n    primary: 0\n    children: [*t]\n';
   const outline = buildOutline(loadYaml(text).doc);
 
