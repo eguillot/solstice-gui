@@ -125,10 +125,12 @@ See [`EMBEDDING.md`](EMBEDDING.md).
       pinned to the build's commit)
 - [x] Host page e2e test: two instances, foreign stylesheet (`e2e/host.spec.ts`,
       library build served under a sub-path)
+- [x] Releases: version tag → GitHub release with the library archive and its
+      SHA-256 (`.github/workflows/release.yml`, `scripts/pack-lib.sh`)
 
 ## Later
-- [ ] Third-party licence notices of the bundled packages (three.js, React,
-      CodeMirror…) shipped with the build
+- [x] Third-party licence notices of the bundled packages (three.js, React,
+      CodeMirror…) shipped with the build (`THIRD_PARTY_LICENSES.txt`)
 - [ ] Compare with `solstice -g` OBJ dumps
 - [ ] Display simulation outputs (`solstice-output(5)`)
 - [ ] Installable PWA
