@@ -19,6 +19,7 @@ npm run e2e         # Playwright smoke tests (builds first)
 npm run lint        # ESLint + Prettier check
 npm run typecheck   # tsc --noEmit
 npm run build       # production build in dist/
+npm run build:lib   # library build in dist/lib/ (EMBEDDING.md)
 npm run format      # Prettier write
 ```
 

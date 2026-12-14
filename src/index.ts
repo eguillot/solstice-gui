@@ -1,0 +1,21 @@
+/**
+ * Public API of the library (ADR 0006, docs/EMBEDDING.md): `mount` and its
+ * types. The bundle's entry is `lib.ts`, which adds the stylesheet; this file
+ * stays free of it so its `.d.ts` has no CSS import.
+ */
+
+export { mount } from './app/mount';
+export type {
+  Assets,
+  Bytes,
+  ChangeEvent,
+  EditorHandle,
+  MountOptions,
+  SelectEvent,
+  YamlFile,
+} from './app/mount';
+export { ALL_BUTTONS, DEFAULT_OPTIONS } from './app/options';
+export type { EditorOptions, EditorOptionsInput, ToolbarButtons } from './app/options';
+export type { Patch } from './edit/patch';
+export type { OutlineKind } from './model/outline';
+export type { Diagnostic } from './yaml/types';

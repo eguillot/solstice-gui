@@ -5,12 +5,23 @@
   "description": "Static web viewer and editor for Solstice (Meso-Star) YAML geometry files",
   "license": "GPL-3.0-or-later",
   "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/lib/types/index.d.ts",
+      "import": "./dist/lib/solstice-gui.js"
+    },
+    "./style.css": "./dist/lib/style.css"
+  },
+  "files": [
+    "dist/lib"
+  ],
   "engines": {
     "node": ">=20.19"
   },
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:lib": "vite build --mode lib && tsc -p tsconfig.lib.json && node scripts/check-lib.mjs",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",

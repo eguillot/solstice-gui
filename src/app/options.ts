@@ -40,8 +40,16 @@ export type EditorOptionsInput = {
   [K in keyof Omit<EditorOptions, 'toolbar'>]?: EditorOptions[K] | undefined;
 } & { toolbar?: { [K in keyof ToolbarButtons]?: boolean | undefined } | undefined };
 
+/**
+ * Version of the spec linked by default: the commit a build was made from
+ * (vite.config.ts), so an editor bundled by a host links to the spec it
+ * implements; `main` in development and tests.
+ */
+export const SPEC_REF: string =
+  typeof __SOLSTICE_GUI_COMMIT__ === 'string' ? __SOLSTICE_GUI_COMMIT__ : 'main';
+
 export const DEFAULT_OPTIONS: EditorOptions = {
-  specUrl: 'https://github.com/eguillot/solstice-gui/blob/main/docs/solstice-format.md',
+  specUrl: `https://github.com/eguillot/solstice-gui/blob/${SPEC_REF}/docs/solstice-format.md`,
   guardUnsaved: true,
   toolbar: { open: false, example: false, export: false },
 };

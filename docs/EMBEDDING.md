@@ -15,8 +15,10 @@ and reports changes back.
 
 ## API
 
-`mount()` ✅ (`src/app/mount.tsx`, types included); the package that exports it
-(library build) is to do, so the import lines are still proposed.
+`mount()` ✅ (`src/app/mount.tsx`), packaged by `npm run build:lib` ✅ (see
+"Library build"). The package name in the import lines is the one of
+`package.json`; how solstice-web installs it (npm or git dependency) is still
+to agree.
 
 ```js
 import { mount } from 'solstice-gui';      // ES module, React bundled inside
@@ -54,12 +56,32 @@ pending `setYaml` or `setAssets` still settle. The standalone app is
 
 ### Spec links
 Diagnostics and forms link to `docs/solstice-format.md` at `specUrl#anchor`.
-The default points at this repository's `main`, so an embedded editor would
-link to the latest spec, not to the one of the version it bundles. A host
-should pass a URL pinned to that version, e.g.
-`https://github.com/eguillot/solstice-gui/blob/<tag or commit>/docs/solstice-format.md`,
-or the URL of a copy it serves itself (offline use). The library build
-(next roadmap item) will pin the default to the commit it is built from.
+The default is pinned at build time to the commit the bundle (library or
+standalone app) was built from, `…/blob/<commit>/docs/solstice-format.md`
+(`SPEC_REF` in `src/app/options.ts`, set by `vite.config.ts`), so an embedded
+editor links to the spec of the version it bundles. Development and tests,
+and a build outside git, link to `main`. A host may still pass `specUrl`, e.g.
+the URL of a copy it serves itself (offline use). ✅
+
+### Library build
+`npm run build:lib` writes `dist/lib/` ✅:
+
+| File | Content |
+| ---- | ------- |
+| `solstice-gui.js` | the entry: `mount`, `ALL_BUTTONS`, `DEFAULT_OPTIONS` (`src/index.ts`); React, zustand, yaml bundled inside |
+| `Viewport-*.js`, `YamlEditor-*.js` | three.js and CodeMirror, loaded when first shown |
+| other `*.js` | chunks shared by the above |
+| `style.css` | `src/ui/app.css`, scoped under `.solstice-gui` (not `standalone.css`) |
+| `types/index.d.ts` | the types of `mount`, its options, handle and events |
+
+Every chunk is imported by a `./` path, so the browser resolves it from the
+importing module's URL: the folder can be served under any base path, with no
+host bundler configuration. React is built in production mode
+(`process.env.NODE_ENV` replaced), since a host bundler does not process the
+library again. `scripts/check-lib.mjs` checks these points after each build
+(also run in CI). `package.json` maps `solstice-gui` and
+`solstice-gui/style.css` to these files (`exports`); it stays `private` until
+the way of distributing it is agreed.
 
 ### Assets
 The editor asks for files by path, relative to the project root, once
@@ -170,8 +192,9 @@ silently); solstice-web, which saves itself, passes `false`.
 - **three.js.** Both use 0.187. The library build bundles its own copy; a host
   that wants one copy aliases `three` at build time. Keep the versions aligned.
 - **Packaging.** An npm package or a git dependency pinned to a tag; ES module
-  only, with `.d.ts`. The 3D chunk stays lazy and is resolved from
-  `import.meta.url`, so it works under any base path.
+  only, with `.d.ts`. The 3D chunk stays lazy and is resolved from the
+  module's URL, so it works under any base path. The build exists (see
+  "Library build"); the distribution channel is still to choose.
 - **Cross-origin isolation.** The editor fetches nothing cross-origin, so
   COOP/COEP in the host need no change.
 - **Licence.** Both GPL-3.0.
