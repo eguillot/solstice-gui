@@ -1,8 +1,9 @@
-import { isAlias, isMap, isPair, isScalar, isSeq, type YAMLMap } from 'yaml';
+import { isAlias, isMap, isPair, isScalar, isSeq, Scalar, type YAMLMap } from 'yaml';
 import { arity } from '../schema/fields';
 import type { ParamSpec } from '../schema/params';
 import { getValue, nodeRange, scalarText } from '../yaml/nodes';
 import type { Patch } from './patch';
+import { stringScalar } from './scalar';
 
 /**
  * Form fields → text patches (ADR 0002, ADR 0007). A field is a parameter at
@@ -52,9 +53,14 @@ export function readField(base: YAMLMap, path: readonly string[], spec: ParamSpe
   return { kind: 'absent' };
 }
 
-/** YAML text of a field value: a scalar, or a flow sequence. */
+/**
+ * YAML text of a new field value: a scalar, or a flow sequence. A string is
+ * written so that it reads back as itself even in a flow mapping (quoted
+ * when a plain `,`, `[`, `]`, `{` or `}` would end or split it).
+ */
 export function valueText(spec: ParamSpec, texts: readonly string[]): string {
   const parts = texts.map((t) => t.trim());
+  if (spec.type === 'string') return stringScalar(parts[0] ?? '', undefined, true);
   return arity(spec) === 1 ? (parts[0] ?? '') : `[${parts.join(', ')}]`;
 }
 
@@ -91,13 +97,39 @@ export function setField(
     items.forEach((item, c) => {
       const next = (texts[c] ?? '').trim();
       const range = nodeRange(item);
-      if (range && next !== state.texts[c])
-        patches.push({ start: range[0], end: range[1], insert: next });
+      if (!range || next === state.texts[c]) return;
+      patches.push({
+        start: range[0],
+        end: range[1],
+        insert: scalarInsert(text, item, next, spec, map.flow ?? false),
+      });
     });
     // Last first: each patch applies to the text the previous one produced.
     return patches.reverse();
   }
   return [];
+}
+
+/**
+ * Text replacing the scalar `item` by `next`. Numbers are written as typed
+ * (checkComponent accepts only plain decimals). A string keeps the item's
+ * quoting and is quoted when plain text would not read back as itself in
+ * its mapping (flow or block). The line breaks a block scalar's span ends
+ * with are kept.
+ */
+function scalarInsert(
+  text: string,
+  item: unknown,
+  next: string,
+  spec: ParamSpec,
+  flow: boolean,
+): string {
+  if (spec.type !== 'string' || !isScalar(item)) return next;
+  const block = item.type === Scalar.BLOCK_LITERAL || item.type === Scalar.BLOCK_FOLDED;
+  const out = stringScalar(next, block ? undefined : item.type, flow);
+  const range = nodeRange(item);
+  const old = range ? text.slice(range[0], range[1]) : '';
+  return block ? out + (/(\r?\n)*$/.exec(old)?.[0] ?? '') : out;
 }
 
 /** `{ a: { b: value } }` for the keys still missing below an inserted key. */
