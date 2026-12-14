@@ -11,6 +11,11 @@ patches. See the yaml-roundtrip skill.
   style (flow `, k: v` or a new block line at the key column, file line
   endings); a value reached through an alias is refused unless `shared` (the
   Document) is given: then the anchored text is edited, for every usage.
+  A string is written so it reads back as itself where it stands (`scalar.ts`):
+  its quotes are kept, and plain text is quoted when it would not read back,
+  e.g. `room,v2.stl` in a flow mapping.
+- `scalar.ts`: `plainReadsBack` (checked by parsing the text where it would
+  stand) and `stringScalar` (the text in the replaced scalar's style).
 - `alias.ts`: the other alias choice, a local copy: `*name` becomes the text
   of its anchored node, without anchors, re-indented (a flow collection
   holding it is rewritten in block style when safe).

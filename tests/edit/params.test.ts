@@ -4,7 +4,7 @@ import { readField, setField } from '../../src/edit/params';
 import { applyPatches } from '../../src/edit/patch';
 import { locate } from '../../src/model/locate';
 import { PARSE_OPTIONS } from '../../src/yaml/load';
-import { CUBOID, CYLINDER } from '../../src/schema/shapes';
+import { CUBOID, CYLINDER, STL } from '../../src/schema/shapes';
 import { TRANSFORM } from '../../src/schema/transform';
 import type { ParamSchema, ParamSpec } from '../../src/schema/params';
 
@@ -155,6 +155,45 @@ describe('setField', () => {
       '3',
     ]);
     expect(out).toBe('- geometry:\n    - cuboid: { size: [1, 2, 3] }\n');
+  });
+
+  it('quotes a string that would split a flow mapping, so the path reads back whole', () => {
+    // `{path: room,v2.stl}` would read as `path: room` plus a key `v2.stl`.
+    const text = '- geometry:\n    - stl: {path: room.stl}\n';
+    const path = param(STL, 'path');
+    for (const typed of ['room,v2.stl', 'a[1].stl', 'x}.stl', 'mesh/part 1.stl']) {
+      const out = edit(text, '0/geometry/0', ['stl', 'path'], path, [typed]);
+      const doc = parseDocument(out, PARSE_OPTIONS);
+      expect(doc.errors).toEqual([]);
+      expect(doc.toJS()).toEqual([{ geometry: [{ stl: { path: typed } }] }]);
+    }
+    expect(edit(text, '0/geometry/0', ['stl', 'path'], path, ['room,v2.stl'])).toBe(
+      '- geometry:\n    - stl: {path: "room,v2.stl"}\n',
+    );
+    expect(edit(text, '0/geometry/0', ['stl', 'path'], path, ['mesh/part 1.stl'])).toBe(
+      '- geometry:\n    - stl: {path: mesh/part 1.stl}\n',
+    );
+  });
+
+  it('keeps a string plain in a block mapping, and keeps its quotes', () => {
+    const path = param(STL, 'path');
+    const block = '- geometry:\n    - stl:\n        path: room.stl\n';
+    expect(edit(block, '0/geometry/0', ['stl', 'path'], path, ['room,v2.stl'])).toBe(
+      block.replace('room.stl', 'room,v2.stl'),
+    );
+    const quoted = "- geometry:\n    - stl: {path: 'room.stl'}\n";
+    expect(edit(quoted, '0/geometry/0', ['stl', 'path'], path, ["it's.stl"])).toBe(
+      "- geometry:\n    - stl: {path: 'it''s.stl'}\n",
+    );
+  });
+
+  it('inserts a missing string key quoted when a flow mapping needs it', () => {
+    const text = '- geometry:\n    - stl: {}\n';
+    const out = edit(text, '0/geometry/0', ['stl', 'path'], param(STL, 'path'), ['a,b.stl']);
+    expect(out).toBe('- geometry:\n    - stl: { path: "a,b.stl" }\n');
+    expect(parseDocument(out, PARSE_OPTIONS).toJS()).toEqual([
+      { geometry: [{ stl: { path: 'a,b.stl' } }] },
+    ]);
   });
 
   it('refuses a value shared through an alias', () => {
