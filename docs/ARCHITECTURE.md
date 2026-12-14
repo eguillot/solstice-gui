@@ -120,7 +120,7 @@ Solstice is right-handed **Z-up**. The viewer keeps world = Solstice frame:
 Z blue. No global rotation hack.
 
 Transforms follow [solstice-format.md#transform](solstice-format.md#transform):
-`p' = Rx·Ry·Rz·p + T` (TODO(verify), OPEN_QUESTIONS Q1).
+`p' = Rx·Ry·Rz·p + T`, confirmed by a Solstice dump (OPEN_QUESTIONS Q1, resolved).
 
 ## Diagnostics
 
