@@ -35,6 +35,8 @@ export type FieldState =
   | { kind: 'absent' }
   /** Present but not the expected shape (e.g. 2 numbers for a real3): rewritten whole. */
   | { kind: 'invalid' }
+  /** A structure the form does not edit, e.g. a spectrum list where a real may stand. */
+  | { kind: 'structured'; what: string }
   /** Reached through `*alias` (in `parent`): shared text, edited only by choice. */
   | { kind: 'alias'; alias: string; node: Alias; parent: YAMLMap | YAMLSeq };
 
@@ -61,6 +63,8 @@ export function readField(
       map = raw;
       continue;
     }
+    if (spec.spectrum && (isSeq(raw) || isMap(raw)))
+      return { kind: 'structured', what: 'a spectrum' };
     if (arity(spec) === 1) {
       const t = scalarText(raw);
       return t === undefined || (isScalar(raw) && raw.value === null)
@@ -128,6 +132,7 @@ export function setField(
     }
     const state = readField(map, [key], spec, shared);
     if (state.kind === 'alias') throw new Error(`\`${key}\` is shared through *${state.alias}`);
+    if (state.kind === 'structured') throw new Error(`\`${key}\` is ${state.what}`);
     if (state.kind !== 'value') return [replaceNode(text, raw, nested)];
     const items = arity(spec) === 1 ? [raw] : (raw as YAMLSeq).items.map((it) => follow(it, key));
     // Where the scalar stands: in this mapping, or, through an alias, at its

@@ -89,7 +89,7 @@ const SCENE = `- geometry: &g
 describe('formSections', () => {
   const doc = parseDocument(SCENE, PARSE_OPTIONS);
   const sections = (kind: 'entity' | 'object', id: string) =>
-    formSections(kind, locate(doc, id)?.node).map((s) => [s.title, Object.keys(s.schema)]);
+    formSections(kind, locate(doc, id)?.node, doc).map((s) => [s.title, Object.keys(s.schema)]);
 
   it('gives an entity its transform', () => {
     expect(sections('entity', '1/entity')).toEqual([['Transform', ['translation', 'rotation']]]);
@@ -260,6 +260,63 @@ describe('properties form', () => {
     panel(store);
     expect(screen.getByText(/also change/).textContent).toMatch(/1 usage\(s\) of &g/);
     expect(screen.getByLabelText('size x')).toHaveProperty('readOnly', false);
+  });
+});
+
+describe('sun and material forms', () => {
+  const TEXT = `- sun: {dni: 1000, pillbox: {half_angle: 0.2664}}
+- material: &m
+    mirror: {reflectivity: [{wavelength: 0.3, data: 0.9}], slope_error: 0}
+- entity:
+    name: a
+    primary: 0
+    geometry:
+      - material: *m
+        cuboid: {size: [1, 1, 1]}
+`;
+
+  it('edits the dni and the sun shape, with the spec bounds', async () => {
+    const store = await open(TEXT);
+    act(() => store.getState().select('0/sun'));
+    panel(store);
+    fireEvent.change(screen.getByLabelText('dni'), { target: { value: '950' } });
+    fireEvent.change(screen.getByLabelText('half_angle'), { target: { value: '91' } });
+    expect(screen.getByRole('alert').textContent).toMatch(/\]0, 90\]/);
+    expect(store.getState().file?.yaml.text).toBe(TEXT.replace('dni: 1000', 'dni: 950'));
+  });
+
+  it('inserts microfacet from its list and leaves a spectrum to the YAML tab', async () => {
+    const store = await open(TEXT);
+    act(() => store.getState().select('1/material'));
+    panel(store);
+    const microfacet = screen.getByLabelText('microfacet') as HTMLSelectElement;
+    expect(microfacet.value).toBe('');
+    expect(microfacet.options[0]?.textContent).toBe('default: BECKMANN');
+    fireEvent.change(microfacet, { target: { value: 'PILLBOX' } });
+    expect(store.getState().file?.yaml.text).toContain(
+      'mirror: {reflectivity: [{wavelength: 0.3, data: 0.9}], slope_error: 0, microfacet: PILLBOX}',
+    );
+    expect(screen.getByLabelText('reflectivity')).toHaveProperty('readOnly', true);
+    expect(screen.getByText(/A spectrum: edit it in the YAML tab/)).toBeTruthy();
+  });
+
+  it('offers the alias choice on an object material shared through *m', async () => {
+    const store = await open(TEXT);
+    act(() => store.getState().select('2/entity/geometry/0'));
+    panel(store);
+    expect(screen.getByLabelText('slope_error')).toHaveProperty('readOnly', true);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Copy here' })[0] as HTMLElement);
+    expect(store.getState().file?.yaml.text).toContain(
+      '      - material:\n          mirror: {reflectivity: [{wavelength: 0.3, data: 0.9}], slope_error: 0}\n',
+    );
+    const slope = screen.getByLabelText('slope_error');
+    expect(slope).toHaveProperty('readOnly', false);
+    fireEvent.change(slope, { target: { value: '0.003' } });
+    // The original material keeps its value.
+    expect(store.getState().file?.yaml.text).toContain(
+      '- material: &m\n    mirror: {reflectivity: [{wavelength: 0.3, data: 0.9}], slope_error: 0}\n',
+    );
+    expect(store.getState().file?.yaml.text).toContain('slope_error: 0.003}');
   });
 });
 
