@@ -20,9 +20,77 @@ export function layoutSize(width: number, height: number): LayoutSize {
   return width < MEDIUM_MAX_WIDTH ? 'medium' : 'wide';
 }
 
-/** On a compact layout panes cannot sit side by side: `both` shows the 3D view. */
-export function effectiveFocus(focus: Focus, size: LayoutSize): Focus {
+/**
+ * Areas the editor may show (the `panes` option): the left panel (tree), the
+ * 3D view, the right panel (properties and/or YAML).
+ */
+export interface Areas {
+  left: boolean;
+  view: boolean;
+  right: boolean;
+}
+
+export const ALL_AREAS: Areas = { left: true, view: true, right: true };
+
+/**
+ * Focus actually shown. On a compact layout panes cannot sit side by side:
+ * `both` shows the 3D view. Without a 3D view only text is left, without text
+ * panes only the 3D view.
+ */
+export function effectiveFocus(focus: Focus, size: LayoutSize, areas: Areas = ALL_AREAS): Focus {
+  if (!areas.view) return 'text';
+  if (!areas.left && !areas.right) return '3d';
   return size === 'compact' && focus === 'both' ? '3d' : focus;
+}
+
+/** The focus switch is offered only when there is a choice. */
+export function canSwitchFocus(areas: Areas): boolean {
+  return areas.view && (areas.left || areas.right);
+}
+
+/**
+ * CSS grid template of the editor for a size, an effective focus and the
+ * areas shown: toolbar on top, diagnostics at the bottom.
+ */
+export function gridTemplate(size: LayoutSize, focus: Focus, areas: Areas = ALL_AREAS): string {
+  const rows = (cells: string[][], heights: string[], columns: string[]) =>
+    [
+      `'${cells[0]?.map(() => 'toolbar').join(' ')}' auto`,
+      ...cells.map((r, i) => `'${r.join(' ')}' ${heights[i]}`),
+      `'${cells[0]?.map(() => 'diag').join(' ')}' auto / ${columns.join(' ')}`,
+    ].join(' ');
+  const fill = 'minmax(0, 1fr)';
+  const text = [areas.left && 'left', areas.right && 'right'].filter(
+    (a): a is string => typeof a === 'string',
+  );
+  if (focus === '3d' || text.length === 0) return rows([['view']], [fill], [fill]);
+  if (focus === 'text') {
+    if (text.length === 1 || size !== 'compact')
+      return rows(
+        [text],
+        [fill],
+        text.map(() => fill),
+      );
+    return rows([['left'], ['right']], [fill, fill], [fill]); // stacked
+  }
+  // both: text panes beside the 3D view.
+  if (size === 'medium') {
+    const col =
+      text.length === 2
+        ? [
+            ['left', 'view'],
+            ['right', 'view'],
+          ]
+        : [[text[0] ?? '', 'view']];
+    return rows(
+      col,
+      col.map(() => fill),
+      ['280px', fill],
+    );
+  }
+  const cells = [...(areas.left ? ['left'] : []), 'view', ...(areas.right ? ['right'] : [])];
+  const widths = [...(areas.left ? ['300px'] : []), fill, ...(areas.right ? ['340px'] : [])];
+  return rows([cells], [fill], widths);
 }
 
 /**

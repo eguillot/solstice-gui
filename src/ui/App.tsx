@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useRef, useState, type DragEvent } from 'r
 import { useEditorOptions } from '../app/options';
 import { useAppStore } from '../app/storeContext';
 import { DiagnosticsBar } from './DiagnosticsBar';
-import { effectiveFocus, useLayoutSize, type Focus } from './layout';
+import { canSwitchFocus, effectiveFocus, gridTemplate, useLayoutSize, type Focus } from './layout';
 import { OutlineTree } from './OutlineTree';
 import { PropertiesPanel } from './PropertiesPanel';
 import { confirmDiscard, isTextField, useUnsavedWarning } from './unsaved';
@@ -28,14 +28,18 @@ export function App() {
   const undo = useAppStore((s) => s.undo);
   const redo = useAppStore((s) => s.redo);
   const [tab, setTab] = useState<RightTab>('properties');
-  const { guardUnsaved, toolbar } = useEditorOptions();
+  const { guardUnsaved, toolbar, panes } = useEditorOptions();
+  // The `panes` option (EMBEDDING.md): which areas exist at all.
+  const tabs = TABS.filter((t) => panes[t.value]);
+  const areas = { left: panes.tree, view: panes.view3d, right: tabs.length > 0 };
+  const shownTab = tabs.some((t) => t.value === tab) ? tab : tabs[0]?.value;
   const canDrop = toolbar.open;
   useUnsavedWarning(edited.size > 0, guardUnsaved);
   const [dragging, setDragging] = useState(false);
   const [focus, setFocus] = useState<Focus>('both');
   const ref = useRef<HTMLDivElement>(null);
   const size = useLayoutSize(ref);
-  const shown = effectiveFocus(focus, size);
+  const shown = effectiveFocus(focus, size, areas);
   const compact = size === 'compact';
 
   const onDrop = useCallback(
@@ -52,6 +56,7 @@ export function App() {
     <div
       ref={ref}
       className={`solstice-gui sg-app sg-app--${size} sg-app--focus-${shown}${dragging ? ' sg-app--dragging' : ''}`}
+      style={{ gridTemplate: gridTemplate(size, shown, areas) }}
       // Dropping files opens them: only where the host lets the editor open files.
       onDragOver={
         canDrop
@@ -75,56 +80,68 @@ export function App() {
         e.preventDefault();
       }}
     >
-      <Toolbar focus={shown} onFocus={setFocus} compact={compact} />
-      <aside className="sg-panel sg-panel--left">
-        <h2>Scene</h2>
-        {file ? (
-          <OutlineTree nodes={file.outline} />
-        ) : toolbar.open || toolbar.example ? (
-          <p className="sg-hint">
-            {toolbar.open && 'Open or drop a Solstice .yaml file (with its STL files). '}
-            {toolbar.example && (
-              <>
-                Click <em>Load example</em> for a demo scene.
-              </>
-            )}
-          </p>
-        ) : (
-          <p className="sg-hint">No file loaded.</p>
-        )}
-      </aside>
-      <main className="sg-viewport">
-        <Suspense fallback={<p className="sg-hint">Loading 3D view…</p>}>
-          <Viewport compact={compact} hidden={shown === 'text'} />
-        </Suspense>
-      </main>
-      <aside className="sg-panel sg-panel--right">
-        <div className="sg-tabs" role="tablist" aria-label="Details">
-          {TABS.map((t) => (
-            <button
-              key={t.value}
-              type="button"
-              role="tab"
-              aria-selected={tab === t.value}
-              className="sg-tab"
-              onClick={() => setTab(t.value)}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-        <div className="sg-tabpanel" role="tabpanel">
-          {tab === 'properties' ? (
-            <PropertiesPanel />
-          ) : file ? (
-            <Suspense fallback={<p className="sg-hint">Loading editor…</p>}>
-              <YamlEditor />
-            </Suspense>
+      <Toolbar
+        focus={shown}
+        onFocus={canSwitchFocus(areas) ? setFocus : undefined}
+        compact={compact}
+      />
+      {areas.left && (
+        <aside className="sg-panel sg-panel--left">
+          <h2>Scene</h2>
+          {file ? (
+            <OutlineTree nodes={file.outline} />
+          ) : toolbar.open || toolbar.example ? (
+            <p className="sg-hint">
+              {toolbar.open && 'Open or drop a Solstice .yaml file (with its STL files). '}
+              {toolbar.example && (
+                <>
+                  Click <em>Load example</em> for a demo scene.
+                </>
+              )}
+            </p>
           ) : (
             <p className="sg-hint">No file loaded.</p>
           )}
-        </div>
-      </aside>
+        </aside>
+      )}
+      {areas.view && (
+        <main className="sg-viewport">
+          <Suspense fallback={<p className="sg-hint">Loading 3D view…</p>}>
+            <Viewport compact={compact} hidden={shown === 'text'} />
+          </Suspense>
+        </main>
+      )}
+      {areas.right && (
+        <aside className="sg-panel sg-panel--right">
+          {tabs.length > 1 && (
+            <div className="sg-tabs" role="tablist" aria-label="Details">
+              {tabs.map((t) => (
+                <button
+                  key={t.value}
+                  type="button"
+                  role="tab"
+                  aria-selected={shownTab === t.value}
+                  className="sg-tab"
+                  onClick={() => setTab(t.value)}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="sg-tabpanel" role={tabs.length > 1 ? 'tabpanel' : undefined}>
+            {shownTab === 'properties' ? (
+              <PropertiesPanel />
+            ) : file ? (
+              <Suspense fallback={<p className="sg-hint">Loading editor…</p>}>
+                <YamlEditor />
+              </Suspense>
+            ) : (
+              <p className="sg-hint">No file loaded.</p>
+            )}
+          </div>
+        </aside>
+      )}
       <DiagnosticsBar compact={compact} />
     </div>
   );

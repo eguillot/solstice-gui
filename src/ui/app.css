@@ -86,43 +86,8 @@
   overflow: hidden;
 }
 
-.sg-app--wide.sg-app--focus-both {
-  grid-template:
-    'toolbar toolbar toolbar' auto
-    'left view right' minmax(0, 1fr)
-    'diag diag diag' auto / 300px minmax(0, 1fr) 340px;
-}
-
-.sg-app--medium.sg-app--focus-both {
-  grid-template:
-    'toolbar toolbar' auto
-    'left view' minmax(0, 1fr)
-    'right view' minmax(0, 1fr)
-    'diag diag' auto / 280px minmax(0, 1fr);
-}
-
-.sg-app--wide.sg-app--focus-text,
-.sg-app--medium.sg-app--focus-text {
-  grid-template:
-    'toolbar toolbar' auto
-    'left right' minmax(0, 1fr)
-    'diag diag' auto / minmax(0, 1fr) minmax(0, 1fr);
-}
-
-.sg-app--compact.sg-app--focus-text {
-  grid-template:
-    'toolbar' auto
-    'left' minmax(0, 1fr)
-    'right' minmax(0, 1fr)
-    'diag' auto / minmax(0, 1fr);
-}
-
-.sg-app--focus-3d {
-  grid-template:
-    'toolbar' auto
-    'view' minmax(0, 1fr)
-    'diag' auto / minmax(0, 1fr);
-}
+/* The grid template follows the size, the focus and the panes shown:
+   gridTemplate() in src/ui/layout.ts, set inline on .sg-app. */
 
 .sg-app--focus-3d .sg-panel,
 .sg-app--focus-text .sg-viewport {
