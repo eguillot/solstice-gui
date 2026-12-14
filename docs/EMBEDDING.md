@@ -26,6 +26,7 @@ const editor = mount(element, {
   panes: { tree: true, properties: true, view3d: true, yaml: true },
   toolbar: { open: false, example: false, export: false },
   specUrl: 'https://github.com/eguillot/solstice-gui/blob/main/docs/solstice-format.md',
+  guardUnsaved: false,                     // no window.confirm / beforeunload
   onChange({ path, text, patches }) {},    // after every edit (M3)
   onSelect({ path, kind, name }) {},       // outline / 3D selection
   onDiagnostics(diagnostics) {},           // parse, schema and mesh diagnostics
@@ -94,7 +95,7 @@ the node.
 | 3 | I/O through options and callbacks; Open/Example/Export buttons optional | the host owns files and storage | to do (M3) |
 | 4 | `src/yaml`, `src/schema`, `src/model`, `src/geometry` import no React, DOM or three.js scene object | reuse in a Worker or the host | ✅ (rule 3 of AGENTS.md) |
 | 5 | CSS scoped under `.solstice-gui`, classes prefixed `sg-`; theme through `--sg-*` custom properties | no leak into the host page, no clash with its classes (solstice-web has `.panel`, `.muted`…) | ✅ (`src/ui/app.css`, checked by `tests/css-scope.test.ts`; page rules in `standalone.css`) |
-| 6 | No fixed URL, no global (`window`, `localStorage`, `location`) unless opted in | several hosts, offline use | partial: spec URL hard-coded |
+| 6 | No fixed URL, no global (`window`, `localStorage`, `location`) unless opted in | several hosts, offline use | ✅ for the spec URL (`specUrl`, default: this repository's `docs/solstice-format.md`) and the unsaved-edits guard (`guardUnsaved`, default on: `window.confirm` before discarding, `beforeunload` warning); both in `src/app/options.ts`, one `OptionsProvider` per instance |
 | 7 | Sizes from the container, not the viewport | the editor is a pane of the host | ✅ (`src/ui/layout.ts`, PR #14) |
 
 ### Theme

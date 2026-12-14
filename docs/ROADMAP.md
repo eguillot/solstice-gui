@@ -108,7 +108,8 @@ See [`EMBEDDING.md`](EMBEDDING.md).
 - [x] Embedding constraints and proposed API (ADR 0006, `docs/EMBEDDING.md`)
 - [x] One store per instance (React context), no module-level state — before M3
 - [x] CSS scoped under `.solstice-gui`, theme through `--sg-*` properties — before M3
-- [ ] Spec link URL as an option
+- [x] Spec link URL as an option (`specUrl`), with the opt-in unsaved-edits
+      guard (`guardUnsaved`): `src/app/options.ts`
 - [ ] `mount(element, options) → handle` entry point; the standalone app uses it
 - [ ] Library build (ES module + `.d.ts`), lazy 3D chunk resolved from `import.meta.url`
 - [ ] Host page e2e test: two instances, foreign stylesheet
