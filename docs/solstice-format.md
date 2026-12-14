@@ -303,7 +303,7 @@ Minimum at the origin. [MAN5] The anchor form
 | `mirror` | `reflectivity`: mtl-data in `[0,1]` (req.); `slope_error`: mtl-data in `[0,1]` (req., enforced by [PARSER]); `microfacet`: `BECKMANN` (default) \| `PILLBOX`; `normal_map` | specular if `slope_error = 0`, glossy otherwise. |
 | `matte` | `reflectivity`: mtl-data in `[0,1]` (req.); `normal_map` | Lambertian. |
 | `dielectric` | `medium_i`, `medium_t`: medium-descriptor (req.); `normal_map` | Must be double-sided with inverted media for consistency. |
-| `thin_dielectric` | `thickness`: real in `[0, INF)`; `medium_i`, `medium_t` (req.); `normal_map` | `medium_t` is the slab medium. |
+| `thin_dielectric` | `thickness`: real in `[0, INF)` (req.: `CHECK_PARAM` in [PARSER]); `medium_i`, `medium_t` (req.); `normal_map` | `medium_t` is the slab medium. |
 | `virtual` | empty value (`virtual:` or `virtual: ""`) | Fully transparent; typically for receivers. |
 
 ### Normal map
@@ -456,7 +456,7 @@ the man page's `Rx·Ry·Rz·(T + p)` does not match Solstice's output.
                 [ spectrum: <spectrum-data-list> ]   # default: SMARTS 0.28–4 µm
                 [ <sun-shape> ]           # default: Dirac (point source)
 <sun-shape> ::= pillbox:  {half_angle: REAL}   # ]0, 90] degrees (typ. 0.2664)
-              | gaussian: {std_dev: REAL}      # ]0, INF) degrees (typ. 0.2)
+              | gaussian: {std_dev: REAL}      # ]0, 90] degrees in [PARSER] (D13; [MAN5]: ]0, INF)), typ. 0.2
               | buie:     {csr: REAL}          # [1e-6, 0.849]
 ```
 - **The sun direction is not in the file.** It is given on the command line:
@@ -519,3 +519,4 @@ counter-clockwise order appears tinted from outside.
 | D10 | Hole inside one grid triangle | — | [SCPR] `register_paths` triangulates each Clipper output path on its own: for a contour lying strictly inside one triangle of the sheet, the outer triangle is kept and the hole path is triangulated as a filled polygon, so the area is **covered twice** (a 3-vertex hole with reversed orientation). Rays hit the surface there: **the hole does not exist in Solstice** | draw the hole and **warn** that Solstice does not cut it (raise `slices`). Under the display cap the drawn grid is coarser than the solver's and not nested in it, so the check runs analytically on the solver's grid instead (`solverD10`: the cell holding the `SUB` contour, then the side of its `id0 → id3` diagonal). It is exact unless an earlier polyclip re-triangulated that triangle; then, and for every `SUB` contour of a capped hemisphere disc, an info says it cannot be checked |
 | D11 | Polyclip that is not a mapping | — | [PARSER] `parse_polyclip` logs an error but returns success | error |
 | D12 | Clip coordinate range | — | [SCPR] accepts up to ±2⁴⁰ | the tool clips up to ±2³³ (clipper2-ts uses JS numbers, safe to 2⁵³ once scaled by 2²⁰); beyond, it warns and does not draw |
+| D13 | Gaussian sun `std_dev` | `]0, INF)` | [PARSER] `solparser_sun.c` reads it with `parse_real(…, nextafter(0, 1), 90, …)`: `]0, 90]` | follow the parser: `]0, 90]` |

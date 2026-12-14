@@ -50,6 +50,9 @@ diverges where noted in [format: divergences](solstice-format.md#divergences-bet
   `register_paths` triangulates each Clipper output path separately: a hole
   path is triangulated as a filled polygon, so the area is covered twice.
   Fix: triangulate an outer path with its holes (Clipper `PolyTree`).
+- **D13 — gaussian sun `std_dev` bound**: the parser enforces `]0, 90]`
+  (`solparser_sun.c`, `parse_real(…, nextafter(0, 1), 90, …)`) while the man
+  page documents `]0, INF)`. One of the two should change.
 - **D11 — non-mapping polyclip accepted**: `parse_polyclip` returns `RES_OK`
   on its "expect a mapping" error path (`res = RES_OK; goto error;`).
 - **Hemisphere disc: ignored return code** — `build_triangulated_disk`

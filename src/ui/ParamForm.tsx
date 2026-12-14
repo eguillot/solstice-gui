@@ -64,7 +64,9 @@ function Field({ owner, section, name, spec, locked, policy }: FieldProps) {
   const blank = (texts: string[]) => state.kind !== 'value' && texts.every((t) => t.trim() === '');
   const errors = drafts && !blank(drafts) ? checkField(spec, fill(drafts)) : [];
   const alias = state.kind === 'alias' ? `shared through *${state.alias}` : undefined;
-  const reason = locked ?? alias;
+  const structured =
+    state.kind === 'structured' ? `${state.what}: edit it in the YAML tab` : undefined;
+  const reason = locked ?? alias ?? structured;
   const id = `sg-field-${owner}-${path.join('-')}`.replace(/[^\w-]/g, '_');
 
   const change = (c: number, value: string) => {
@@ -98,37 +100,68 @@ function Field({ owner, section, name, spec, locked, policy }: FieldProps) {
         {spec.required && <span aria-hidden> *</span>}
       </label>
       <div className="sg-field__inputs" data-arity={n}>
-        {shown.map((t, c) => (
-          <input
-            key={c}
-            id={`${id}-${c}`}
-            className={`sg-input${errors[c] ? ' sg-input--invalid' : ''}`}
-            type="text"
-            inputMode={spec.type === 'string' ? 'text' : 'decimal'}
-            spellCheck={false}
-            autoComplete="off"
-            aria-label={n > 1 ? `${name} ${AXES[c]}` : name}
-            aria-invalid={errors[c] ? true : undefined}
-            aria-describedby={error ? `${id}-error` : undefined}
-            placeholder={state.kind === 'value' ? undefined : placeholder(spec, c)}
-            value={t}
-            readOnly={reason !== undefined}
+        {spec.type === 'enum' ? (
+          <select
+            id={`${id}-0`}
+            className={`sg-input${errors[0] ? ' sg-input--invalid' : ''}`}
+            aria-label={name}
+            value={shown[0] ?? ''}
+            disabled={reason !== undefined}
             title={reason}
-            onChange={(e) => change(c, e.target.value)}
-            onKeyDown={(e) => {
-              // The store's history, not the input's own: Undo means the same
-              // everywhere (ADR 0007), and drafts give way to the restored text.
-              const action = historyKey(e);
-              if (!action) return;
-              e.preventDefault();
-              e.stopPropagation();
-              setDrafts(null);
-              if (action === 'undo') store.getState().undo();
-              else store.getState().redo();
-            }}
-          />
-        ))}
+            onChange={(e) => change(0, e.target.value)}
+          >
+            {state.kind !== 'value' && (
+              <option value="">{`default: ${placeholder(spec, 0)}`}</option>
+            )}
+            {/* A word the spec does not know stays shown, so that it can be replaced. */}
+            {state.kind === 'value' && !spec.values?.includes(shown[0] ?? '') && (
+              <option value={shown[0]}>{shown[0]}</option>
+            )}
+            {spec.values?.map((v) => (
+              <option key={v} value={v}>
+                {v}
+              </option>
+            ))}
+          </select>
+        ) : (
+          shown.map((t, c) => (
+            <input
+              key={c}
+              id={`${id}-${c}`}
+              className={`sg-input${errors[c] ? ' sg-input--invalid' : ''}`}
+              type="text"
+              inputMode={spec.type === 'string' ? 'text' : 'decimal'}
+              spellCheck={false}
+              autoComplete="off"
+              aria-label={n > 1 ? `${name} ${AXES[c]}` : name}
+              aria-invalid={errors[c] ? true : undefined}
+              aria-describedby={error ? `${id}-error` : undefined}
+              placeholder={state.kind === 'value' ? undefined : placeholder(spec, c)}
+              value={t}
+              readOnly={reason !== undefined}
+              title={reason}
+              onChange={(e) => change(c, e.target.value)}
+              onKeyDown={(e) => {
+                // The store's history, not the input's own: Undo means the same
+                // everywhere (ADR 0007), and drafts give way to the restored text.
+                const action = historyKey(e);
+                if (!action) return;
+                e.preventDefault();
+                e.stopPropagation();
+                setDrafts(null);
+                if (action === 'undo') store.getState().undo();
+                else store.getState().redo();
+              }}
+            />
+          ))
+        )}
       </div>
+      {structured && !locked && (
+        <p className="sg-field__note">
+          {structured[0]?.toUpperCase()}
+          {structured.slice(1)}.
+        </p>
+      )}
       {state.kind === 'invalid' && !drafts && (
         <p className="sg-field__note">Not a valid value: typing rewrites it.</p>
       )}
