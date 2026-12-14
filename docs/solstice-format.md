@@ -39,7 +39,10 @@ Units: lengths are free (consistent with the scene, usually metres); angles in
 - Unknown keys are rejected ("unknown … parameter"). [PARSER]
 - Numbers are read from the scalar text: reals with `strtod`, integers with
   `strtol` base 10, only spaces or tabs allowed after (so `0x10`, `inf` are
-  reals; `1e3` is not an integer; `017` is 17). [PARSER, RSYS `cstr.h`]
+  reals; `1e3` is not an integer; `017` is 17). Quoted scalars count by
+  their text (`"2"` is 2). [PARSER, RSYS `cstr.h`] After parsing, only the
+  bounds are checked (all finite): `inf` is rejected, `nan` passes them and is
+  accepted (Q14; the tool rejects it too).
 - Merge keys (`<<:`) are not mentioned anywhere — **TODO(verify)** whether
   libyaml/solparser resolve them (most likely *not*: libyaml does not
   implement merge keys).

@@ -1,5 +1,6 @@
 import { isMap, isScalar, isSeq, type Document, type YAMLMap } from 'yaml';
 import { deref, getValue, keysOf, nodeRange, scalarText } from '../yaml/nodes';
+import { integerOf, realOf } from '../yaml/numbers';
 import type { Diagnostic } from '../yaml/types';
 
 /**
@@ -99,30 +100,61 @@ export function readParams(
       continue;
     }
 
+    // Numbers are read from the scalar text as Solstice does (strtod/strtol, Q13).
+    const check = (v: number | undefined, what: string, at: unknown): number | undefined => {
+      if (v === undefined) {
+        const real = realOf(at);
+        err(
+          p.type === 'int' && real !== undefined && Number.isFinite(real)
+            ? `${what} must be an integer`
+            : `${what} must be a number`,
+          at,
+          p.spec,
+        );
+        return undefined;
+      }
+      if (!Number.isFinite(v)) {
+        // Q14: `parse_real` only checks its bounds, all finite: Solstice rejects
+        // inf there but accepts nan silently. The tool rejects both on purpose:
+        // a NaN parameter can only produce garbage downstream.
+        const written = scalarText(at) ?? String(v);
+        err(
+          Number.isNaN(v)
+            ? `${what} = ${written} is not a number (Solstice accepts it silently)`
+            : `${what} = ${written} is not finite`,
+          at,
+          p.spec,
+        );
+        return undefined;
+      }
+      return v;
+    };
+    const read = (n: unknown) => (p.type === 'int' ? integerOf(n) : realOf(n));
+
     if (p.type === 'real' || p.type === 'int') {
-      const v = isScalar(node) ? node.value : undefined;
-      if (typeof v !== 'number' || !Number.isFinite(v)) {
-        err(`\`${key}\` must be a number`, where, p.spec);
-      } else if (p.type === 'int' && !Number.isInteger(v)) {
-        err(`\`${key}\` must be an integer`, where, p.spec);
-      } else if (!inBounds(p, v)) {
-        err(`\`${key}\` = ${v} is out of ${interval(p)}`, where, p.spec);
-      } else values[key] = v;
+      const v = check(isScalar(node) ? read(node) : undefined, `\`${key}\``, where);
+      if (v === undefined) continue;
+      if (!inBounds(p, v)) err(`\`${key}\` = ${v} is out of ${interval(p)}`, where, p.spec);
+      else values[key] = v;
       continue;
     }
 
     const n = p.type === 'real2' ? 2 : 3;
     const items = isSeq(node) ? node.items.map((it) => deref(doc, it).node) : undefined;
-    const nums = items?.map((it) => (isScalar(it) ? it.value : undefined));
-    if (
-      !nums ||
-      nums.length !== n ||
-      !nums.every((v) => typeof v === 'number' && Number.isFinite(v))
-    ) {
+    if (!items || items.length !== n || !items.every((it) => isScalar(it))) {
       err(`\`${key}\` must be a list of ${n} numbers`, where, p.spec);
-    } else if (!(nums as number[]).every((v) => inBounds(p, v))) {
+      continue;
+    }
+    const nums: number[] = [];
+    for (const [c, it] of items.entries()) {
+      const v = check(read(it), `\`${key}\`[${c}]`, it);
+      if (v === undefined) break;
+      nums.push(v);
+    }
+    if (nums.length !== n) continue;
+    if (!nums.every((v) => inBounds(p, v))) {
       err(`\`${key}\` components must be in ${interval(p)}`, where, p.spec);
-    } else values[key] = nums as number[];
+    } else values[key] = nums;
   }
   return { values, diagnostics };
 }
