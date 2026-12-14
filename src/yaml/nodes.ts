@@ -1,5 +1,7 @@
 import {
   isAlias,
+  visit,
+  type Alias,
   isMap,
   isPair,
   isScalar,
@@ -10,10 +12,36 @@ import {
 } from 'yaml';
 import type { Range } from './types';
 
+/** Alias → anchored node, per parsed document (documents are never mutated). */
+const aliasIndex = new WeakMap<Document, WeakMap<Alias, Node | undefined>>();
+
+/**
+ * Targets of every alias of `doc`, found in one pass. `Alias.resolve(doc)`
+ * walks the whole document on each call, which made a field of 1 000
+ * template instances take seconds to load (quadratic). Same rule as the
+ * `yaml` library and libyaml: an alias refers to the last node with that
+ * anchor before it, in document order.
+ */
+function aliasTargets(doc: Document): WeakMap<Alias, Node | undefined> {
+  let index = aliasIndex.get(doc);
+  if (index) return index;
+  const built = new WeakMap<Alias, Node | undefined>();
+  const anchors = new Map<string, Node>();
+  visit(doc, {
+    Node(_, node) {
+      if (isAlias(node)) built.set(node, anchors.get(node.source));
+      else if (node.anchor) anchors.set(node.anchor, node);
+    },
+  });
+  aliasIndex.set(doc, built);
+  index = built;
+  return index;
+}
+
 /** Follow an alias to its anchored node (one level; YAML forbids alias chains). */
 export function deref(doc: Document, node: unknown): { node: unknown; alias?: string } {
   if (isAlias(node)) {
-    return { node: node.resolve(doc), alias: node.source };
+    return { node: aliasTargets(doc).get(node), alias: node.source };
   }
   return { node };
 }
