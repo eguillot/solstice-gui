@@ -29,7 +29,13 @@ function toDiagnostic(e: YAMLError, severity: Diagnostic['severity']): Diagnosti
   return d;
 }
 
-/** Parse a Solstice YAML file. Never throws on malformed input. */
+/**
+ * Parse a Solstice YAML file. Never throws on malformed input.
+ *
+ * Invariant: the returned `doc` is never mutated (no `set`, `setIn`,
+ * `delete`…). Edits change the text and parse it again (ADR 0002, 0007), and
+ * per-document caches rely on it (the alias index in `nodes.ts`).
+ */
 export function loadYaml(text: string): LoadedYaml {
   const all = parseAllDocuments(text, PARSE_OPTIONS);
   const docs = Array.isArray(all) ? all : [];
@@ -50,8 +56,8 @@ export function loadYaml(text: string): LoadedYaml {
 }
 
 /**
- * Export the current YAML. Without edits this is the original text, byte for
- * byte (ADR 0002). Edits (M3) will be applied as text patches upstream of this.
+ * Export the current YAML: the text as loaded, after the edits' text patches
+ * (ADR 0002, ADR 0007). Without edits, the original byte for byte.
  */
 export function exportYaml(loaded: LoadedYaml): string {
   return loaded.text;
