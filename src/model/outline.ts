@@ -287,8 +287,3 @@ export function findNode(nodes: readonly OutlineNode[], id: string): OutlineNode
   }
   return undefined;
 }
-
-/** Whether a node with this id is in the outline (e.g. a selection kept after an edit). */
-export function hasNode(nodes: readonly OutlineNode[], id: string): boolean {
-  return nodes.some((n) => n.id === id || hasNode(n.children, id));
-}

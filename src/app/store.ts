@@ -7,12 +7,14 @@ import {
   record,
   redo as redoStep,
   undo as undoStep,
+  type Applied,
   type EditOptions,
   type History,
 } from '../edit/history';
 import { diffPatch, type Patch } from '../edit/patch';
+import { mapSelection } from '../edit/selection';
 import { readTextFile } from '../io/files';
-import { buildOutline, hasNode, type OutlineNode } from '../model/outline';
+import { buildOutline, type OutlineNode } from '../model/outline';
 import { buildSceneModel, stlPaths, type SceneModel } from '../model/scene';
 import { loadYaml, type LoadedYaml } from '../yaml/load';
 import type { Diagnostic } from '../yaml/types';
@@ -179,7 +181,7 @@ export function createAppStore(): AppStore {
     }
 
     /** Replace the open file's text after an edit, undo or redo. */
-    function update(text: string, history: History): void {
+    function update({ text, history, applied }: Applied): void {
       const before = get().file;
       if (!before) return;
       const { file, pending } = derive(before.path, text, before.assets, before.runDir, before);
@@ -187,7 +189,11 @@ export function createAppStore(): AppStore {
       set({
         file,
         history,
-        selection: selection !== null && hasNode(file.outline, selection) ? selection : null,
+        // Ids are usage paths: follow the selected node by its source text.
+        selection:
+          selection === null
+            ? null
+            : mapSelection(before.outline, file.outline, selection, applied),
       });
       sessions.set(file.path, { text, history });
       void loadStl(generation, file.assets, pending);
@@ -227,7 +233,7 @@ export function createAppStore(): AppStore {
         const file = get().file;
         if (!file) return;
         const r = record(get().history, file.yaml.text, patches, options);
-        if (r.text !== file.yaml.text) update(r.text, r.history);
+        if (r.text !== file.yaml.text) update(r);
       },
       replaceText: (text, options) => {
         const file = get().file;
@@ -238,12 +244,12 @@ export function createAppStore(): AppStore {
       undo: () => {
         const file = get().file;
         const r = file && undoStep(get().history, file.yaml.text);
-        if (r) update(r.text, r.history);
+        if (r) update(r);
       },
       redo: () => {
         const file = get().file;
         const r = file && redoStep(get().history, file.yaml.text);
-        if (r) update(r.text, r.history);
+        if (r) update(r);
       },
       reportMeshDiagnostics: (objectId, diagnostics) => {
         // Batched: every mesh of a large field reports in the same commit, so

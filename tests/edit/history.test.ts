@@ -65,6 +65,26 @@ describe('history', () => {
     expect(b?.history.undo).toHaveLength(2);
   });
 
+  it('never merges typing into the step uncovered by an undo (review repro)', () => {
+    const d = type('abc', 3, 'd', 0);
+    const form = record(d.history, d.text, [{ start: 0, end: 1, insert: 'A' }], {
+      label: 'Form',
+      now: 200,
+    });
+    const u = undo(form.history, form.text);
+    expect(u?.text).toBe('abcd');
+    const e = u && type(u.text, 4, 'e', 400, u.history);
+    expect(e?.history.undo).toHaveLength(2);
+    expect(e && undo(e.history, e.text)?.text).toBe('abcd');
+  });
+
+  it('reports the patches it applied', () => {
+    const p = [{ start: 0, end: 1, insert: 'X' }];
+    const r = record(EMPTY_HISTORY, 'ab', p, { label: 'x' });
+    expect(r.applied).toBe(p);
+    expect(undo(r.history, r.text)?.applied).toEqual([{ start: 0, end: 1, insert: 'a' }]);
+  });
+
   it('records nothing for an empty or no-op edit', () => {
     expect(record(EMPTY_HISTORY, 'x', [], { label: 'x' }).history).toBe(EMPTY_HISTORY);
     const same = record(EMPTY_HISTORY, 'x', [{ start: 0, end: 1, insert: 'x' }], { label: 'x' });

@@ -50,7 +50,8 @@ dedupes the packages.
   - a step is the patches it applied plus their inverse;
   - steps with the same `mergeKey` less than 1 s apart merge, so typing a
     word is one undo step;
-  - a new edit clears redo;
+  - a new edit clears redo, and the step uncovered by an undo, or put back by
+    a redo, never absorbs the next edit;
   - the history keeps at most 500 steps.
 - The store (`edit`, `replaceText`, `undo`, `redo`, `history`) owns the
   history for every source:
@@ -66,7 +67,11 @@ dedupes the packages.
 - Each edit derives everything again from the new text: parse, scene model,
   outline, diagnostics and STL resolution.
   - STL meshes already loaded for an unchanged reference are kept.
-  - The selection is kept when its node still exists.
+  - The selection follows its node (`src/edit/selection.ts`). Ids are usage
+    paths, so an insertion above a node gives its id to another node.
+    Instead, each node on the selected path is matched by its source range
+    mapped through the patches. The selection is dropped if the node's text
+    was edited away.
   - Measured with the per-document alias index (PR #18): a 1 000-instance
     field derives in about 100 ms, a typical scene in a few ms. This is fast
     enough to run on every keystroke for usual scenes; large fields may need

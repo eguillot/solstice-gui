@@ -109,7 +109,9 @@ defaults to the YAML file's folder. No file-name fallback.
 One `NodeId` shared by the tree, the 3D view (via `userData.nodeId` on meshes)
 and the YAML editor (via the node's source range). Nodes reached through an
 alias keep a distinct id per usage path so a template instance can be selected
-individually, while edits resolve to the anchored node.
+individually, while edits resolve to the anchored node. After an edit, the
+selection follows its node by source range, not by id (`edit/selection.ts`,
+ADR 0007).
 
 ## Coordinate system
 

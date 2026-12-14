@@ -24,6 +24,13 @@ export interface History {
   readonly redo: readonly Step[];
 }
 
+/** Result of an edit, undo or redo: the new text and history, and the patches applied to get there. */
+export interface Applied {
+  text: string;
+  history: History;
+  applied: readonly Patch[];
+}
+
 export const EMPTY_HISTORY: History = { undo: [], redo: [] };
 
 /** Steps with the same merge key at most this far apart merge. */
@@ -47,9 +54,9 @@ export function record(
   before: string,
   patches: readonly Patch[],
   { label, mergeKey, now = Date.now() }: EditOptions,
-): { text: string; history: History } {
+): Applied {
   const text = applyPatches(before, patches);
-  if (patches.length === 0 || text === before) return { text: before, history };
+  if (patches.length === 0 || text === before) return { text: before, history, applied: [] };
   const inverse = invertPatches(before, patches);
   const last = history.undo.at(-1);
   if (
@@ -65,27 +72,44 @@ export function record(
       inverse: [...inverse, ...last.inverse],
       time: now,
     };
-    return { text, history: { undo: [...history.undo.slice(0, -1), merged], redo: [] } };
+    return {
+      text,
+      history: { undo: [...history.undo.slice(0, -1), merged], redo: [] },
+      applied: patches,
+    };
   }
   const step: Step = { label, mergeKey, patches, inverse, time: now };
-  return { text, history: { undo: [...history.undo, step].slice(-MAX_STEPS), redo: [] } };
+  return {
+    text,
+    history: { undo: [...history.undo, step].slice(-MAX_STEPS), redo: [] },
+    applied: patches,
+  };
 }
 
 /** Undo the last step: the text before it and the history after. `null` if none. */
-export function undo(history: History, text: string): { text: string; history: History } | null {
+export function undo(history: History, text: string): Applied | null {
   const step = history.undo.at(-1);
   if (!step) return null;
+  const rest = history.undo.slice(0, -1);
+  const top = rest.at(-1);
   return {
     text: applyPatches(text, step.inverse),
-    history: { undo: history.undo.slice(0, -1), redo: [...history.redo, step] },
+    // The step uncovered by an undo never absorbs the next edit either:
+    // typing after an undo starts a new step.
+    history: {
+      undo: top ? [...rest.slice(0, -1), { ...top, mergeKey: undefined }] : rest,
+      redo: [...history.redo, step],
+    },
+    applied: step.inverse,
   };
 }
 
 /** Redo the last undone step. `null` if none. */
-export function redo(history: History, text: string): { text: string; history: History } | null {
+export function redo(history: History, text: string): Applied | null {
   const step = history.redo.at(-1);
   if (!step) return null;
   return {
+    applied: step.patches,
     text: applyPatches(text, step.patches),
     // A redone step never absorbs the next edit.
     history: {

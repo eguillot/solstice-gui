@@ -23,7 +23,7 @@ const aliasIndex = new WeakMap<Document, WeakMap<Alias, Node | undefined>>();
  * anchor before it, in document order.
  */
 function aliasTargets(doc: Document): WeakMap<Alias, Node | undefined> {
-  let index = aliasIndex.get(doc);
+  const index = aliasIndex.get(doc);
   if (index) return index;
   const built = new WeakMap<Alias, Node | undefined>();
   const anchors = new Map<string, Node>();
@@ -34,8 +34,7 @@ function aliasTargets(doc: Document): WeakMap<Alias, Node | undefined> {
     },
   });
   aliasIndex.set(doc, built);
-  index = built;
-  return index;
+  return built;
 }
 
 /** Follow an alias to its anchored node (one level; YAML forbids alias chains). */

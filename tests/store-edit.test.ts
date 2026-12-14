@@ -93,6 +93,17 @@ describe('edits', () => {
     expect(state().file?.stl.get('assets/control-room.stl')?.status).toBe('ok');
   });
 
+  it('make the selection follow its node through an insertion above it', () => {
+    const control = state().file?.outline.find((n) => n.label === 'control_room');
+    state().select(control?.id ?? null);
+    state().edit([{ start: 0, end: 0, insert: '- spectrum: &s []\n' }], { label: 'Insert' });
+    const now = state().file?.outline.find((n) => n.id === state().selection);
+    expect(now?.label).toBe('control_room');
+    expect(state().selection).not.toBe(control?.id);
+    state().undo();
+    expect(state().selection).toBe(control?.id);
+  });
+
   it('keep the selection when the node still exists, drop it otherwise', () => {
     const tower = state().file?.outline.find((n) => n.label === 'tower');
     expect(tower).toBeDefined();
