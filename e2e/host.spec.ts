@@ -1,0 +1,146 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { expect, test, type Page } from '@playwright/test';
+
+// ADR 0006, docs/EMBEDDING.md: the library build (dist/lib, `npm run
+// build:lib`) in a plain host page, under a sub-path of another origin, with
+// a foreign stylesheet and two editors.
+
+const ORIGIN = 'http://host.test';
+const BASE = `${ORIGIN}/projects/demo/`;
+const YAML = 'examples/heliostat-field.yaml';
+const STL = 'examples/assets/control-room.stl';
+
+/** Serve the host page and dist/lib under BASE; anything else is a failed request. */
+async function serveHost(page: Page, failed: string[]) {
+  await page.route(`${ORIGIN}/**`, async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (!path.startsWith('/projects/demo/')) return route.abort();
+    const rel = path.slice('/projects/demo/'.length) || 'index.html';
+    const file = rel.startsWith('lib/') ? join('dist', rel) : join('e2e/host', rel);
+    try {
+      await route.fulfill({ path: file });
+    } catch {
+      failed.push(path);
+      await route.fulfill({ status: 404 });
+    }
+  });
+  page.on('requestfailed', (r) => failed.push(r.url()));
+  page.on('response', (r) => r.status() >= 400 && failed.push(r.url()));
+}
+
+// Browser-side globals of the host page. Typed here rather than imported
+// from src/: the e2e project is compiled without the app's settings.
+interface Handle {
+  ready: Promise<void>;
+  getText(): string | null;
+  unmount(): void;
+}
+interface HostWindow {
+  solsticeGui?: { mount(element: HTMLElement, options: object): Handle };
+  editors: Record<string, Handle>;
+  events: Record<string, unknown[]>;
+}
+test('two editors in a foreign host page, from the library build', async ({ page }) => {
+  const errors: string[] = [];
+  const failed: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  await serveHost(page, failed);
+  await page.goto(BASE);
+  await page.waitForFunction(() => (window as unknown as HostWindow).solsticeGui !== undefined);
+
+  const text = readFileSync(YAML, 'utf8');
+  const stl = [...readFileSync(STL)];
+  await page.evaluate(
+    async ({ text, stl, yaml, stlPath }) => {
+      const w = window as unknown as HostWindow;
+      const mount = w.solsticeGui?.mount;
+      if (!mount) throw new Error('library not loaded');
+      w.events = { changeA: [], changeB: [], selectA: [] };
+      const el = (id: string) => document.getElementById(id) as HTMLElement;
+      w.editors = {
+        // A: the scene with its STL, as a host holds it (Uint8Array).
+        a: mount(el('a'), {
+          yaml: { path: yaml, text },
+          assets: { [stlPath]: new Uint8Array(stl) },
+          guardUnsaved: false,
+          onChange: (c: { text: string }) => w.events.changeA?.push(c.text),
+          onSelect: (s: unknown) => w.events.selectA?.push(s),
+        }),
+        // B: the same scene without its STL.
+        b: mount(el('b'), {
+          yaml: { path: yaml, text: text.replace('name: H2', 'name: H2b') },
+          guardUnsaved: false,
+          onChange: (c: { text: string }) => w.events.changeB?.push(c.text),
+        }),
+      };
+      await Promise.all(Object.values(w.editors).map((e) => e.ready));
+    },
+    { text, stl, yaml: YAML, stlPath: STL },
+  );
+
+  const a = page.locator('#a');
+  const b = page.locator('#b');
+  // Both editors, each with its lazily loaded 3D view.
+  for (const ed of [a, b]) {
+    await expect(ed.locator('.sg-tree__label', { hasText: 'control_room' })).toBeVisible();
+    await expect(ed.locator('canvas')).toBeVisible();
+    // Host-owned files: no file buttons by default.
+    await expect(ed.getByRole('button', { name: /Open files|Load example|Export/ })).toHaveCount(0);
+  }
+  await expect(b.locator('.sg-tree__label', { hasText: 'H2b' })).toBeVisible();
+  await expect(a.locator('.sg-tree__label', { hasText: 'H2b' })).toHaveCount(0);
+  // The STL given as bytes is found; B, without it, reports it missing.
+  await expect(a.locator('.sg-diag--warning')).toHaveCount(0);
+  await expect(b.locator('.sg-diag--warning')).toContainText('STL not found');
+
+  // The host's rules do not reach the editor (CSS scoped under .solstice-gui).
+  const undo = a.getByRole('button', { name: 'Undo' });
+  const style = await undo.evaluate((el) => {
+    const s = getComputedStyle(el);
+    return { fontSize: s.fontSize, background: s.backgroundColor };
+  });
+  expect(style.fontSize).not.toBe('40px');
+  expect(style.background).not.toBe('rgb(255, 0, 0)');
+  const h2 = await a
+    .locator('h2')
+    .first()
+    .evaluate((el) => getComputedStyle(el).fontSize);
+  expect(h2).not.toBe('60px');
+
+  // Spec links: pinned to the commit the library was built from.
+  await a.locator('.sg-tree__label', { hasText: 'control_room' }).click();
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as HostWindow).events.selectA?.at(-1)))
+    .toMatchObject({ kind: 'entity', name: 'control_room' });
+  const spec = b.locator('.sg-diag a', { hasText: 'spec' }).first();
+  await expect(spec).toHaveAttribute(
+    'href',
+    /^https:\/\/github\.com\/eguillot\/solstice-gui\/blob\/[0-9a-f]{40}\/docs\/solstice-format\.md#/,
+  );
+
+  // An edit in A reaches A's host callback only, and getText.
+  await a.getByRole('textbox', { name: 'translation x' }).fill('-25.5');
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as HostWindow).events.changeA?.length))
+    .toBeGreaterThan(0);
+  const textA = await page.evaluate(() => (window as unknown as HostWindow).editors.a?.getText());
+  expect(textA).toContain('transform: {translation: [-25.5, -10, 0]}');
+  expect(await page.evaluate(() => (window as unknown as HostWindow).events.changeB?.length)).toBe(
+    0,
+  );
+  expect(
+    await page.evaluate(() => (window as unknown as HostWindow).editors.b?.getText()),
+  ).not.toContain('-25.5');
+
+  // Unmounting A leaves B working.
+  await page.evaluate(() => (window as unknown as HostWindow).editors.a?.unmount());
+  await expect(a.locator('*')).toHaveCount(0);
+  // The label starts with the kind's icon.
+  await b.locator('.sg-tree__label', { hasText: /^\W*tower$/ }).click();
+  await expect(b.locator('.sg-props__source')).toContainText('name: tower');
+
+  expect(errors).toEqual([]);
+  expect(failed).toEqual([]);
+});
