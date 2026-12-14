@@ -35,7 +35,8 @@ export default defineConfig({
     })),
   ],
   webServer: {
-    command: 'npm run build && npm run preview -- --port 4173 --strictPort',
+    // build:lib too: e2e/host.spec.ts loads dist/lib in a host page.
+    command: 'npm run build && npm run build:lib && npm run preview -- --port 4173 --strictPort',
     url: 'http://localhost:4173',
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,

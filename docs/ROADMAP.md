@@ -123,7 +123,8 @@ See [`EMBEDDING.md`](EMBEDDING.md).
 - [x] Library build (ES module + `.d.ts`), lazy 3D chunk resolved from `import.meta.url`
       (`npm run build:lib`, checked by `scripts/check-lib.mjs`; default spec link
       pinned to the build's commit)
-- [ ] Host page e2e test: two instances, foreign stylesheet
+- [x] Host page e2e test: two instances, foreign stylesheet (`e2e/host.spec.ts`,
+      library build served under a sub-path)
 
 ## Later
 - [ ] Third-party licence notices of the bundled packages (three.js, React,

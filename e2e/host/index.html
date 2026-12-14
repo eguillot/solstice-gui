@@ -1,0 +1,61 @@
+<!doctype html>
+<!--
+  A host page for the library build (e2e/host.spec.ts, ADR 0006): served
+  under a sub-path, with its own stylesheet written without the editor in mind.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Host page</title>
+    <link rel="stylesheet" href="lib/style.css" />
+    <style>
+      /* Foreign rules, like any host application's. */
+      * {
+        box-sizing: content-box;
+      }
+      body {
+        margin: 0;
+        font: 20px/2 serif;
+        color: #222;
+        background: #fafafa;
+      }
+      button {
+        font-size: 40px;
+        padding: 30px;
+        background: red;
+      }
+      h2 {
+        font-size: 60px;
+        color: green;
+      }
+      ul,
+      li {
+        list-style: square;
+        margin: 40px;
+      }
+      .panel,
+      .muted,
+      .toolbar {
+        display: none !important;
+      }
+      /* Stacked, full width: each editor gets its wide layout (src/ui/layout.ts). */
+      main.host {
+        display: grid;
+        gap: 8px;
+      }
+      main.host > div {
+        height: 600px;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="host">
+      <div id="a"></div>
+      <div id="b"></div>
+    </main>
+    <script type="module">
+      import { mount } from './lib/solstice-gui.js';
+      window.solsticeGui = { mount };
+    </script>
+  </body>
+</html>

@@ -60,8 +60,11 @@ The default is pinned at build time to the commit the bundle (library or
 standalone app) was built from, `…/blob/<commit>/docs/solstice-format.md`
 (`SPEC_REF` in `src/app/options.ts`, set by `vite.config.ts`), so an embedded
 editor links to the spec of the version it bundles. Development and tests,
-and a build outside git, link to `main`. A host may still pass `specUrl`, e.g.
-the URL of a copy it serves itself (offline use). ✅
+and a build outside git, link to `main`. The pinned link assumes the built
+commit is on GitHub: true for Pages (built from `main`) and for a host
+bundling a pushed commit or tag, not for a local build of an unpushed commit
+or a CI build of a pull request's merge ref, whose links may 404. A host may
+still pass `specUrl`, e.g. the URL of a copy it serves itself (offline use). ✅
 
 ### Library build
 `npm run build:lib` writes `dist/lib/` ✅:
@@ -79,7 +82,20 @@ importing module's URL: the folder can be served under any base path, with no
 host bundler configuration. React is built in production mode
 (`process.env.NODE_ENV` replaced), since a host bundler does not process the
 library again. `scripts/check-lib.mjs` checks these points after each build
-(also run in CI). `package.json` maps `solstice-gui` and
+(also run in CI), and `e2e/host.spec.ts` loads the build in a host page
+(`e2e/host/index.html`) ✅. The page is served under a sub-path of another
+origin and has a foreign stylesheet (`button`, `h2`, `ul` and `*` rules,
+`.panel`). It holds two editors:
+- one with its STL passed as a `Uint8Array`, the other without, which reports
+  the STL missing;
+- each with its own tree and lazily loaded 3D view, and no file buttons;
+- the host's rules do not reach the editors, and spec links are pinned to the
+  commit;
+- an edit reaches only its own editor's `onChange` and `getText`;
+- unmounting one leaves the other working.
+
+The test also checks that the page has no console error and no failed
+request. `package.json` maps `solstice-gui` and
 `solstice-gui/style.css` to these files (`exports`); it stays `private` until
 the way of distributing it is agreed.
 
