@@ -57,9 +57,18 @@ describe('readField', () => {
   it('reports an aliased value', () => {
     const text =
       '- entity: { name: a, transform: { translation: &t [1, 2, 3] } }\n- entity: { name: b, transform: { translation: *t } }\n';
-    expect(readField(at(text, '1/entity'), ['transform', 'translation'], translation)).toEqual({
-      kind: 'alias',
-      alias: 't',
+    expect(
+      readField(at(text, '1/entity'), ['transform', 'translation'], translation),
+    ).toMatchObject({ kind: 'alias', alias: 't' });
+  });
+  it('follows aliases when editing for all', () => {
+    const text =
+      '- entity: { name: a, transform: { translation: &t [1, 2, 3] } }\n- entity: { name: b, transform: { translation: *t } }\n';
+    const doc = parseDocument(text, PARSE_OPTIONS);
+    const b = locate(doc, '1/entity')?.node as YAMLMap;
+    expect(readField(b, ['transform', 'translation'], translation, doc)).toEqual({
+      kind: 'value',
+      texts: ['1', '2', '3'],
     });
   });
 });
@@ -197,6 +206,41 @@ describe('setField', () => {
         '0',
       ]),
     ).toThrow(/\*t/);
+  });
+
+  it('edits the anchored text for all usages when asked', () => {
+    const text =
+      '- entity: { name: a, transform: { translation: &t [1, 2, 3] } }\n- entity: { name: b, transform: { translation: *t } }\n';
+    const doc = parseDocument(text, PARSE_OPTIONS);
+    const b = locate(doc, '1/entity')?.node as YAMLMap;
+    const patches = setField(
+      text,
+      b,
+      ['transform', 'translation'],
+      translation,
+      ['1', '5', '3'],
+      doc,
+    );
+    expect(applyPatches(text, patches)).toBe(text.replace('[1, 2, 3]', '[1, 5, 3]'));
+  });
+
+  it('edits through aliased components and mappings for all', () => {
+    const text =
+      '- x: &one 1\n- y: &tr { rotation: [*one, 0, 0] }\n- entity: { name: a, transform: *tr }\n';
+    const doc = parseDocument(text, PARSE_OPTIONS);
+    const e = locate(doc, '2/entity')?.node as YAMLMap;
+    const out = applyPatches(
+      text,
+      setField(text, e, ['transform', 'rotation'], rotation, ['2', '0', '9'], doc),
+    );
+    expect(out).toBe(
+      '- x: &one 2\n- y: &tr { rotation: [*one, 0, 9] }\n- entity: { name: a, transform: *tr }\n',
+    );
+    const inserted = applyPatches(
+      text,
+      setField(text, e, ['transform', 'translation'], translation, ['0', '0', '1'], doc),
+    );
+    expect(inserted).toContain('&tr { rotation: [*one, 0, 0], translation: [0, 0, 1] }');
   });
 
   it('produces YAML whose value reads back', () => {

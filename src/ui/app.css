@@ -560,3 +560,17 @@
   height: 100%;
   border: 1px solid var(--sg-border);
 }
+
+.sg-shared {
+  border-left: 3px solid var(--sg-info);
+  padding: 0.2rem 0 0.3rem 0.5rem;
+  margin: 0.4rem 0;
+}
+
+.sg-shared > p {
+  margin: 0 0 0.3rem;
+}
+
+.sg-field__note.sg-shared button {
+  padding: 0 0.4rem;
+}

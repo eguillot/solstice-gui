@@ -1,7 +1,18 @@
-import { isAlias, isMap, isPair, isScalar, isSeq, Scalar, type YAMLMap } from 'yaml';
+import {
+  isAlias,
+  isMap,
+  isPair,
+  isScalar,
+  isSeq,
+  Scalar,
+  type Alias,
+  type Document,
+  type YAMLMap,
+  type YAMLSeq,
+} from 'yaml';
 import { arity } from '../schema/fields';
 import type { ParamSpec } from '../schema/params';
-import { getValue, nodeRange, scalarText } from '../yaml/nodes';
+import { deref, getValue, nodeRange, scalarText } from '../yaml/nodes';
 import type { Patch } from './patch';
 import { stringScalar } from './scalar';
 
@@ -10,6 +21,11 @@ import { stringScalar } from './scalar';
  * a key path under a mapping, e.g. `['transform', 'translation']` under an
  * entity. Edits touch only the changed scalars; a missing key is inserted in
  * the local style (flow or block mapping, indentation, line endings).
+ *
+ * Aliases (M3 alias policy): by default a field reached through `*alias` is
+ * reported, not edited. Passing the Document (`shared`) follows aliases and
+ * edits the anchored text, i.e. every usage ("edit for all"); the other
+ * choice, a local copy, is `duplicateAlias` in `alias.ts`.
  */
 
 export type FieldState =
@@ -19,16 +35,27 @@ export type FieldState =
   | { kind: 'absent' }
   /** Present but not the expected shape (e.g. 2 numbers for a real3): rewritten whole. */
   | { kind: 'invalid' }
-  /** Reached through `*alias`: shared text, not edited from a form yet (M3 alias policy). */
-  | { kind: 'alias'; alias: string };
+  /** Reached through `*alias` (in `parent`): shared text, edited only by choice. */
+  | { kind: 'alias'; alias: string; node: Alias; parent: YAMLMap | YAMLSeq };
 
-/** Current state of the field at `path` under `base`. */
-export function readField(base: YAMLMap, path: readonly string[], spec: ParamSpec): FieldState {
+/**
+ * Current state of the field at `path` under `base`. With `shared` (the
+ * Document), aliases are followed to their anchored nodes instead of reported.
+ */
+export function readField(
+  base: YAMLMap,
+  path: readonly string[],
+  spec: ParamSpec,
+  shared?: Document,
+): FieldState {
   let map: YAMLMap = base;
   for (const [i, key] of path.entries()) {
-    const raw = getValue(map, key);
+    let raw = getValue(map, key);
     if (raw === undefined) return { kind: 'absent' };
-    if (isAlias(raw)) return { kind: 'alias', alias: raw.source };
+    if (isAlias(raw)) {
+      if (!shared) return { kind: 'alias', alias: raw.source, node: raw, parent: map };
+      raw = deref(shared, raw).node;
+    }
     if (i < path.length - 1) {
       if (!isMap(raw)) return { kind: 'absent' };
       map = raw;
@@ -43,8 +70,12 @@ export function readField(base: YAMLMap, path: readonly string[], spec: ParamSpe
     if (!isSeq(raw) || raw.items.length !== arity(spec)) return { kind: 'invalid' };
     const texts: string[] = [];
     for (const item of raw.items) {
-      if (isAlias(item)) return { kind: 'alias', alias: item.source };
-      const t = scalarText(item);
+      let it: unknown = item;
+      if (isAlias(item)) {
+        if (!shared) return { kind: 'alias', alias: item.source, node: item, parent: raw };
+        it = deref(shared, item).node;
+      }
+      const t = scalarText(it);
       if (t === undefined) return { kind: 'invalid' };
       texts.push(t);
     }
@@ -66,9 +97,9 @@ export function valueText(spec: ParamSpec, texts: readonly string[]): string {
 
 /**
  * Patches setting the field at `path` under `base` to `texts` (one per
- * component, already validated). Empty when nothing changes. Throws on a
- * field reached through an alias: the caller offers that edit only once the
- * alias policy decides between all usages and a local copy.
+ * component, already validated). Empty when nothing changes. Without
+ * `shared`, throws on a field reached through an alias; with it (the
+ * Document), patches the anchored text: every usage changes.
  */
 export function setField(
   text: string,
@@ -76,36 +107,47 @@ export function setField(
   path: readonly string[],
   spec: ParamSpec,
   texts: readonly string[],
+  shared?: Document,
 ): Patch[] {
+  const follow = (raw: unknown, key: string): unknown => {
+    if (!isAlias(raw)) return raw;
+    if (!shared) throw new Error(`\`${key}\` is shared through *${raw.source}`);
+    return deref(shared, raw).node;
+  };
   let map: YAMLMap = base;
   for (const [i, key] of path.entries()) {
     const rest = path.slice(i + 1);
     const nested = nest(rest, valueText(spec, texts));
-    const raw = getValue(map, key);
-    if (raw === undefined) return [insertPair(text, map, key, nested)];
-    if (isAlias(raw)) throw new Error(`\`${key}\` is shared through *${raw.source}`);
+    const found = getValue(map, key);
+    if (found === undefined) return [insertPair(text, map, key, nested)];
+    const raw = follow(found, key);
     if (rest.length > 0) {
       if (!isMap(raw)) return [replaceNode(text, raw, nested)];
       map = raw;
       continue;
     }
-    const state = readField(map, [key], spec);
+    const state = readField(map, [key], spec, shared);
     if (state.kind === 'alias') throw new Error(`\`${key}\` is shared through *${state.alias}`);
     if (state.kind !== 'value') return [replaceNode(text, raw, nested)];
-    const items = arity(spec) === 1 ? [raw] : (raw as { items: unknown[] }).items;
+    const items = arity(spec) === 1 ? [raw] : (raw as YAMLSeq).items.map((it) => follow(it, key));
+    // Where the scalar stands: in this mapping, or, through an alias, at its
+    // anchor (unknown here, so written to read back in a flow collection too).
+    const flow = isAlias(found) ? true : (map.flow ?? false);
     const patches: Patch[] = [];
     items.forEach((item, c) => {
       const next = (texts[c] ?? '').trim();
       const range = nodeRange(item);
-      if (!range || next === state.texts[c]) return;
-      patches.push({
-        start: range[0],
-        end: range[1],
-        insert: scalarInsert(text, item, next, spec, map.flow ?? false),
-      });
+      if (range && next !== state.texts[c])
+        patches.push({
+          start: range[0],
+          end: range[1],
+          insert: scalarInsert(text, item, next, spec, flow),
+        });
     });
-    // Last first: each patch applies to the text the previous one produced.
-    return patches.reverse();
+    // Last in the text first: each patch applies to the text the previous one
+    // produced. (Components shared through one alias may share a range: the
+    // first one wins, the others then already hold the same text.)
+    return dedupe(patches).sort((a, b) => b.start - a.start);
   }
   return [];
 }
@@ -113,8 +155,8 @@ export function setField(
 /**
  * Text replacing the scalar `item` by `next`. Numbers are written as typed
  * (checkComponent accepts only plain decimals). A string keeps the item's
- * quoting and is quoted when plain text would not read back as itself in
- * its mapping (flow or block). The line breaks a block scalar's span ends
+ * quoting and is quoted when plain text would not read back as itself
+ * where it stands (`flow`). The line breaks a block scalar's span ends
  * with are kept.
  */
 function scalarInsert(
@@ -130,6 +172,17 @@ function scalarInsert(
   const range = nodeRange(item);
   const old = range ? text.slice(range[0], range[1]) : '';
   return block ? out + (/(\r?\n)*$/.exec(old)?.[0] ?? '') : out;
+}
+
+/** One patch per range. */
+function dedupe(patches: Patch[]): Patch[] {
+  const seen = new Set<string>();
+  return patches.filter((p) => {
+    const k = `${p.start}:${p.end}`;
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
 }
 
 /** `{ a: { b: value } }` for the keys still missing below an inserted key. */
