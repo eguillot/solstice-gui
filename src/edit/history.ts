@@ -65,11 +65,16 @@ export function record(
     last.mergeKey === mergeKey &&
     now - last.time <= MERGE_WINDOW_MS
   ) {
+    const undone = [...inverse, ...last.inverse];
+    if (applyPatches(text, undone) === text) {
+      // Typed back to where the step started: nothing left to undo.
+      return { text, history: { undo: history.undo.slice(0, -1), redo: [] }, applied: patches };
+    }
     const merged: Step = {
       label: last.label,
       mergeKey,
       patches: [...last.patches, ...patches],
-      inverse: [...inverse, ...last.inverse],
+      inverse: undone,
       time: now,
     };
     return {

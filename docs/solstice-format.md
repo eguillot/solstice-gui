@@ -15,7 +15,7 @@ section of this file** (e.g. `spec: solstice-format.md#cylinder`).
 | **[S3DUT]** | Mesh generators for cuboid, cylinder, sphere — `src/s3dut_*.c` in <https://gitlab.com/meso-star/star-3dut> | `master`, 2026-12 |
 | **[SSOL]** | Quadric meshing and clipping — `src/ssol_shape.c` in <https://gitlab.com/meso-star/solstice-solver> | commit `fb1b04c`, 2026-09-07 |
 | **[SCPR]** | Polygon clipping of meshes (wraps Clipper2) — `src/scpr_mesh.c`, `src/scpr_device.c` in <https://gitlab.com/meso-star/star-cpr> | commit `8f201ed`, 2024-09-11 |
-| **[RSYS]** | Matrix helpers — `src/real33.h` in <https://gitlab.com/vaplv/rsys> (column-major storage) | `master`, 2026-12 |
+| **[RSYS]** | Matrix helpers — `src/real33.h`; number parsing — `src/cstr.h` (`cstr_to_double`, `cstr_to_long`) in <https://gitlab.com/vaplv/rsys> (column-major storage) | `master`, 2026-12 |
 
 Where the man page and the code disagree, the divergence is listed in
 [Divergences](#divergences-between-man5-and-the-code) and tracked in
@@ -37,6 +37,9 @@ Units: lengths are free (consistent with the scene, usually metres); angles in
 - **Duplicate keys are rejected** by the parser at every level ("… is already
   defined"). [PARSER]
 - Unknown keys are rejected ("unknown … parameter"). [PARSER]
+- Numbers are read from the scalar text: reals with `strtod`, integers with
+  `strtol` base 10, only spaces or tabs allowed after (so `0x10`, `inf` are
+  reals; `1e3` is not an integer; `017` is 17). [PARSER, RSYS `cstr.h`]
 - Merge keys (`<<:`) are not mentioned anywhere — **TODO(verify)** whether
   libyaml/solparser resolve them (most likely *not*: libyaml does not
   implement merge keys).

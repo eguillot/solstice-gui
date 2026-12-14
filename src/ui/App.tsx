@@ -5,6 +5,7 @@ import { effectiveFocus, useLayoutSize, type Focus } from './layout';
 import { OutlineTree } from './OutlineTree';
 import { PropertiesPanel } from './PropertiesPanel';
 import { confirmDiscard, isTextField, useUnsavedWarning } from './unsaved';
+import { historyKey } from './keys';
 import { Toolbar } from './Toolbar';
 
 const TABS: { value: RightTab; label: string }[] = [
@@ -58,11 +59,11 @@ export function App() {
       onDrop={(e) => void onDrop(e)}
       onKeyDown={(e) => {
         // Undo/redo anywhere but in a text field (the YAML pane has its own keys).
-        if (!(e.ctrlKey || e.metaKey) || isTextField(e.target)) return;
-        const key = e.key.toLowerCase();
-        if (key === 'z' && !e.shiftKey) undo();
-        else if ((key === 'z' && e.shiftKey) || key === 'y') redo();
-        else return;
+        // Form fields map these keys to the store themselves (ParamForm).
+        const action = isTextField(e.target) ? undefined : historyKey(e);
+        if (!action) return;
+        if (action === 'undo') undo();
+        else redo();
         e.preventDefault();
       }}
     >

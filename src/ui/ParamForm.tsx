@@ -4,6 +4,7 @@ import { readField, setField, type FieldState } from '../edit/params';
 import { arity, checkField } from '../schema/fields';
 import type { FormSection } from '../schema/forms';
 import type { ParamSpec } from '../schema/params';
+import { historyKey } from './keys';
 import { specLink } from './spec';
 
 const AXES = ['x', 'y', 'z'];
@@ -101,6 +102,17 @@ function Field({ owner, section, name, spec, locked }: FieldProps) {
             readOnly={reason !== undefined}
             title={reason}
             onChange={(e) => change(c, e.target.value)}
+            onKeyDown={(e) => {
+              // The store's history, not the input's own: Undo means the same
+              // everywhere (ADR 0007), and drafts give way to the restored text.
+              const action = historyKey(e);
+              if (!action) return;
+              e.preventDefault();
+              e.stopPropagation();
+              setDrafts(null);
+              if (action === 'undo') store.getState().undo();
+              else store.getState().redo();
+            }}
           />
         ))}
       </div>

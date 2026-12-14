@@ -6,10 +6,11 @@ import { inBounds, interval, type ParamSpec } from './params';
  * text. Same rules as `readParams` (spec: solstice-format.md#yaml-dialect),
  * plus one of the tool's own: only plain decimal numbers are accepted.
  *
- * libyaml hands Solstice the scalar's text, which the parser reads as a
- * decimal number, while the `yaml` library (YAML 1.1) reads `017` as octal 15,
- * `1:30` as sexagesimal 90 or `1_000` as 1000. Accepting only text that both
- * read alike keeps the viewer and Solstice in agreement. TODO(verify): Q13.
+ * libyaml hands Solstice the scalar's text, read with `strtod` (reals) or
+ * `strtol` base 10 (integers), only blanks allowed after (Q13, resolved),
+ * while the `yaml` library (YAML 1.1) reads `017` as octal 15, `1:30` as
+ * sexagesimal 90 or `1_000` as 1000. Accepting only text that both read
+ * alike, a subset of what Solstice accepts, keeps them in agreement.
  */
 const DECIMAL = /^[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?$/;
 
@@ -45,7 +46,7 @@ export function checkComponent(spec: ParamSpec, text: string): string | undefine
   if (text.trim() === '') return 'a value is required';
   const v = parseDecimal(text);
   if (v === undefined) return 'must be a decimal number (e.g. 1.5, -2, 3e-4)';
-  // TODO(verify): Q13 — integers likely read strtol-like: no fraction, no exponent.
+  // `strtol` stops at `.` or `e`, then rejects the rest (Q13).
   if (spec.type === 'int' && !/^[-+]?\d+$/.test(text.trim())) return 'must be an integer';
   if (!inBounds(spec, v)) return `must be in ${interval(spec)}`;
   return undefined;

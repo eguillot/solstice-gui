@@ -50,14 +50,6 @@ read only the first document? The tool loads the first document and warns.
 Does Solstice resolve `<<:` merge keys or explicit tags (`!!float`)? libyaml
 does not implement merge keys; likely rejected as an unknown key.
 
-### Q13 — Number syntax accepted by the parser
-Which number spellings does `solparser` accept, and how does it read them
-(`strtod`/`strtol` on the libyaml scalar text?): `017`, `0x10`, `1_000`,
-`1e3` for an integer, `.5`, `5.`? The `yaml` library reads some of them as
-YAML 1.1 octal, hexadecimal or sexagesimal. Until confirmed, the forms accept
-only plain decimals that both readers agree on, and integers without fraction
-or exponent (`src/schema/fields.ts`).
-
 ## To report upstream (Méso-Star)
 
 Behaviours of Solstice that look like bugs, found while porting. The tool
@@ -108,3 +100,12 @@ diverges where noted in [format: divergences](solstice-format.md#divergences-bet
   loaders, so they are relative to its CWD. The tool resolves them from a
   user-chosen *run folder* standing for the CWD, with no file-name fallback.
   Default: the YAML file's folder (maintainer's decision).
+- **Q13 — Number syntax** — see [format: YAML dialect](solstice-format.md#yaml-dialect). `solparser.c` reads reals with rsys
+  `cstr_to_double` (`strtod` on the libyaml scalar text, then only spaces or
+  tabs) and integers with `cstr_to_long` (`strtol` base 10, same trailing
+  check, `ERANGE` rejected). [RSYS `src/cstr.h`] So `1e3`, `.5`, `5.`, `0x10`,
+  `inf`, `nan` are valid reals; `1_000` and `1:30` are not; `017` is the
+  integer 17 and `1e3` or `1.0` are not integers. The forms accept a safe
+  subset (plain decimals the `yaml` library reads alike, integers without
+  fraction or exponent). Open divergence: `readParams` reads existing files
+  through the `yaml` library (`017` → 15); see ROADMAP M3.

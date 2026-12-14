@@ -164,6 +164,20 @@ describe('properties form', () => {
     );
   });
 
+  it('maps Ctrl+Z / Ctrl+Shift+Z in a field to the store history (review #21)', async () => {
+    const store = await open(SCENE);
+    act(() => store.getState().select('2/entity/geometry/0'));
+    panel(store);
+    const height = screen.getByLabelText('height');
+    fireEvent.change(height, { target: { value: '25' } });
+    fireEvent.keyDown(height, { key: 'z', ctrlKey: true });
+    expect(store.getState().file?.yaml.text).toBe(SCENE);
+    expect((height as HTMLInputElement).value).toBe('2');
+    expect(store.getState().history.redo).toHaveLength(1);
+    fireEvent.keyDown(height, { key: 'Z', ctrlKey: true, shiftKey: true });
+    expect((height as HTMLInputElement).value).toBe('25');
+  });
+
   it('is read-only through an alias', async () => {
     const store = await open(SCENE);
     act(() => store.getState().select('1/entity/geometry/0'));
