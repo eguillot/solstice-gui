@@ -71,8 +71,12 @@ diverges where noted in [format: divergences](solstice-format.md#divergences-bet
   `heliostat-field.yaml`; solstice-web 45b767f). `tower.receiver` has
   `translation: [0, 0, 42], rotation: [90, 0, 0]` and a plane clipped to
   x ∈ [−3, 3], y ∈ [−2, 2]: Solstice writes its vertices at y = 0,
-  z ∈ [40, 44] (e.g. `v 3 0 44`). The code's version gives (x, 0, 42 + y);
-  the man page's would give (x, −42, y). Test: `tests/geometry/transform.test.ts`.
+  z ∈ [40, 44] (e.g. `v 3 -1.22465e-16 40`, `v -3 1.22465e-16 44`). The
+  code's version gives (x, 0, 42 + y); the man page's would give (x, −42, y).
+  Test: `tests/geometry/transform.test.ts`. This settles where `T` goes; the
+  axis order `Rx·Ry·Rz` (`Rz` applied first to the point) still rests on the
+  code ([RSYS] `d33_rotation`): a single-axis rotation does not exercise it,
+  and the dump's two-axis heliostats are turned by pivots, not `rotation:`.
 - **Q2 — Cylinder vertical extent**: `z ∈ [-h/2, h/2]`. Star-3DUT
   `s3dut_create_cylinder` calls `setup_cylinder_coords(…, -0.5*height,
   +0.5*height, …)`. Our mesher ports it vertex for vertex.
