@@ -157,7 +157,14 @@ export interface KindSwitch {
 export function switchKind(text: string, base: YAMLMap, s: KindSwitch, shared?: Document): Patch[] {
   if (s.from === s.to) return [];
   const map = mapAt(base, s.path, shared);
-  if (!map) throw new Error('nothing to switch here');
+  if (!map) {
+    // A missing mapping (e.g. a pivot's required `target`): added with the new kind.
+    const key = s.path[s.path.length - 1];
+    const parent = key === undefined ? undefined : mapAt(base, s.path.slice(0, -1), shared);
+    if (!parent || key === undefined || s.to === undefined || pairOf(parent, key))
+      throw new Error('nothing to switch here');
+    return [insertPair(text, parent, key, `{${s.to}: ${s.empty}}`)];
+  }
   const old = s.from === undefined ? undefined : pairOf(map, s.from);
   if (s.to === undefined) {
     if (!old || s.from === undefined) return [];

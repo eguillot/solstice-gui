@@ -5,6 +5,7 @@ import { parseDocument } from 'yaml';
 import { createAppStore, type AppStore } from '../src/app/store';
 import { StoreProvider } from '../src/app/StoreProvider';
 import { locate } from '../src/model/locate';
+import { getValue } from '../src/yaml/nodes';
 import { checkComponent, parseDecimal } from '../src/schema/fields';
 import { formSections } from '../src/schema/forms';
 import type { ParamSpec } from '../src/schema/params';
@@ -723,6 +724,39 @@ describe('pivot form', () => {
     expect(text(store)).toContain('      target: {direction: [0, 1, 0]}\n');
     fireEvent.change(screen.getByLabelText('target'), { target: { value: 'sun' } });
     expect(text(store)).toContain('      target: {sun: *sun}\n');
+  });
+
+  it('shows a shared pivot with the kind and entity of the selected holder (review #52)', () => {
+    const doc = parseDocument(
+      `- sun: &sun {dni: 1}
+- entity: {name: a, zx_pivot: &p {target: {sun: *sun}}, children: [{name: c1}]}
+- entity: {name: b, x_pivot: *p, children: [{name: c2}]}
+`,
+      PARSE_OPTIONS,
+    );
+    const sections = (id: string) =>
+      formSections('pivot', locate(doc, id)?.node, doc, id).map((s) => [
+        s.title,
+        Object.keys(s.schema),
+        getValue(s.base, 'name') && String(getValue(s.base, 'name')),
+      ]);
+    expect(sections('2/entity/x_pivot')[0]).toEqual(['x_pivot', ['ref_point'], 'b']);
+    expect(sections('1/entity/zx_pivot')[0]).toEqual(['zx_pivot', ['ref_point', 'spacing'], 'a']);
+  });
+
+  it('adds a missing target from the selector', async () => {
+    const store = await open(TEXT.replace('      target: {anchor: tower.aim}\n', ''));
+    act(() => store.getState().select('2/entity/x_pivot'));
+    panel(store);
+    const kind = screen.getByLabelText('target') as HTMLSelectElement;
+    expect(kind.value).toBe('');
+    fireEvent.change(kind, { target: { value: 'anchor' } });
+    expect(text(store)).toContain(
+      '    x_pivot:\n      ref_point: [0, 0, 1]\n      target: {anchor: ""}\n',
+    );
+    fireEvent.change(screen.getByLabelText('anchor'), { target: { value: 'tower.aim' } });
+    // The new value keeps the quoting of the empty `""` it replaces.
+    expect(text(store)).toContain('      target: {anchor: "tower.aim"}\n');
   });
 
   it('offers a sun target only when the top-level sun has an anchor to alias', async () => {

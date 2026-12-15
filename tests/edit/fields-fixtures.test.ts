@@ -62,7 +62,7 @@ describe('form fields over every fixture and example', () => {
     for (const node of nodes(buildOutline(doc))) {
       const located = locate(doc, node.id);
       if (!located || located.viaAliases.length > 0) continue;
-      for (const section of formSections(node.kind, located.node, doc)) {
+      for (const section of formSections(node.kind, located.node, doc, node.id)) {
         for (const [name, spec] of Object.entries(section.schema)) {
           const path = [...section.prefix, name];
           const state = readField(section.base, path, spec);
@@ -86,7 +86,7 @@ describe('form fields over every fixture and example', () => {
           const afterDoc = parseDocument(after, PARSE_OPTIONS);
           const again = locate(afterDoc, node.id);
           const sectionBase = again
-            ? formSections(node.kind, again.node, afterDoc).find(
+            ? formSections(node.kind, again.node, afterDoc, node.id).find(
                 (s) => s.prefix.join('.') === section.prefix.join('.'),
               )?.base
             : undefined;
