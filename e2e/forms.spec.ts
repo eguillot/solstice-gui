@@ -135,3 +135,27 @@ test('makes a material double-sided and back, nothing else changed', async ({ pa
   await expect(page.locator('.sg-toolbar__edited')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test('renames an entity, warned about the pivot targets naming it', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Load example' }).click();
+  await page
+    .locator('.sg-tree__label', { hasText: /^\W*tower\b/ })
+    .first()
+    .click();
+  const name = page.getByRole('textbox', { name: 'name' });
+  await expect(name).toHaveValue('tower');
+  await expect(page.getByText(/Named by pivot targets/)).toContainText('tower.receiver.aim');
+  await name.fill('mast.1');
+  await expect(page.getByRole('alert')).toContainText('invalid character `.`');
+  await name.fill('mast');
+  await expect(page.getByText(/Still naming/)).toContainText('tower.receiver.aim');
+  await expect(page.locator('.sg-tree__label', { hasText: /^\W*mast\b/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.locator('.sg-toolbar__edited')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

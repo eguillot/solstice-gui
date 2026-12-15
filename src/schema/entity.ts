@@ -8,8 +8,8 @@ import { readParams, type ParamSchema } from './params';
  * Entity data (spec: solstice-format.md#entity, `solparser_entity.c`).
  * Payloads, anchors, transform and children are read by their own readers.
  */
-const ENTITY: ParamSchema = {
-  name: { type: 'string', required: true, spec: 'entity' },
+export const ENTITY: ParamSchema = {
+  name: { type: 'string', required: true, identifier: { reserved: ['self'] }, spec: 'entity' },
   // D3: required with a geometry, forbidden otherwise (checked below).
   primary: { type: 'int', min: { value: 0 }, max: { value: 1 }, spec: 'entity' },
   geometry: { type: 'external', spec: 'geometry' },

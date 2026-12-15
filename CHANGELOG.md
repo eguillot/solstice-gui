@@ -15,6 +15,11 @@ release (`scripts/release-notes.sh`, skill `release`).
 - Material form: a _sides_ selector makes a material double-sided (its
   descriptor written as both `front` and `back`, same meaning) or
   single-sided (keeping the side chosen when they differ), as one undo step.
+- Names and anchors forms: rename an entity, a template or an anchor
+  (checked as Solstice reads names, and against the siblings' names), edit
+  an entity's `primary` and an anchor's `position` or image focals. The
+  form lists the pivot targets that mention a name, since a rename does not
+  update them.
 
 ### Changed
 

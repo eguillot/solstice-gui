@@ -91,8 +91,11 @@ describe('formSections', () => {
   const sections = (kind: 'entity' | 'object', id: string) =>
     formSections(kind, locate(doc, id)?.node, doc).map((s) => [s.title, Object.keys(s.schema)]);
 
-  it('gives an entity its transform', () => {
-    expect(sections('entity', '1/entity')).toEqual([['Transform', ['translation', 'rotation']]]);
+  it('gives an entity its name, its primary with a geometry, and its transform', () => {
+    expect(sections('entity', '1/entity')).toEqual([
+      ['entity', ['name', 'primary']],
+      ['Transform', ['translation', 'rotation']],
+    ]);
   });
   it('gives an object its shape parameters and its transform', () => {
     expect(sections('object', '2/entity/geometry/0')).toEqual([
@@ -570,5 +573,82 @@ describe('material sides (spec: solstice-format.md#material)', () => {
     ]);
     fireEvent.change(sides, { target: { value: 'back' } });
     expect(text(store)).toContain('- material: {matte: {reflectivity: 0.3}}\n');
+  });
+});
+
+// spec: solstice-format.md#entity, #anchors — names are identifiers, unique among siblings.
+describe('names and anchors', () => {
+  const TEXT = `- sun: {dni: 1000}
+- entity:
+    name: tower
+    anchors:
+      - {name: aim, position: [0, 0, 10]}
+      - {name: low, position: [0, 0, 1]}
+- entity:
+    name: field
+    x_pivot: {target: {anchor: tower.aim}}
+- template:
+    name: proto
+    anchors:
+      - name: focal
+        hyperboloid_image_focals: {real: 1, image: 2}
+`;
+  const text = (store: AppStore) => store.getState().file?.yaml.text ?? '';
+  const type = (label: string, value: string) =>
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+
+  it('renames an entity, refusing what the parser rejects', async () => {
+    const store = await open(TEXT);
+    act(() => store.getState().select('1/entity'));
+    panel(store);
+    expect(screen.getByText(/Named by pivot targets/).textContent).toMatch(
+      /tower\.aim\. Renaming does not update them\./,
+    );
+    for (const [bad, why] of [
+      ['to.wer', /invalid character `\.`/],
+      ['to wer', /invalid space or tabulation/],
+      ['self', /`self` is reserved/],
+      ['field', /a sibling already has this name/],
+    ] as const) {
+      type('name', bad);
+      expect(screen.getByRole('alert').textContent).toMatch(why);
+      expect(text(store)).toBe(TEXT);
+    }
+    type('name', 'tower2');
+    expect(text(store)).toContain('    name: tower2\n');
+    expect(screen.getByText(/Still naming/).textContent).toMatch(
+      /tower: tower\.aim\. Renaming does not update them: edit them in the YAML tab\./,
+    );
+  });
+
+  it('edits an anchor, its name unique within the entity', async () => {
+    const store = await open(TEXT);
+    act(() => store.getState().select('1/entity/anchors/0'));
+    panel(store);
+    type('name', 'low');
+    expect(screen.getByRole('alert').textContent).toMatch(/a sibling already has this name/);
+    // `self` is not reserved for anchors.
+    type('name', 'self');
+    expect(text(store)).toContain('{name: self, position: [0, 0, 10]}');
+    expect(screen.queryByRole('button', { name: /Remove position/ })).toBeNull();
+    type('position z', '12');
+    expect(text(store)).toContain('{name: self, position: [0, 0, 12]}');
+  });
+
+  it('gives a template its name and an image-focal anchor its focals', async () => {
+    const store = await open(TEXT);
+    act(() => store.getState().select('3/template/anchors/0'));
+    panel(store);
+    expect(screen.queryByLabelText('position x')).toBeNull();
+    type('image', '3');
+    expect(text(store)).toContain('hyperboloid_image_focals: {real: 1, image: 3}');
+    cleanup();
+    act(() => store.getState().select('3/template'));
+    panel(store);
+    // A template has no sibling rule; `self` is still reserved for it.
+    type('name', 'self');
+    expect(screen.getByRole('alert').textContent).toMatch(/reserved/);
+    type('name', 'proto2');
+    expect(text(store)).toContain('    name: proto2\n');
   });
 });
