@@ -349,6 +349,11 @@ Rules [MAN5 ENTITY, PARSER `solparser_entity.c`]:
 
 - `name` is **required**; must not contain `.`, space or tab; must be unique
   among siblings; **`self` is reserved**.
+- A template used as a child (`children: [*tmpl]`) is parsed with the
+  parent's children table (`parse_children`, [PARSER `solparser_entity.c`]
+  l.286), so its name must be unique among the children of every entity
+  that uses it. Templates are not top-level siblings: the parser defers
+  them (`solparser.c` l.163).
 - The payload is **optional**: an entity may hold a geometry, an `x_pivot`, a
   `zx_pivot`, or **nothing** (a pure grouping node — used by every template
   instantiation example). At most one payload.

@@ -645,10 +645,32 @@ describe('names and anchors', () => {
     cleanup();
     act(() => store.getState().select('3/template'));
     panel(store);
-    // A template has no sibling rule; `self` is still reserved for it.
+    // `self` is reserved for a template too.
     type('name', 'self');
     expect(screen.getByRole('alert').textContent).toMatch(/reserved/);
     type('name', 'proto2');
     expect(text(store)).toContain('    name: proto2\n');
+  });
+
+  it('checks a template against the children of each entity using it (review #51)', async () => {
+    const T = `- template: &tmpl
+    name: heliostat
+- entity:
+    name: field
+    children: [{name: h1}, *tmpl]
+`;
+    const store = await open(T);
+    act(() => store.getState().select('0/template'));
+    panel(store);
+    type('name', 'h1');
+    expect(screen.getByRole('alert').textContent).toMatch(/a sibling already has this name/);
+    expect(text(store)).toBe(T);
+    cleanup();
+    // And the other way round.
+    act(() => store.getState().select('1/entity/children/0'));
+    panel(store);
+    type('name', 'heliostat');
+    expect(screen.getByRole('alert').textContent).toMatch(/a sibling already has this name/);
+    expect(text(store)).toBe(T);
   });
 });

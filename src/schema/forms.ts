@@ -125,29 +125,34 @@ function spectrumSections(node: unknown, doc: Document): FormSection[] {
 }
 
 /**
- * Names of the siblings of an entity or an anchor (spec:
- * solstice-format.md#entity, #anchors): the other items of the list that
- * holds it, or the other top-level entities. Templates have no sibling rule.
+ * Names of the siblings of an entity, a template or an anchor (spec:
+ * solstice-format.md#entity, #anchors): the other items of every list that
+ * holds it, directly or through an alias, and for a top-level entity the
+ * other top-level entities. A template has no top-level siblings (the parser
+ * defers templates), but it is registered among the children of every
+ * entity that uses it (`parse_children`), so their names count (review #51).
  */
 function siblingNames(doc: Document, node: YAMLMap): string[] {
+  const lists: unknown[][] = [];
   const root = doc.contents;
-  let list: unknown[] | undefined;
   if (isSeq(root) && root.items.some((i) => isMap(i) && getValue(i, 'entity') === node)) {
-    list = root.items.map((i) => (isMap(i) ? getValue(i, 'entity') : undefined));
-  } else {
-    visit(doc, {
-      Seq(_, seq) {
-        if (!seq.items.includes(node)) return undefined;
-        list = seq.items;
-        return visit.BREAK;
-      },
-    });
+    lists.push(root.items.map((i) => (isMap(i) ? getValue(i, 'entity') : undefined)));
   }
-  return (list ?? [])
-    .filter((i) => i !== node)
-    .map((i) => deref(doc, i).node)
-    .map((m) => (isMap(m) ? getText(doc, m, 'name') : undefined))
-    .filter((n): n is string => n !== undefined);
+  visit(doc, {
+    Seq(_, seq) {
+      if (seq.items.some((i) => deref(doc, i).node === node)) lists.push(seq.items);
+    },
+  });
+  const names = new Set<string>();
+  for (const list of lists) {
+    for (const item of list) {
+      const m = deref(doc, item).node;
+      if (m === node || !isMap(m)) continue;
+      const name = getText(doc, m, 'name');
+      if (name !== undefined) names.add(name);
+    }
+  }
+  return [...names];
 }
 
 /**
@@ -184,7 +189,7 @@ function entitySection(doc: Document, node: YAMLMap, kind: 'entity' | 'template'
     base: node,
     prefix: [],
     schema,
-    ...(kind === 'entity' ? { taken: { name: siblingNames(doc, node) } } : {}),
+    taken: { name: siblingNames(doc, node) },
     references: referencesTo(doc),
   };
 }
