@@ -331,7 +331,6 @@ describe('switching kinds and removing keys', () => {
       microfacet: PILLBOX
 - entity:
     name: a
-    primary: 0
     transform: {translation: [1, 2, 3], rotation: [0, 0, 90]}
 `;
 

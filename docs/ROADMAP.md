@@ -79,6 +79,14 @@ Tick a box in the same PR that delivers it.
       otherwise the copy is refused with the reason, as it is when an alias
       inside the copy would name an anchor redefined in between)
 - [ ] Full diagnostics with source positions and spec links
+  - [x] Structure: top-level items (single key, known kind, one sun, at most
+        one atmosphere); entities (keys with D4 hints, name rules, unique
+        sibling names, one payload, `primary` iff geometry, pivot under a
+        pivot); pivots (target, `spacing`, `ref_point`); objects (one shape,
+        material, transform, no other key); top-level geometries; unused
+        templates as warnings; each problem reported once
+  - [ ] Contents: spectra, media, atmosphere, `<mtl-data>` lists, anchor
+        identifiers of pivot targets
 
 ## M4 — Sun and pivots
 - [ ] Azimuth/elevation control (`solstice -D` convention)

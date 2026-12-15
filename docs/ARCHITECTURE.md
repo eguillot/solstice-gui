@@ -127,9 +127,13 @@ Transforms follow [solstice-format.md#transform](solstice-format.md#transform):
 `{ severity: 'error'|'warning'|'info', message, range: [start, end], spec?: anchor }`.
 Phase 0: YAML syntax errors/warnings only. M3: every schema rule, each linked
 to a section of `solstice-format.md`. `model/scene.ts` collects them while it
-builds the scene: transforms, anchors and shapes of instantiated entities,
-plus the sun (`readSun`) and every top-level or object material
-(`readMaterial`). Nodes shared through aliases are reported once.
+builds the scene: the top-level items, each instantiated entity
+(`readEntity`, `readPivot`, sibling names), its transforms, anchors and
+objects, every top-level geometry, the sun (`readSun`) and every top-level
+or object material (`readMaterial`). A template no alias refers to is
+walked too, its errors turned into warnings (Solstice never parses it).
+Objects and materials shared through aliases are checked once, and the
+final list holds each diagnostic once.
 
 ## Testing
 
