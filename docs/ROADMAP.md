@@ -166,6 +166,17 @@ _Optional points_).
   "used elsewhere".
 - `src/edit/structure.ts` (#34): a comment saying that refusing an anchor
   inside a carried pair is intentional.
+- `.claude/skills/ux-audit/SKILL.md` (#41): name where the throwaway
+  Playwright script goes: the scratchpad, outside the repository (at the
+  root, ESLint and Prettier would pick it up).
+- `.claude/skills/ux-audit/SKILL.md` (#41): drop the bare "UX" trigger from
+  the description; "audit UX" and "audit ergonomie" are enough.
+- `.claude/skills/audit/SKILL.md` (#41): _Publishing_ step 1, "before
+  creating anything else on GitHub (milestone, issues)", since the report
+  PR itself is opened first.
+- `.github/workflows/release.yml` (#47): make `publish` idempotent: delete
+  a draft release `vX.Y.Z` left by a failed run before `gh release
+  create`, so "Re-run failed jobs" needs no manual cleanup.
 
 ## Later
 - [x] Third-party licence notices of the bundled packages (three.js, React,
