@@ -47,13 +47,15 @@ Tick a box in the same PR that delivers it.
       (pillbox, gaussian, buie); material descriptors on top-level materials
       and on objects (`front`/`back` sections), `reflectivity`,
       `slope_error`, `microfacet` (a list), `thickness`; a spectrum where a
-      real may stand stays read-only; shared materials follow the alias policy
-- [ ] Spectrum form (review #36): a wavelength/data table; paste from a
+      real may stand gets the spectrum form (below); shared materials follow the alias policy
+- [x] Spectrum form (review #36): a wavelength/data table; paste from a
       spreadsheet (tab, `;` or `,` separators, decimal comma, header row) and
       import a CSV/TXT/DAT file, as one undo step; a read-only SVG preview
       with the use's bounds; checks at import (bounds, wavelength > 0, no
       duplicate, a µm/nm hint); one `- {wavelength, data}` line per point in
-      the local style; alias policy for shared spectra; copy as TSV
+      the local style; alias policy for shared spectra; copy as TSV. On the
+      sun's `spectrum`, top-level spectra, media, the atmosphere and wherever
+      a material real may be a spectrum (a button turns the real into one)
 - [ ] Forms for the other structured parameters: clips, media, normal maps,
       pivots, anchors, names; switching a material between single- and
       double-sided

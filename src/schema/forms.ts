@@ -1,10 +1,11 @@
-import { isMap, type Document, type YAMLMap } from 'yaml';
+import { isMap, isSeq, type Document, type YAMLMap } from 'yaml';
 import type { OutlineKind } from '../model/outline';
 import { SHAPE_KEYS } from '../model/outline';
 import { deref, getValue, keysOf } from '../yaml/nodes';
 import { carriedKeys, emptyDescriptor, isMaterialKind, MATERIAL_SCHEMAS } from './material';
 import type { ParamSchema } from './params';
 import { FOCALS, isSupportedShape, SHAPE_SCHEMAS } from './shapes';
+import { ATMOSPHERE, MEDIUM } from './medium';
 import { isSunShape, SUN, SUN_SHAPES } from './sun';
 import { TRANSFORM } from './transform';
 
@@ -93,8 +94,30 @@ function materialSections(
   return out;
 }
 
+/**
+ * A top-level spectrum (spec: solstice-format.md#spectrum): the list is the
+ * value of its item `- spectrum: …`, which serves as the section's base.
+ */
+function spectrumSections(node: unknown, doc: Document): FormSection[] {
+  const root = doc.contents;
+  if (!isSeq(root)) return [];
+  const item = root.items.find((i) => isMap(i) && getValue(i, 'spectrum') === node);
+  if (!isMap(item)) return [];
+  return [
+    {
+      title: 'spectrum',
+      spec: 'spectrum',
+      base: item,
+      prefix: [],
+      // Its bounds depend on where it is used: here only the spectrum's own.
+      schema: { spectrum: { type: 'spectrum', spec: 'spectrum' } },
+    },
+  ];
+}
+
 /** Sections for a node of `kind` whose Document node is `node`. */
 export function formSections(kind: OutlineKind, node: unknown, doc: Document): FormSection[] {
+  if (kind === 'spectrum') return spectrumSections(node, doc);
   if (!isMap(node)) return [];
   if (kind === 'sun') {
     // spec: solstice-format.md#sun — the shape present, if any, gets its own section.
@@ -124,6 +147,14 @@ export function formSections(kind: OutlineKind, node: unknown, doc: Document): F
     ];
   }
   if (kind === 'material') return materialSections(doc, node, [], node);
+  if (kind === 'atmosphere') {
+    return [
+      { title: 'atmosphere', spec: 'atmosphere', base: node, prefix: [], schema: ATMOSPHERE },
+    ];
+  }
+  if (kind === 'medium') {
+    return [{ title: 'medium', spec: 'medium', base: node, prefix: [], schema: MEDIUM }];
+  }
   const transform: FormSection = {
     title: 'Transform',
     spec: 'transform',

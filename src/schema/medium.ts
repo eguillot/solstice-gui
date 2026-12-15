@@ -11,7 +11,7 @@ export { readSpectrumList } from './params';
  */
 
 /** spec: solstice-format.md#medium — both required (grammar). */
-const MEDIUM: ParamSchema = {
+export const MEDIUM: ParamSchema = {
   refractive_index: {
     type: 'real',
     required: true,

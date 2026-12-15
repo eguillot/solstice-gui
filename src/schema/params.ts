@@ -8,7 +8,9 @@ import type { Diagnostic } from '../yaml/types';
  * (from M3) generated forms. Every definition cites the spec.
  */
 /** `external`: a structured value (e.g. a clip list) validated by a dedicated reader; readParams only checks presence. */
-export type ParamType = 'real' | 'int' | 'real2' | 'real3' | 'string' | 'enum' | 'external';
+/** `spectrum`: a `<spectrum-data-list>` only (the sun's `spectrum`), bounded like its data. */
+export type ParamType =
+  'real' | 'int' | 'real2' | 'real3' | 'string' | 'enum' | 'spectrum' | 'external';
 
 export interface Bound {
   value: number;
@@ -98,6 +100,10 @@ export function readParams(
     const where = node ?? raw;
 
     if (p.type === 'external') continue;
+    if (p.type === 'spectrum') {
+      diagnostics.push(...readSpectrumList(doc, raw, `${context}: \`${key}\``, p.min, p.max));
+      continue;
+    }
 
     if (p.type === 'enum') {
       const text = scalarText(node);
@@ -215,6 +221,17 @@ export function readSpectrumList(
       spec: 'spectrum',
     };
     const range = nodeRange(node ?? raw);
+    if (range) d.range = range;
+    return [d];
+  }
+  if (node.items.length === 0) {
+    // TODO(verify): Q16 — the parser accepts `[]`; does ssol_spectrum_setup?
+    const d: Diagnostic = {
+      severity: 'warning',
+      message: `${context}: an empty spectrum (Solstice may reject 0 wavelengths)`,
+      spec: 'spectrum',
+    };
+    const range = nodeRange(node);
     if (range) d.range = range;
     return [d];
   }

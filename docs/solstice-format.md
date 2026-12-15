@@ -495,6 +495,11 @@ applied after the first reflector.
 - **Any order**: the parser sorts the items by wavelength (`qsort`), then
   rejects a wavelength given twice ("duplicated spectrum entry for the
   wavelength %g"). [PARSER `solparser_spectrum.c`]
+- **Empty list `[]`**: the grammar's `[ ... ]` reads "one or more", but
+  `parse_spectrum` sets no minimum count; `solstice_spectrum.c` /
+  `solstice_sun.c` then call `ssol_spectrum_setup` with 0 wavelengths, which
+  Star-Sol may reject (Q16). The tool reports an empty list as a warning, and
+  its form never writes one.
 
 ## Front side and winding (for the viewer)
 
