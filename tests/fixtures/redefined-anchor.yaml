@@ -7,6 +7,7 @@
 
 - template: &x
     name: x
+    primary: 0
     transform: {translation: [0, 0, 1]}
     geometry: [{material: *m, cuboid: {size: [1, 1, 1]}}]
 

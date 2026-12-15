@@ -27,7 +27,9 @@ upstream).
 
 ### Q8 — Pivot nesting rule
 "A pivot cannot be the child of another pivot": direct child only, or any
-descendant? Check `solparser.c` / [ANIM].
+descendant? Check `solparser.c` / [ANIM]. The tool reports a pivot whose
+parent entity holds a pivot (true under both readings) and nothing deeper
+(`model/scene.ts`, `TODO(verify): Q8`).
 
 ### Q10 — STL binary support
 [MAN5] says ASCII. Does Star-STL also accept binary? The viewer can load both
