@@ -651,3 +651,48 @@
   grid-row: 1;
   grid-column: 2;
 }
+
+/* Polyclip list (spec: #clip): one group per polyclip, in order. */
+.sg-clips {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.sg-clips .sg-field__note,
+.sg-clips .sg-field__error,
+.sg-clips__add {
+  grid-column: auto;
+  margin: 0;
+}
+
+.sg-clip {
+  border: 1px solid var(--sg-border);
+  border-radius: 4px;
+  margin: 0;
+  padding: 0.2rem 0.5rem 0.4rem;
+  display: grid;
+  gap: 0.4rem;
+}
+
+.sg-clip > legend {
+  padding: 0 0.3rem;
+  color: var(--sg-muted);
+}
+
+.sg-clip__actions {
+  margin-left: 0.4rem;
+  display: inline-flex;
+  gap: 0.2rem;
+}
+
+.sg-clip__actions button,
+.sg-clips__add button {
+  padding: 0 0.4rem;
+  font-size: 0.85em;
+}
+
+.sg-clips__add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}

@@ -60,7 +60,7 @@ function pairOf(map: YAMLMap, key: string): Pair | undefined {
  * Refuse to drop (or copy) text that declares an anchor: its aliases would
  * dangle (or it would be defined twice).
  */
-function checkNoAnchor(value: unknown, key: string): void {
+export function checkNoAnchor(value: unknown, key: string): void {
   if (!isNode(value)) return;
   let found: string | undefined;
   visit(value, (_, node) => {

@@ -185,3 +185,32 @@ test("edits the heliostat pivot's spacing and target from the form", async ({ pa
   await expect(page.locator('.sg-toolbar__edited')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test("edits the facet's polyclips from the form", async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Load example' }).click();
+  // The shared facet's plane, the first plane object of the tree.
+  await page
+    .locator('.sg-tree__label', { hasText: /^\W*plane/ })
+    .first()
+    .click();
+  await expect(page.getByRole('textbox', { name: 'vertex 1 x' })).toHaveValue('-2');
+  await page.getByRole('textbox', { name: 'vertex 1 x' }).fill('-2.5');
+  await page.getByRole('button', { name: 'Add SUB' }).click();
+  await page.getByRole('combobox', { name: 'contour' }).nth(1).selectOption('circle');
+  await page.getByRole('textbox', { name: 'radius' }).fill('0.5');
+
+  await page.getByRole('tab', { name: 'YAML' }).click();
+  const editor = page.getByRole('textbox', { name: 'YAML source' });
+  await expect(editor).toContainText(
+    '- {operation: AND, vertices: [[-2.5, -1.5], [-2, 1.5], [2, 1.5], [2, -1.5]]}',
+  );
+  await expect(editor).toContainText('- {operation: SUB, circle: { radius: 0.5 }}');
+  for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.locator('.sg-toolbar__edited')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

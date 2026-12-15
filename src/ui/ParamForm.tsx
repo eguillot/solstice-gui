@@ -1,7 +1,9 @@
 import { useState } from 'react';
-import type { Alias, Document, YAMLMap, YAMLSeq } from 'yaml';
+import { isScalar, type Alias, type Document, type YAMLMap, type YAMLSeq } from 'yaml';
 import { useAppStore, useAppStoreApi } from '../app/storeContext';
+import { addPolyclip, movePolyclip, readClipList, removePolyclip } from '../edit/clips';
 import { readField, setField, type FieldState } from '../edit/params';
+import type { Patch } from '../edit/patch';
 import { readSpectrum } from '../edit/spectrum';
 import {
   readMap,
@@ -11,12 +13,14 @@ import {
   toDoubleSided,
   toSingleSided,
 } from '../edit/structure';
+import { CIRCLE, MAX_POLYCLIPS, OPERATION } from '../schema/clip';
 import { arity, checkField } from '../schema/fields';
 import type { FormSection, KindChoice } from '../schema/forms';
 import type { ParamSpec } from '../schema/params';
 import { historyKey } from './keys';
 import { SpectrumEditor } from './SpectrumEditor';
 import { useSpecLink } from './spec';
+import { VerticesTable } from './VerticesTable';
 
 const AXES = ['x', 'y', 'z'];
 
@@ -524,6 +528,265 @@ function SidesSelect({
   );
 }
 
+/** `Shared through *x` with the two ways out of the M3 alias policy. */
+function SharedNote({
+  alias,
+  node,
+  parent,
+  policy,
+}: {
+  alias: string;
+  node: Alias;
+  parent: YAMLMap | YAMLSeq;
+  policy: AliasPolicy;
+}) {
+  return (
+    <p className="sg-field__note sg-shared">
+      Shared through <code>*{alias}</code>.{' '}
+      <button type="button" onClick={policy.onEditAll}>
+        Edit all usages
+      </button>{' '}
+      <button type="button" onClick={() => policy.onCopy(node, parent)}>
+        Copy here
+      </button>
+    </p>
+  );
+}
+
+/** A polyclip's contour: `circle` or `vertices`, one of them (spec: #clip). */
+const CONTOUR: KindChoice = {
+  label: 'contour',
+  path: [],
+  options: ['circle', 'vertices'],
+  carry: () => [],
+  // Nothing invented: a circle without its radius, a polygon without vertices.
+  empty: (k) => (k === 'circle' ? '{}' : '[]'),
+};
+
+/**
+ * A shape's polyclip list (spec: solstice-format.md#clip): one group per
+ * polyclip, in order (each clips what the previous ones left), with its
+ * operation, its contour kind and the contour's parameters or vertices.
+ */
+function ClipList({
+  owner,
+  section,
+  clip,
+  locked,
+  policy,
+}: {
+  owner: string;
+  section: FormSection;
+  clip: { path: string[]; required: boolean };
+  locked?: string;
+  policy: AliasPolicy;
+}) {
+  const store = useAppStoreApi();
+  const [failure, setFailure] = useState<string | null>(null);
+  const state = readClipList(section.base, clip.path, policy.shared);
+
+  const run = (label: string, make: (text: string) => Patch[]) => {
+    const { file } = store.getState();
+    if (!file) return;
+    try {
+      const patches = make(file.yaml.text);
+      if (patches.length > 0) store.getState().edit(patches, { label });
+      setFailure(null);
+    } catch (e) {
+      setFailure(`${e instanceof Error ? e.message : String(e)}: edit it in the YAML tab`);
+    }
+  };
+
+  const count = state.kind === 'list' ? state.node.items.length : 0;
+  const editable = locked === undefined && (state.kind === 'list' || state.kind === 'absent');
+  return (
+    <div className="sg-clips" role="group" aria-label="clip">
+      <span className="sg-field__label">clip{clip.required && <span aria-hidden> *</span>}</span>
+      {state.kind === 'alias' && !locked && (
+        <SharedNote alias={state.alias} node={state.node} parent={state.parent} policy={policy} />
+      )}
+      {state.kind === 'invalid' && (
+        <p className="sg-field__note">Not a polyclip list: edit it in the YAML tab.</p>
+      )}
+      {state.kind === 'absent' && (
+        <p className="sg-field__note">
+          {clip.required ? 'No polyclip yet: add one.' : 'No clip: the whole surface is kept.'}
+        </p>
+      )}
+      {state.kind === 'list' &&
+        state.items.map((item, i) => {
+          const sub = `${owner}/clip/${i}`;
+          return (
+            <fieldset key={i} className="sg-clip">
+              <legend>
+                polyclip {i + 1}
+                {editable && (
+                  <span className="sg-clip__actions">
+                    <button
+                      type="button"
+                      aria-label={`Move polyclip ${i + 1} up`}
+                      disabled={i === 0}
+                      onClick={() =>
+                        run(`Move polyclip ${i + 1} up`, (t) =>
+                          movePolyclip(t, section.base, clip.path, i, -1, policy.shared),
+                        )
+                      }
+                    >
+                      ↑
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Move polyclip ${i + 1} down`}
+                      disabled={i === count - 1}
+                      onClick={() =>
+                        run(`Move polyclip ${i + 1} down`, (t) =>
+                          movePolyclip(t, section.base, clip.path, i, 1, policy.shared),
+                        )
+                      }
+                    >
+                      ↓
+                    </button>
+                    {/* The only polyclip stays: remove the whole clip where it is optional. */}
+                    {count > 1 && (
+                      <button
+                        type="button"
+                        aria-label={`Remove polyclip ${i + 1}`}
+                        onClick={() =>
+                          run(`Remove polyclip ${i + 1}`, (t) =>
+                            removePolyclip(t, section.base, clip.path, i, policy.shared),
+                          )
+                        }
+                      >
+                        ✕
+                      </button>
+                    )}
+                  </span>
+                )}
+              </legend>
+              {item.kind === 'alias' && !locked && (
+                <SharedNote
+                  alias={item.alias}
+                  node={item.node}
+                  parent={item.parent}
+                  policy={policy}
+                />
+              )}
+              {item.kind === 'invalid' && (
+                <p className="sg-field__note">Not a mapping: edit it in the YAML tab.</p>
+              )}
+              {item.kind === 'map' && (
+                <Polyclip owner={sub} map={item.map} locked={locked} policy={policy} />
+              )}
+            </fieldset>
+          );
+        })}
+      {editable && count < MAX_POLYCLIPS && (
+        <p className="sg-clips__add">
+          {(['AND', 'SUB'] as const).map((op) => (
+            <button
+              key={op}
+              type="button"
+              onClick={() =>
+                run(`Add a ${op} polyclip`, (t) =>
+                  addPolyclip(t, section.base, clip.path, op, policy.shared),
+                )
+              }
+            >
+              Add {op}
+            </button>
+          ))}
+          {!clip.required && state.kind === 'list' && (
+            <button
+              type="button"
+              title="Remove the key: the whole surface is kept"
+              onClick={() =>
+                run('Remove clip', (t) => removeKey(t, section.base, clip.path, policy.shared))
+              }
+            >
+              Remove clip
+            </button>
+          )}
+        </p>
+      )}
+      {failure && (
+        <p className="sg-field__error" role="alert">
+          {failure}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** One polyclip: its operation, its contour kind, then the contour. */
+function Polyclip({
+  owner,
+  map,
+  locked,
+  policy,
+}: {
+  owner: string;
+  map: YAMLMap;
+  locked: string | undefined;
+  policy: AliasPolicy;
+}) {
+  const keys = map.items.map((p) => (isScalar(p.key) ? String(p.key.value) : ''));
+  const both = keys.includes('circle') && keys.includes('vertices');
+  const contour = keys.includes('circle')
+    ? 'circle'
+    : keys.includes('vertices')
+      ? 'vertices'
+      : undefined;
+  const item: FormSection = {
+    title: 'polyclip',
+    spec: 'clip',
+    base: map,
+    prefix: [],
+    schema: { operation: OPERATION },
+  };
+  const lock = locked ? { locked } : {};
+  return (
+    <>
+      <ParamField
+        owner={owner}
+        section={item}
+        name="operation"
+        spec={OPERATION}
+        policy={policy}
+        {...lock}
+      />
+      {both ? (
+        <p className="sg-field__note">
+          <code>circle</code> and <code>vertices</code> are exclusive: edit it in the YAML tab.
+        </p>
+      ) : (
+        <KindSelect
+          owner={owner}
+          section={item}
+          choice={{ ...CONTOUR, ...(contour ? { current: contour } : { none: '(none)' }) }}
+          policy={policy}
+          {...lock}
+        />
+      )}
+      {!both &&
+        contour === 'circle' &&
+        Object.entries(CIRCLE).map(([name, spec]) => (
+          <ParamField
+            key={name}
+            owner={owner}
+            section={{ ...item, prefix: ['circle'], schema: CIRCLE }}
+            name={name}
+            spec={spec}
+            policy={policy}
+            {...lock}
+          />
+        ))}
+      {!both && contour === 'vertices' && (
+        <VerticesTable owner={owner} map={map} policy={policy} {...lock} />
+      )}
+    </>
+  );
+}
+
 /** Generated form of the selected node (entity transform, object shape and transform). */
 export function ParamForm({
   owner,
@@ -578,6 +841,15 @@ export function ParamForm({
               {...(locked ? { locked } : {})}
             />
           ))}
+          {section.clip && (
+            <ClipList
+              owner={owner}
+              section={section}
+              clip={section.clip}
+              policy={policy}
+              {...(locked ? { locked } : {})}
+            />
+          )}
         </fieldset>
       ))}
     </form>

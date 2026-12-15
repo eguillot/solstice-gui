@@ -767,3 +767,129 @@ describe('pivot form', () => {
     expect([...kind.options].map((o) => o.value)).not.toContain('sun');
   });
 });
+
+// spec: solstice-format.md#clip — the polyclip list of a shape.
+describe('clip form', () => {
+  const TEXT = `- entity:
+    name: e
+    primary: 0
+    geometry:
+    - material: {virtual: ""}
+      plane:
+        clip:
+        - {operation: AND, circle: {radius: 2}}
+        - operation: SUB
+          vertices: [[-1, -1], [1, -1], [0, 1]]
+`;
+  const OBJ = '0/entity/geometry/0';
+  const text = (store: AppStore) => store.getState().file?.yaml.text ?? '';
+  const ops = () => screen.getAllByLabelText('operation') as HTMLSelectElement[];
+
+  it('edits a polyclip operation, a circle parameter and a vertex in place', async () => {
+    const store = await open(TEXT);
+    act(() => store.getState().select(OBJ));
+    panel(store);
+    expect(ops().map((o) => o.value)).toEqual(['AND', 'SUB']);
+    fireEvent.change(ops()[1] as HTMLSelectElement, { target: { value: 'AND' } });
+    expect(text(store)).toContain('        - operation: AND\n          vertices:');
+    fireEvent.change(screen.getByLabelText('radius'), { target: { value: '2.5' } });
+    expect(text(store)).toContain('{operation: AND, circle: {radius: 2.5}}');
+    fireEvent.change(screen.getByLabelText('vertex 3 y'), { target: { value: '1.5' } });
+    expect(text(store)).toContain('[[-1, -1], [1, -1], [0, 1.5]]');
+    // An invalid coordinate is shown, not written.
+    fireEvent.change(screen.getByLabelText('vertex 1 x'), { target: { value: 'a' } });
+    expect(text(store)).toContain('[[-1, -1], [1, -1], [0, 1.5]]');
+    expect(screen.getByRole('alert').textContent).toMatch(/vertex 1 x: must be a number/);
+  });
+
+  it('adds, moves and removes polyclips, writing nothing the user did not choose', async () => {
+    const store = await open(TEXT);
+    act(() => store.getState().select(OBJ));
+    panel(store);
+    fireEvent.click(screen.getByRole('button', { name: 'Add SUB' }));
+    expect(text(store)).toContain(
+      '          vertices: [[-1, -1], [1, -1], [0, 1]]\n        - {operation: SUB}\n',
+    );
+    // No contour yet: choosing one adds it empty, reported until filled in.
+    const contours = screen.getAllByLabelText('contour') as HTMLSelectElement[];
+    fireEvent.change(contours[2] as HTMLSelectElement, { target: { value: 'circle' } });
+    expect(text(store)).toContain('        - {operation: SUB, circle: {}}\n');
+    fireEvent.change(screen.getAllByLabelText('radius')[1] as HTMLElement, {
+      target: { value: '0.3' },
+    });
+    expect(text(store)).toContain('        - {operation: SUB, circle: { radius: 0.3 }}\n');
+    fireEvent.click(screen.getByRole('button', { name: 'Move polyclip 3 up' }));
+    expect(text(store)).toContain(
+      '        - {operation: SUB, circle: { radius: 0.3 }}\n        - operation: SUB\n',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Remove polyclip 1' }));
+    expect(text(store)).toContain(
+      '        clip:\n        - {operation: SUB, circle: { radius: 0.3 }}\n',
+    );
+    act(() => store.getState().undo());
+    expect(text(store)).toContain('        - {operation: AND, circle: {radius: 2}}\n');
+  });
+
+  it('switches a contour between circle and vertices', async () => {
+    const store = await open(TEXT);
+    act(() => store.getState().select(OBJ));
+    panel(store);
+    const contours = screen.getAllByLabelText('contour') as HTMLSelectElement[];
+    expect(contours.map((c) => c.value)).toEqual(['circle', 'vertices']);
+    fireEvent.change(contours[0] as HTMLSelectElement, { target: { value: 'vertices' } });
+    expect(text(store)).toContain('- {operation: AND, vertices: []}');
+    for (const [x, y] of [
+      ['0', '0'],
+      ['1', '0'],
+    ]) {
+      fireEvent.change(screen.getAllByLabelText('new vertex x')[0] as HTMLElement, {
+        target: { value: x },
+      });
+      fireEvent.change(screen.getAllByLabelText('new vertex y')[0] as HTMLElement, {
+        target: { value: y },
+      });
+      fireEvent.click(screen.getAllByRole('button', { name: 'Add the vertex' })[0] as HTMLElement);
+    }
+    expect(text(store)).toContain('- {operation: AND, vertices: [[0, 0], [1, 0]]}');
+    expect(screen.getAllByRole('alert')[0]?.textContent).toMatch(/at least 3 vertices \(2 now\)/);
+  });
+
+  it('keeps the only polyclip of a required clip, and lets an optional one go', async () => {
+    const store = await open(`- entity:
+    name: e
+    primary: 0
+    geometry:
+    - material: {virtual: ""}
+      hemisphere: {radius: 1, clip: [{operation: SUB, circle: {radius: 0.4}}]}
+`);
+    act(() => store.getState().select(OBJ));
+    panel(store);
+    expect(screen.queryByRole('button', { name: 'Remove polyclip 1' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove clip' }));
+    expect(text(store)).toContain('hemisphere: {radius: 1}\n');
+    expect(screen.getByText('No clip: the whole surface is kept.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Add AND' }));
+    expect(text(store)).toContain('hemisphere: {radius: 1, clip: [{operation: AND}]}\n');
+  });
+
+  it('reports a polyclip list shared through an alias until a policy is chosen', async () => {
+    const store = await open(`- entity:
+    name: e
+    primary: 0
+    geometry:
+    - material: {virtual: ""}
+      plane: {clip: &c [{operation: AND, circle: {radius: 1}}]}
+    - material: {virtual: ""}
+      plane: {clip: *c}
+`);
+    act(() => store.getState().select('0/entity/geometry/1'));
+    panel(store);
+    expect(screen.getByText('*c', { selector: 'code' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Add AND' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit all usages' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add SUB' }));
+    expect(text(store)).toContain(
+      'clip: &c [{operation: AND, circle: {radius: 1}}, {operation: SUB}]}',
+    );
+  });
+});
