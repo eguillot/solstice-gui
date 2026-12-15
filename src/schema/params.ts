@@ -106,8 +106,11 @@ export function readParams(
       continue;
     }
 
-    // `<mtl-data>` written as a spectrum list: not a scalar to read here.
-    if (p.spectrum && (isSeq(node) || isMap(node))) continue;
+    // `<mtl-data>` written as a spectrum list: its data take this parameter's bounds.
+    if (p.spectrum && (isSeq(node) || isMap(node))) {
+      diagnostics.push(...readSpectrumList(doc, raw, `${context}: \`${key}\``, p.min, p.max));
+      continue;
+    }
 
     if (p.type === 'string') {
       // Any non-empty scalar, as `parse_string`: libyaml has no types (`name: 2025`).
@@ -174,6 +177,53 @@ export function readParams(
     } else values[key] = nums;
   }
   return { values, diagnostics };
+}
+
+/** One `<spectrum-data-list>` item; `data` takes the bounds of its use. */
+function itemSchema(min?: Bound, max?: Bound): ParamSchema {
+  return {
+    wavelength: { type: 'real', required: true, min: { value: 0 }, spec: 'spectrum' },
+    data: {
+      type: 'real',
+      required: true,
+      ...(min ? { min } : { min: { value: 0 } }),
+      ...(max ? { max } : {}),
+      spec: 'spectrum',
+    },
+  };
+}
+
+/**
+ * Validate a `<spectrum-data-list>`: a list of `{wavelength, data}`, both
+ * in [0, INF), `data` further bounded by its use (a reflectivity is in
+ * [0, 1]). TODO(verify): whether wavelengths must increase (spec: #spectrum).
+ */
+export function readSpectrumList(
+  doc: Document,
+  raw: unknown,
+  context: string,
+  min?: Bound,
+  max?: Bound,
+): Diagnostic[] {
+  const { node } = deref(doc, raw);
+  if (!isSeq(node)) {
+    const d: Diagnostic = {
+      severity: 'error',
+      message: `${context}: expected a list of {wavelength, data}`,
+      spec: 'spectrum',
+    };
+    const range = nodeRange(node ?? raw);
+    if (range) d.range = range;
+    return [d];
+  }
+  const schema = itemSchema(min, max);
+  const out: Diagnostic[] = [];
+  node.items.forEach((item, i) => {
+    const m = asMap(doc, item, `${context}[${i}]`, 'spectrum');
+    out.push(...m.diagnostics);
+    if (m.map) out.push(...readParams(doc, m.map, schema, `${context}[${i}]`).diagnostics);
+  });
+  return out;
 }
 
 /** Narrow an unknown node to a mapping (after alias resolution), or report. */

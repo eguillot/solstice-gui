@@ -1,0 +1,36 @@
+# Valid scene exercising spectra, media and the atmosphere
+# (docs/solstice-format.md#spectrum, #medium, #atmosphere). No diagnostic.
+
+- spectrum: &sun_spectrum
+  - {wavelength: 0.3, data: 1200}
+  - {wavelength: 0.5, data: 1600}
+  - {wavelength: 2.5, data: 80}
+
+- sun:
+    dni: 900
+    spectrum: *sun_spectrum
+    buie: {csr: 0.02}
+
+- medium: &air {refractive_index: 1, extinction: 0}
+- medium: &glass
+    refractive_index: [{wavelength: 0.3, data: 1.52}, {wavelength: 2.5, data: 1.48}]
+    extinction: 0.1
+
+- atmosphere:
+    extinction: [{wavelength: 0.3, data: 0.0002}, {wavelength: 2.5, data: 0.0001}]
+
+- entity:
+    name: window
+    primary: 0
+    geometry:
+    - cuboid: {size: [1, 1, 0.01]}
+      material:
+        front: {dielectric: {medium_i: *air, medium_t: *glass}}
+        back: {dielectric: {medium_i: *glass, medium_t: *air}}
+    - plane:
+        clip: [{operation: AND, circle: {radius: 1}}]
+      material:
+        mirror:
+          reflectivity: [{wavelength: 0.3, data: 0.85}, {wavelength: 2.5, data: 0.95}]
+          slope_error: 0.002
+      transform: {translation: [0, 0, -2]}

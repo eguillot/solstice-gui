@@ -1,7 +1,7 @@
 import type { Document } from 'yaml';
 import { getValue, keysOf, nodeRange } from '../yaml/nodes';
 import type { Diagnostic } from '../yaml/types';
-import { asMap, readParams, type ParamSchema } from './params';
+import { asMap, readParams, readSpectrumList, type ParamSchema } from './params';
 
 // spec: solstice-format.md#sun — `spectrum` (a data list) is edited elsewhere.
 const POSITIVE = { value: 0, open: true } as const;
@@ -39,12 +39,14 @@ const SUN_KEYS: ParamSchema = {
 
 /**
  * Validate a sun value (spec: solstice-format.md#sun): `dni`, at most one
- * sun shape and its parameter. The spectrum list is left to its own reader.
+ * sun shape and its parameter, the spectrum list.
  */
 export function readSun(doc: Document, raw: unknown): Diagnostic[] {
   const { map, diagnostics } = asMap(doc, raw, 'sun', 'sun');
   if (!map) return diagnostics;
   const out = readParams(doc, map, SUN_KEYS, 'sun').diagnostics;
+  const spectrum = getValue(map, 'spectrum');
+  if (spectrum !== undefined) out.push(...readSpectrumList(doc, spectrum, 'sun spectrum'));
   const shapes = keysOf(map).filter(isSunShape);
   if (shapes.length > 1) {
     const d: Diagnostic = {

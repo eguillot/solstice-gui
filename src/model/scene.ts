@@ -3,7 +3,8 @@ import { fromTransform, IDENTITY, type Mat34, type Vec3 } from '../geometry/tran
 import { readAnchors } from '../schema/anchor';
 import { entityName, readEntity } from '../schema/entity';
 import { readMaterial } from '../schema/material';
-import { asMap, readParams, type ParamValues } from '../schema/params';
+import { readAtmosphere, readMedium } from '../schema/medium';
+import { asMap, readParams, readSpectrumList, type ParamValues } from '../schema/params';
 import { isSupportedShape, readShapeParams, type SupportedShape } from '../schema/shapes';
 import { readPivot } from '../schema/pivot';
 import { readSun } from '../schema/sun';
@@ -74,7 +75,7 @@ class SceneBuilder {
   private readonly stack = new Set<unknown>();
   /** Anchor lists already reported: template instances share them. */
   private readonly reportedAnchors = new Set<unknown>();
-  /** Materials and descriptors already validated: aliases share them. */
+  /** Materials, descriptors and media already validated: aliases share them. */
   private readonly checkedMaterials = new Set<unknown>();
   /** Objects already validated: shared geometries are reported once. */
   private readonly checkedObjects = new Set<unknown>();
@@ -147,6 +148,27 @@ class SceneBuilder {
     this.pivots = pivots;
   }
 
+  /**
+   * spec: solstice-format.md#top-level — a spectrum item is parsed only
+   * where an alias uses it, with that use's bounds; an unused one is still
+   * checked, as warnings.
+   */
+  private spectrum(value: unknown, usage: Map<string, number>): void {
+    const anchor = anchorOf(value);
+    if (anchor && (usage.get(anchor) ?? 0) > 0) return;
+    for (const d of readSpectrumList(
+      this.doc,
+      value,
+      anchor ? `spectrum &${anchor}` : 'spectrum',
+    )) {
+      if (d.severity === 'error') {
+        d.severity = 'warning';
+        d.message = `unused spectrum (Solstice does not read it): ${d.message}`;
+      }
+      this.diagnostics.push(d);
+    }
+  }
+
   /** spec: solstice-format.md#entity — names are unique among siblings. */
   private sibling(names: Map<string, number>, raw: unknown, where: string): void {
     const { node } = deref(this.doc, raw);
@@ -169,6 +191,7 @@ class SceneBuilder {
    * one `sun`; top-level materials are parsed, so validated, even unused.
    */
   private topLevel(items: readonly unknown[]): void {
+    const usage = aliasUsage(this.doc);
     let suns = 0;
     let atmospheres = 0;
     items.forEach((item, i) => {
@@ -188,7 +211,22 @@ class SceneBuilder {
       }
       if (key === 'atmosphere' && ++atmospheres > 1) {
         this.error('an atmosphere is already defined (at most one)', item, 'top-level');
+      } else if (key === 'atmosphere') {
+        this.diagnostics.push(...readAtmosphere(this.doc, getValue(item, key)));
       }
+      const value = getValue(item, key);
+      if (key === 'medium') {
+        const anchor = anchorOf(value);
+        this.diagnostics.push(
+          ...readMedium(
+            this.doc,
+            value,
+            anchor ? `medium &${anchor}` : 'medium',
+            this.checkedMaterials,
+          ),
+        );
+      }
+      if (key === 'spectrum') this.spectrum(value, usage);
       const geometry = getValue(item, 'geometry');
       if (geometry !== undefined) {
         // spec: #top-level — parsed, so validated, even when no entity uses it.

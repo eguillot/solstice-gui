@@ -94,9 +94,11 @@ describe('material diagnostics (spec: solstice-format.md#material)', () => {
     expect(
       withMaterial('{mirror: {reflectivity: 0.9, slope_error: 0, microfacet: gauss}}'),
     ).toEqual(['e material mirror: `microfacet` must be one of BECKMANN, PILLBOX']);
-    expect(withMaterial('{thin_dielectric: {medium_i: {}, medium_t: {}}}')).toEqual([
-      'e material thin_dielectric: missing required parameter `thickness`',
-    ]);
+    expect(
+      withMaterial(
+        '{thin_dielectric: {medium_i: {refractive_index: 1, extinction: 0}, medium_t: {refractive_index: 1.5, extinction: 0}}}',
+      ),
+    ).toEqual(['e material thin_dielectric: missing required parameter `thickness`']);
   });
 
   it('requires both media of a dielectric', () => {
