@@ -56,6 +56,35 @@ describe('parseTable', () => {
     expect(rows('"wavelength","data"\n"0.3","0.85"')).toEqual([['0.3', '0.85']]);
   });
 
+  it('reads `,` as thousands groups when the table uses `.` (review #37)', () => {
+    // An English-locale spreadsheet copies `#,##0` cells as text.
+    const t = parseTable('2,500\t0.4\n300\t0.25\n');
+    expect(t.errors).toEqual([]);
+    expect(t.rows).toEqual([
+      { wavelength: '2500', data: '0.4' },
+      { wavelength: '300', data: '0.25' },
+    ]);
+    expect(parseTable('1,234,567.5\t0.4\n').rows[0]?.wavelength).toBe('1234567.5');
+    expect(parseTable('0,25\t0.4\n').errors[0]?.message).toMatch(/must group thousands/);
+  });
+
+  it('refuses to guess what `,` means when every such cell could be a thousands group', () => {
+    const t = parseTable('2,500\t1\n3,500\t2\n');
+    expect(t.rows).toEqual([]);
+    expect(t.errors.map((e) => e.line)).toEqual([1, 2]);
+    expect(t.errors[0]?.message).toMatch(/decimal mark or a thousands separator/);
+    // One unambiguous cell decides for the table.
+    expect(parseTable('2,500\t0,4\n').rows).toEqual([{ wavelength: '2.500', data: '0.4' }]);
+    expect(parseTable('1,2,5\t0,4\n').errors[0]?.message).toMatch(/more than one decimal comma/);
+  });
+
+  it('keeps quoted CSV cells whole, decimal commas included', () => {
+    expect(parseTable('"300","0,25"\n"800","0,35"\n').rows).toEqual([
+      { wavelength: '300', data: '0.25' },
+      { wavelength: '800', data: '0.35' },
+    ]);
+  });
+
   it('reports lines that are not two numbers, keeping the others', () => {
     const t = parseTable('0.3\t0.8\n0.4\tn/a\n0.5\t0.9\t1\n0.6\t0.9');
     expect(t.rows.map((r) => r.wavelength)).toEqual(['0.3', '0.6']);

@@ -166,23 +166,27 @@ export function writeSpectrum(
   }
   const colon = text.indexOf(':', keyRange[1]);
   const valueEnd = range ? trimmedEnd(text, range[0], range[1]) : colon + 1;
-  if (!block) {
+  if (at.viaAlias) {
+    // Edit all usages: the anchored scalar becomes the list, its `&anchor`
+    // (outside its range) staying, so every `*alias` reads the list.
     const start = range && range[1] > range[0] ? range[0] : colon + 1;
     const pad = start === colon + 1 ? ' ' : '';
-    return [
-      {
-        start,
-        end: Math.max(valueEnd, start),
-        insert: pad + (rows.length === 0 ? '[]' : flowList(rows)),
-      },
-    ];
+    return [{ start, end: Math.max(valueEnd, start), insert: pad + flowList(rows) }];
+  }
+  // From the colon: a tag typed the real (`!!float`) and goes with it; an
+  // anchor stays, so that its aliases read the list too (review #37).
+  const anchor = isScalar(value) && value.anchor ? `&${value.anchor}` : '';
+  const end = Math.max(valueEnd, colon + 1);
+  if (!block) {
+    const list = rows.length === 0 ? '[]' : flowList(rows);
+    return [{ start: colon + 1, end, insert: ` ${anchor ? `${anchor} ` : ''}${list}` }];
   }
   const indent = ' '.repeat(keyRange[0] - lineStart(text, keyRange[0]) + 2);
   return [
     {
       start: colon + 1,
-      end: Math.max(valueEnd, colon + 1),
-      insert: `${eol}${indent}${blockItems(rows, indent, eol)}`,
+      end,
+      insert: `${anchor ? ` ${anchor}` : ''}${eol}${indent}${blockItems(rows, indent, eol)}`,
     },
   ];
 }

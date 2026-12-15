@@ -189,7 +189,8 @@ export function SpectrumEditor({ owner, section, name, spec, state, locked, poli
                   </td>
                 ))}
                 <td>
-                  {!reason && (
+                  {/* The last point stays: an empty list may be rejected (Q16). */}
+                  {!reason && rows.length > 1 && (
                     <button
                       type="button"
                       aria-label={`Remove ${name} point ${i + 1}`}

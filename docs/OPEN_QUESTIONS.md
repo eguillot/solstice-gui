@@ -43,6 +43,15 @@ read only the first document? The tool loads the first document and warns.
 Does Solstice resolve `<<:` merge keys or explicit tags (`!!float`)? libyaml
 does not implement merge keys; likely rejected as an unknown key.
 
+### Q16 — Empty spectrum list
+`spectrum: []` (or an `<mtl-data>` written `[]`) passes the parser:
+`parse_spectrum` (`solparser_spectrum.c`) has no minimum count. Then
+`solstice_spectrum.c` / `solstice_sun.c` call `ssol_spectrum_setup(…, nwlens
+= 0, …)`: does Star-Sol reject 0 wavelengths, or crash? Check
+`ssol_spectrum.c` upstream, or run Solstice on a scene with `spectrum: []`.
+Meanwhile the tool warns on an empty list (`readSpectrumList`,
+`TODO(verify): Q16`) and its form keeps at least one point (review #37).
+
 ## To report upstream (Méso-Star)
 
 Behaviours of Solstice that look like bugs, found while porting. The tool

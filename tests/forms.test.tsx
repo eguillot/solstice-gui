@@ -469,6 +469,9 @@ describe('spectrum form', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Remove spectrum point 1' }));
     expect(text(store)).not.toContain('# UV');
     expect(text(store)).toContain('- spectrum: &s\n    - {wavelength: 0.5, data: 0.9}\n');
+    // The last point stays (Q16).
+    fireEvent.click(screen.getByRole('button', { name: 'Remove spectrum point 1' }));
+    expect(screen.queryByRole('button', { name: /Remove spectrum point/ })).toBeNull();
   });
 
   it('refuses an import that would duplicate a wavelength', async () => {

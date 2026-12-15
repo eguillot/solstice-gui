@@ -94,6 +94,27 @@ describe('writeSpectrum', () => {
     );
   });
 
+  it('keeps the anchor of a real turned into a list, so its aliases follow (review #37)', () => {
+    const block =
+      '- material:\n    matte:\n      reflectivity: &r 0.5\n- material: {matte: {reflectivity: *r}}\n';
+    const out = write(block, '0/material', ['matte', 'reflectivity']);
+    expect(out).toBe(
+      '- material:\n    matte:\n      reflectivity: &r\n        - {wavelength: 0.3, data: 0.8}\n        - {wavelength: 2.5, data: 0.95}\n- material: {matte: {reflectivity: *r}}\n',
+    );
+    const doc = parse(out);
+    expect(doc.errors).toEqual([]);
+    expect(doc.toJS()[1].material.matte.reflectivity).toHaveLength(2);
+    // Flow: same, and a tag that typed the real goes.
+    expect(
+      write('- material: {matte: {reflectivity: &r !!float 0.5}}\n', '0/material', [
+        'matte',
+        'reflectivity',
+      ]),
+    ).toBe(
+      '- material: {matte: {reflectivity: &r [{wavelength: 0.3, data: 0.8}, {wavelength: 2.5, data: 0.95}]}}\n',
+    );
+  });
+
   it('writes an empty list as `[]`', () => {
     const t = '- sun:\n    dni: 1\n    spectrum:\n      - {wavelength: 1, data: 1}\n';
     expect(write(t, '0/sun', ['spectrum'], [])).toBe(

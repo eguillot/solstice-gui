@@ -224,6 +224,17 @@ export function readSpectrumList(
     if (range) d.range = range;
     return [d];
   }
+  if (node.items.length === 0) {
+    // TODO(verify): Q16 — the parser accepts `[]`; does ssol_spectrum_setup?
+    const d: Diagnostic = {
+      severity: 'warning',
+      message: `${context}: an empty spectrum (Solstice may reject 0 wavelengths)`,
+      spec: 'spectrum',
+    };
+    const range = nodeRange(node);
+    if (range) d.range = range;
+    return [d];
+  }
   const schema = itemSchema(min, max);
   const out: Diagnostic[] = [];
   const seen = new Map<number, number>();
