@@ -24,19 +24,19 @@ describe('spectrum data lists (spec: solstice-format.md#spectrum)', () => {
 
   it('needs wavelength and data, both in [0, INF)', () => {
     expect(errors('- sun: {dni: 1, spectrum: [{wavelength: 0.5}]}\n')).toEqual([
-      'sun spectrum[0]: missing required parameter `data`',
+      'sun: `spectrum`[0]: missing required parameter `data`',
     ]);
     expect(errors('- sun: {dni: 1, spectrum: [{wavelength: -1, data: 1}]}\n')).toEqual([
-      'sun spectrum[0]: `wavelength` = -1 is out of ]0, INF)',
+      'sun: `spectrum`[0]: `wavelength` = -1 is out of ]0, INF)',
     ]);
     expect(errors('- sun: {dni: 1, spectrum: [{wavelength: 1, data: 1, unit: nm}]}\n')).toEqual([
-      'sun spectrum[0]: unknown parameter `unit`',
+      'sun: `spectrum`[0]: unknown parameter `unit`',
     ]);
   });
 
   it('needs a wavelength in ]0, INF) (D14: the man page says [0, INF))', () => {
     expect(errors('- sun: {dni: 1, spectrum: [{wavelength: 0, data: 1}]}\n')).toEqual([
-      'sun spectrum[0]: `wavelength` = 0 is out of ]0, INF)',
+      'sun: `spectrum`[0]: `wavelength` = 0 is out of ]0, INF)',
     ]);
   });
 
@@ -48,15 +48,15 @@ describe('spectrum data lists (spec: solstice-format.md#spectrum)', () => {
       errors(
         '- sun: {dni: 1, spectrum: [{wavelength: 1, data: 1}, {wavelength: 2, data: 1}, {wavelength: 1.0, data: 2}]}\n',
       ),
-    ).toEqual(['sun spectrum[2]: duplicated wavelength 1 (also at [0])']);
+    ).toEqual(['sun: `spectrum`[2]: duplicated wavelength 1 (also at [0])']);
   });
 
   it('is a list of mappings', () => {
     expect(errors('- sun: {dni: 1, spectrum: {wavelength: 1, data: 1}}\n')).toEqual([
-      'sun spectrum: expected a list of {wavelength, data}',
+      'sun: `spectrum`: expected a list of {wavelength, data}',
     ]);
     expect(errors('- sun: {dni: 1, spectrum: [1]}\n')).toEqual([
-      'sun spectrum[0]: expected a mapping',
+      'sun: `spectrum`[0]: expected a mapping',
     ]);
   });
 

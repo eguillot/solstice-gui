@@ -34,7 +34,7 @@ export function arity(spec: ParamSpec): number {
  * Returns the error message, or undefined when the text is valid.
  */
 export function checkComponent(spec: ParamSpec, text: string): string | undefined {
-  if (spec.type === 'external') return 'edited elsewhere';
+  if (spec.type === 'external' || spec.type === 'spectrum') return 'edited elsewhere';
   if (spec.type === 'enum') {
     return spec.values?.includes(text.trim())
       ? undefined

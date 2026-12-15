@@ -2,11 +2,13 @@ import { useState } from 'react';
 import type { Alias, Document, YAMLMap, YAMLSeq } from 'yaml';
 import { useAppStore, useAppStoreApi } from '../app/storeContext';
 import { readField, setField, type FieldState } from '../edit/params';
+import { readSpectrum } from '../edit/spectrum';
 import { readMap, removeKey, switchKind } from '../edit/structure';
 import { arity, checkField } from '../schema/fields';
 import type { FormSection, KindChoice } from '../schema/forms';
 import type { ParamSpec } from '../schema/params';
 import { historyKey } from './keys';
+import { SpectrumEditor } from './SpectrumEditor';
 import { useSpecLink } from './spec';
 
 const AXES = ['x', 'y', 'z'];
@@ -38,6 +40,66 @@ interface FieldProps {
   /** Why the field cannot be edited here, if it cannot. */
   locked?: string;
   policy: AliasPolicy;
+  /** Open a spectrum table in place of the real (`<mtl-data>`). */
+  onSpectrum?: () => void;
+}
+
+/**
+ * A parameter that is, or may be, a spectrum list: the table when it is one
+ * (or when asked for), the ordinary input otherwise, with a button to
+ * write a spectrum in place of the real.
+ */
+function ParamField(props: FieldProps) {
+  const { owner, section, name, spec, locked, policy } = props;
+  const [asTable, setAsTable] = useState(false);
+  const specLink = useSpecLink();
+  const doc = useAppStore((st) => st.file?.yaml.doc);
+  if (spec.type !== 'spectrum' && !spec.spectrum) return <Field {...props} />;
+  const path = [...section.prefix, name];
+  const state = readSpectrum(section.base, path, policy.shared);
+  // Through `*alias`, what the anchor holds decides between the table and the input.
+  const target = state.kind === 'alias' && doc ? readSpectrum(section.base, path, doc) : state;
+  const list = target.kind === 'list' || target.kind === 'complex';
+  if (spec.type !== 'spectrum' && !list && !asTable) {
+    return (
+      <Field
+        {...props}
+        {...(locked === undefined && state.kind !== 'alias'
+          ? { onSpectrum: () => setAsTable(true) }
+          : {})}
+      />
+    );
+  }
+  return (
+    <div className="sg-field sg-field--spectrum">
+      <span className="sg-field__label">
+        {name}
+        {spec.required && <span aria-hidden> *</span>}{' '}
+        <a href={specLink('spectrum')} target="_blank" rel="noreferrer">
+          spec
+        </a>
+      </span>
+      <SpectrumEditor
+        owner={owner}
+        section={section}
+        name={name}
+        spec={spec}
+        state={state}
+        policy={policy}
+        {...(locked !== undefined ? { locked } : {})}
+      />
+      {asTable && !list && (
+        <button
+          type="button"
+          className="sg-field__reset"
+          aria-label={`Edit ${name} as a single value`}
+          onClick={() => setAsTable(false)}
+        >
+          value
+        </button>
+      )}
+    </div>
+  );
 }
 
 /**
@@ -45,7 +107,7 @@ interface FieldProps {
  * keystroke patches the YAML (merged into one undo step per field); an
  * invalid one only shows why, and the YAML keeps the last valid value.
  */
-function Field({ owner, section, name, spec, locked, policy }: FieldProps) {
+function Field({ owner, section, name, spec, locked, policy, onSpectrum }: FieldProps) {
   const specLink = useSpecLink();
   const store = useAppStoreApi();
   const path = [...section.prefix, name];
@@ -183,6 +245,17 @@ function Field({ owner, section, name, spec, locked, policy }: FieldProps) {
           onClick={remove}
         >
           default
+        </button>
+      )}
+      {onSpectrum && (
+        <button
+          type="button"
+          className="sg-field__reset"
+          aria-label={`Edit ${name} as a spectrum`}
+          title="Write a spectrum (wavelength, data) in place of a single value"
+          onClick={onSpectrum}
+        >
+          spectrum
         </button>
       )}
       {structured && !locked && (
@@ -353,7 +426,7 @@ export function ParamForm({
             />
           )}
           {Object.entries(section.schema).map(([name, spec]) => (
-            <Field
+            <ParamField
               key={name}
               owner={owner}
               section={section}

@@ -544,3 +544,110 @@
 .sg-field__note.sg-shared button {
   padding: 0 0.4rem;
 }
+
+/* Spectrum table (a `<spectrum-data-list>`): the label above, the table full width. */
+.sg-field--spectrum {
+  grid-template-columns: 1fr auto;
+}
+
+.sg-field--spectrum .sg-field__label a {
+  font-size: 0.85em;
+}
+
+.sg-spectrum {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 0.3rem;
+}
+
+.sg-spectrum .sg-field__note,
+.sg-spectrum .sg-field__error {
+  grid-column: auto;
+}
+
+.sg-spectrum__table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.sg-spectrum__table th {
+  color: var(--sg-muted);
+  font-weight: normal;
+  font-size: 0.85em;
+  text-align: left;
+}
+
+.sg-spectrum__table td {
+  padding: 0.1rem 0.15rem;
+}
+
+.sg-spectrum__table td:last-child,
+.sg-spectrum__table th:last-child {
+  width: 1%;
+}
+
+.sg-spectrum__preview {
+  width: 100%;
+  max-height: 6rem;
+  background: var(--sg-bg);
+  border: 1px solid var(--sg-border);
+  border-radius: 4px;
+}
+
+.sg-spectrum__line {
+  fill: none;
+  stroke: var(--sg-accent);
+  stroke-width: 1;
+}
+
+.sg-spectrum__point {
+  fill: var(--sg-accent);
+}
+
+.sg-spectrum__bound {
+  stroke: var(--sg-muted);
+  stroke-width: 0.5;
+  stroke-dasharray: 2 2;
+}
+
+.sg-spectrum__label {
+  fill: var(--sg-muted);
+}
+
+.sg-spectrum__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  align-items: center;
+}
+
+.sg-spectrum__paste {
+  flex: 1 1 10rem;
+}
+
+.sg-spectrum__paste textarea {
+  width: 100%;
+  resize: none;
+  background: var(--sg-bg);
+  color: var(--sg-text);
+  border: 1px dashed var(--sg-border);
+  border-radius: 4px;
+  font: inherit;
+  padding: 0.2rem 0.35rem;
+}
+
+.sg-spectrum__import {
+  border: 1px solid var(--sg-border);
+  border-radius: 4px;
+  padding: 0.3rem 0.5rem;
+}
+
+.sg-spectrum__import p,
+.sg-spectrum__import ul {
+  margin: 0 0 0.3rem;
+}
+
+.sg-field--spectrum > .sg-field__reset {
+  grid-row: 1;
+  grid-column: 2;
+}

@@ -287,7 +287,7 @@ describe('sun and material forms', () => {
     expect(store.getState().file?.yaml.text).toBe(TEXT.replace('dni: 1000', 'dni: 950'));
   });
 
-  it('inserts microfacet from its list and leaves a spectrum to the YAML tab', async () => {
+  it('inserts microfacet from its list and shows a spectrum as a table', async () => {
     const store = await open(TEXT);
     act(() => store.getState().select('1/material'));
     panel(store);
@@ -298,8 +298,8 @@ describe('sun and material forms', () => {
     expect(store.getState().file?.yaml.text).toContain(
       'mirror: {reflectivity: [{wavelength: 0.3, data: 0.9}], slope_error: 0, microfacet: PILLBOX}',
     );
-    expect(screen.getByLabelText('reflectivity')).toHaveProperty('readOnly', true);
-    expect(screen.getByText(/A spectrum: edit it in the YAML tab/)).toBeTruthy();
+    expect(screen.getByLabelText('reflectivity wavelength 1')).toHaveProperty('value', '0.3');
+    expect(screen.getByLabelText('reflectivity data 1')).toHaveProperty('value', '0.9');
   });
 
   it('offers the alias choice on an object material shared through *m', async () => {
@@ -407,5 +407,121 @@ describe('reveal', () => {
     store.getState().reveal('1/entity');
     expect(store.getState().selection).toBe('1/entity');
     expect(store.getState().revealTick).toBe(2);
+  });
+});
+
+describe('spectrum form', () => {
+  const TEXT = `- spectrum: &s
+    - {wavelength: 0.3, data: 0.8}  # UV
+    - {wavelength: 0.5, data: 0.9}
+- sun: {dni: 1000}
+- material:
+    mirror: {reflectivity: *s, slope_error: 0}
+- material:
+    mirror: {reflectivity: 0.9, slope_error: 0}
+`;
+  const text = (store: AppStore) => store.getState().file?.yaml.text ?? '';
+  const paste = (el: HTMLElement, data: string) =>
+    fireEvent.paste(el, { clipboardData: { getData: () => data } });
+
+  it('edits one cell of a top-level spectrum, comments kept', async () => {
+    const store = await open(TEXT);
+    act(() => store.getState().select('0/spectrum'));
+    panel(store);
+    expect(screen.getByRole('img').getAttribute('aria-label')).toMatch(
+      /2 point\(s\) from 0.3 to 0.5/,
+    );
+    fireEvent.change(screen.getByLabelText('spectrum data 1'), { target: { value: '0,85' } });
+    expect(text(store)).toContain('data: 0.8}  # UV'); // `0,85` is not a number: not written
+    fireEvent.change(screen.getByLabelText('spectrum data 1'), { target: { value: '0.85' } });
+    expect(text(store)).toContain('- {wavelength: 0.3, data: 0.85}  # UV\n');
+    fireEvent.change(screen.getByLabelText('spectrum wavelength 1'), { target: { value: '0' } });
+    expect(screen.getByRole('alert').textContent).toMatch(/point 1/);
+    expect(text(store)).toContain('{wavelength: 0.3, data: 0.85}');
+  });
+
+  it('replaces from a spreadsheet paste as one undo step, numbers as pasted', async () => {
+    const store = await open(TEXT);
+    act(() => store.getState().select('0/spectrum'));
+    panel(store);
+    paste(
+      screen.getByLabelText('Paste spectrum from a spreadsheet'),
+      'lambda;R\n0,30;0,81\n\n0,40;0,82\n0,50;0,83\n',
+    );
+    expect(screen.getByText(/3 point\(s\) read/)).toBeTruthy();
+    expect(screen.getByText('lambda;R')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^Replace/ }));
+    expect(text(store)).toContain(
+      '- spectrum: &s\n    - {wavelength: 0.30, data: 0.81}\n    - {wavelength: 0.40, data: 0.82}\n    - {wavelength: 0.50, data: 0.83}\n- sun',
+    );
+    act(() => store.getState().undo());
+    expect(text(store)).toBe(TEXT);
+  });
+
+  it('appends, converts nanometres and removes a point', async () => {
+    const store = await open(TEXT);
+    act(() => store.getState().select('0/spectrum'));
+    panel(store);
+    paste(screen.getByLabelText('spectrum wavelength 2'), '700\t0.95');
+    expect(screen.getByText(/look like nm/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Append' }));
+    expect(text(store)).toContain('- {wavelength: 0.7, data: 0.95}\n- sun');
+    fireEvent.click(screen.getByRole('button', { name: 'Remove spectrum point 1' }));
+    expect(text(store)).not.toContain('# UV');
+    expect(text(store)).toContain('- spectrum: &s\n    - {wavelength: 0.5, data: 0.9}\n');
+  });
+
+  it('refuses an import that would duplicate a wavelength', async () => {
+    const store = await open(TEXT);
+    act(() => store.getState().select('0/spectrum'));
+    panel(store);
+    paste(screen.getByLabelText('Paste spectrum from a spreadsheet'), '0.5\t0.7\n');
+    expect(screen.getByRole('button', { name: 'Append' })).toHaveProperty('disabled', true);
+    expect(screen.getByRole('button', { name: /^Replace/ })).toHaveProperty('disabled', false);
+  });
+
+  it('imports a file', async () => {
+    const store = await open(TEXT);
+    act(() => store.getState().select('0/spectrum'));
+    panel(store);
+    const input = screen.getByLabelText('Import spectrum from a file');
+    const file = new File(['wavelength,data\n0.3,0.5\n0.6,0.6\n'], 'r.csv', { type: 'text/csv' });
+    await act(async () => {
+      fireEvent.change(input, { target: { files: [file] } });
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(screen.getByText(/2 point\(s\) read/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^Replace/ }));
+    expect(text(store)).toContain('    - {wavelength: 0.6, data: 0.6}\n- sun');
+  });
+
+  it('keeps a shared spectrum read-only until a policy is chosen', async () => {
+    const store = await open(TEXT);
+    act(() => store.getState().select('2/material'));
+    panel(store);
+    expect(screen.getByLabelText('reflectivity data 1')).toHaveProperty('readOnly', true);
+    expect(screen.queryByLabelText('Paste reflectivity from a spreadsheet')).toBeNull();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Copy here' })[0] as HTMLElement);
+    expect(text(store)).toContain(
+      '    mirror:\n      reflectivity:\n        - {wavelength: 0.3, data: 0.8}  # UV\n        - {wavelength: 0.5, data: 0.9}\n      slope_error: 0\n',
+    );
+    fireEvent.change(screen.getByLabelText('reflectivity data 2'), { target: { value: '0.7' } });
+    expect(text(store)).toContain('        - {wavelength: 0.5, data: 0.7}\n');
+    expect(text(store)).toContain(
+      '- spectrum: &s\n    - {wavelength: 0.3, data: 0.8}  # UV\n    - {wavelength: 0.5, data: 0.9}\n',
+    );
+  });
+
+  it('turns a real into a spectrum on request', async () => {
+    const store = await open(TEXT);
+    act(() => store.getState().select('3/material'));
+    panel(store);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit reflectivity as a spectrum' }));
+    paste(screen.getByLabelText('Paste reflectivity from a spreadsheet'), '0.3\t0.9\n2\t0.95');
+    fireEvent.click(screen.getByRole('button', { name: /^Replace/ }));
+    expect(text(store)).toContain(
+      'mirror: {reflectivity: [{wavelength: 0.3, data: 0.9}, {wavelength: 2, data: 0.95}], slope_error: 0}',
+    );
+    expect(screen.getByLabelText('reflectivity wavelength 2')).toHaveProperty('value', '2');
   });
 });

@@ -71,3 +71,40 @@ test('switches the sun shape from the form, nothing invented', async ({ page }) 
   await expect(page.locator('.sg-toolbar__edited')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test('turns a reflectivity into a spectrum pasted from a spreadsheet', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Load example' }).click();
+  await page
+    .locator('.sg-tree__label')
+    .filter({ hasText: /^\W*material/ })
+    .nth(1)
+    .click();
+  await page.getByRole('button', { name: 'Edit reflectivity as a spectrum' }).click();
+
+  // Spreadsheet text: header, `;` separators, decimal commas, wavelengths in nm.
+  await page
+    .getByRole('textbox', { name: 'Paste reflectivity from a spreadsheet' })
+    .fill('nm;R\n300;0,25\n800;0,35\n2500;0,4');
+  const panel = page.getByRole('group', { name: 'Import into reflectivity' });
+  await expect(panel).toContainText('3 point(s) read');
+  await expect(panel.getByRole('checkbox')).toBeChecked(); // nm → µm proposed
+  await panel.getByRole('button', { name: /^Replace/ }).click();
+
+  await expect(page.getByRole('textbox', { name: 'reflectivity wavelength 3' })).toHaveValue('2.5');
+  await expect(page.getByRole('img', { name: /3 point\(s\) from 0.3 to 2.5 µm/ })).toBeVisible();
+
+  await page.getByRole('tab', { name: 'YAML' }).click();
+  const editor = page.getByRole('textbox', { name: 'YAML source' });
+  await expect(editor).toContainText(
+    'matte: {reflectivity: [{wavelength: 0.3, data: 0.25}, {wavelength: 0.8, data: 0.35}, {wavelength: 2.5, data: 0.4}]}',
+  );
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(editor).toContainText('matte: {reflectivity: 0.3}');
+  await expect(page.locator('.sg-toolbar__edited')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
