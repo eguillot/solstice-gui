@@ -108,3 +108,30 @@ test('turns a reflectivity into a spectrum pasted from a spreadsheet', async ({ 
   await expect(page.locator('.sg-toolbar__edited')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test('makes a material double-sided and back, nothing else changed', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Load example' }).click();
+  await page
+    .locator('.sg-tree__label')
+    .filter({ hasText: /^\W*material/ })
+    .nth(1)
+    .click();
+  const sides = page.getByRole('combobox', { name: 'sides' });
+  await expect(sides).toHaveValue('single');
+  await sides.selectOption('double');
+  await expect(page.getByRole('combobox', { name: 'front descriptor' })).toHaveValue('matte');
+  await expect(page.getByRole('combobox', { name: 'back descriptor' })).toHaveValue('matte');
+
+  await page.getByRole('tab', { name: 'YAML' }).click();
+  const editor = page.getByRole('textbox', { name: 'YAML source' });
+  await expect(editor).toContainText('front:');
+  await page.getByRole('tab', { name: 'Properties' }).click();
+  await page.getByRole('combobox', { name: 'sides' }).selectOption('front');
+  await expect(page.locator('.sg-toolbar__edited')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

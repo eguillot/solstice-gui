@@ -56,9 +56,12 @@ Tick a box in the same PR that delivers it.
       the local style; alias policy for shared spectra; copy as TSV. On the
       sun's `spectrum`, top-level spectra, media, the atmosphere and wherever
       a material real may be a spectrum (a button turns the real into one)
-- [ ] Forms for the other structured parameters: clips, media, normal maps,
-      pivots, anchors, names; switching a material between single- and
-      double-sided
+- [x] Switching a material between single- and double-sided: the
+      descriptor written as both sides (same meaning, spec: #material), or
+      one side kept; an anchor is never copied nor dropped
+- [ ] Forms for the other structured parameters: clips, normal maps,
+      pivots, anchors, names (media and the atmosphere have theirs since
+      the spectrum form)
 - [x] Switching a sun shape (or none) or a material descriptor, keeping the
       parameters both kinds define; removing an optional key (back to its
       default). Nothing is invented: a new kind starts empty and its required
@@ -162,10 +165,6 @@ Optional review points waiting for the next change to a file. Each names
 its source PR. Remove an entry when it lands (skill `pr-author`,
 _Optional points_).
 
-- `src/edit/structure.ts` (#34): the anchor refusal message should drop
-  "used elsewhere".
-- `src/edit/structure.ts` (#34): a comment saying that refusing an anchor
-  inside a carried pair is intentional.
 - `.claude/skills/ux-audit/SKILL.md` (#41): name where the throwaway
   Playwright script goes: the scratchpad, outside the repository (at the
   root, ESLint and Prettier would pick it up).

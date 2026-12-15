@@ -3,7 +3,14 @@ import type { Alias, Document, YAMLMap, YAMLSeq } from 'yaml';
 import { useAppStore, useAppStoreApi } from '../app/storeContext';
 import { readField, setField, type FieldState } from '../edit/params';
 import { readSpectrum } from '../edit/spectrum';
-import { readMap, removeKey, switchKind } from '../edit/structure';
+import {
+  readMap,
+  readSides,
+  removeKey,
+  switchKind,
+  toDoubleSided,
+  toSingleSided,
+} from '../edit/structure';
 import { arity, checkField } from '../schema/fields';
 import type { FormSection, KindChoice } from '../schema/forms';
 import type { ParamSpec } from '../schema/params';
@@ -391,6 +398,103 @@ function KindSelect({
   );
 }
 
+/**
+ * Single- or double-sided material (spec: solstice-format.md#material). To
+ * double-sided: the descriptor is written as both sides, so nothing changes
+ * in meaning. To single-sided: one side's descriptor is kept, the other
+ * goes (only offered as a plain switch when both sides read alike).
+ */
+function SidesSelect({
+  owner,
+  section,
+  path,
+  locked,
+  policy,
+}: {
+  owner: string;
+  section: FormSection;
+  path: string[];
+  locked?: string;
+  policy: AliasPolicy;
+}) {
+  const store = useAppStoreApi();
+  const [failure, setFailure] = useState<string | null>(null);
+  const sides = readSides(section.base, path, policy.shared);
+  const shared = readMap(section.base, path, policy.shared);
+  if (sides.kind === 'other') return null;
+  const reason =
+    locked ?? (shared.kind === 'alias' ? `shared through *${shared.alias}` : undefined);
+  const id = `sg-sides-${owner}-${path.join('-')}`.replace(/[^\w-]/g, '_');
+  const keepOptions =
+    sides.kind === 'double'
+      ? sides.same
+        ? [{ value: 'front', label: 'single-sided' }]
+        : sides.present.map((side) => ({
+            value: side,
+            label: `single-sided: keep ${side}`,
+          }))
+      : [];
+
+  const change = (value: string) => {
+    const { file } = store.getState();
+    if (!file) return;
+    try {
+      const patches =
+        value === 'double'
+          ? toDoubleSided(file.yaml.text, section.base, path, policy.shared)
+          : toSingleSided(
+              file.yaml.text,
+              section.base,
+              path,
+              value === 'back' ? 'back' : 'front',
+              policy.shared,
+            );
+      if (patches.length > 0) {
+        store.getState().edit(patches, {
+          label:
+            value === 'double'
+              ? 'Make the material double-sided'
+              : 'Make the material single-sided',
+        });
+      }
+      setFailure(null);
+    } catch (e) {
+      setFailure(`${e instanceof Error ? e.message : String(e)}: edit it in the YAML tab`);
+    }
+  };
+
+  return (
+    <div className="sg-field">
+      <label className="sg-field__label" htmlFor={id}>
+        sides
+      </label>
+      <div className="sg-field__inputs">
+        <select
+          id={id}
+          className="sg-input"
+          value={sides.kind === 'double' ? 'double' : 'single'}
+          disabled={reason !== undefined}
+          title={reason}
+          onChange={(e) => change(e.target.value)}
+        >
+          {sides.kind === 'single' && <option value="single">single-sided</option>}
+          <option value="double">double-sided</option>
+          {keepOptions.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+      </div>
+      {failure && (
+        <p className="sg-field__error" role="alert">
+          {failure}
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** Generated form of the selected node (entity transform, object shape and transform). */
 export function ParamForm({
   owner,
@@ -416,6 +520,15 @@ export function ParamForm({
               spec
             </a>
           </legend>
+          {section.sides && (
+            <SidesSelect
+              owner={owner}
+              section={section}
+              path={section.sides}
+              policy={policy}
+              {...(locked ? { locked } : {})}
+            />
+          )}
           {section.choice && (
             <KindSelect
               owner={owner}

@@ -12,6 +12,9 @@ release (`scripts/release-notes.sh`, skill `release`).
 - `CHANGELOG.md`: each pull request adds its notable changes under
   _Unreleased_; a release moves them under its version.
 - Agent skills `pr-author`, `audit` and `ux-audit` (#41), and `release`.
+- Material form: a _sides_ selector makes a material double-sided (its
+  descriptor written as both `front` and `back`, same meaning) or
+  single-sided (keeping the side chosen when they differ), as one undo step.
 
 ### Changed
 

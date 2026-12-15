@@ -528,3 +528,47 @@ describe('spectrum form', () => {
     expect(screen.getByLabelText('reflectivity wavelength 2')).toHaveProperty('value', '2');
   });
 });
+
+describe('material sides (spec: solstice-format.md#material)', () => {
+  const TEXT = `- sun: {dni: 1000}
+- material:
+    matte: {reflectivity: 0.5}
+- material: {front: {virtual: ""}, back: {matte: {reflectivity: 0.3}}}
+`;
+  const text = (store: AppStore) => store.getState().file?.yaml.text ?? '';
+
+  it('makes a material double-sided, then single-sided again, each one undo step', async () => {
+    const store = await open(TEXT);
+    act(() => store.getState().select('1/material'));
+    panel(store);
+    const sides = screen.getByLabelText('sides') as HTMLSelectElement;
+    expect(sides.value).toBe('single');
+    fireEvent.change(sides, { target: { value: 'double' } });
+    expect(text(store)).toContain(
+      '- material:\n    front:\n      matte: {reflectivity: 0.5}\n    back:\n      matte: {reflectivity: 0.5}\n',
+    );
+    // Both sides alike: a plain switch back.
+    const again = screen.getByLabelText('sides') as HTMLSelectElement;
+    expect([...again.options].map((o) => o.textContent)).toEqual(['double-sided', 'single-sided']);
+    expect(screen.getByLabelText('front descriptor')).toBeTruthy();
+    fireEvent.change(again, { target: { value: 'front' } });
+    expect(text(store)).toBe(TEXT);
+    act(() => store.getState().undo());
+    act(() => store.getState().undo());
+    expect(text(store)).toBe(TEXT);
+  });
+
+  it('asks which side to keep when they differ', async () => {
+    const store = await open(TEXT);
+    act(() => store.getState().select('2/material'));
+    panel(store);
+    const sides = screen.getByLabelText('sides') as HTMLSelectElement;
+    expect([...sides.options].map((o) => o.textContent)).toEqual([
+      'double-sided',
+      'single-sided: keep front',
+      'single-sided: keep back',
+    ]);
+    fireEvent.change(sides, { target: { value: 'back' } });
+    expect(text(store)).toContain('- material: {matte: {reflectivity: 0.3}}\n');
+  });
+});

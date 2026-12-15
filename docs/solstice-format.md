@@ -298,6 +298,11 @@ Minimum at the origin. [MAN5] The anchor form
 
 `<mtl-data>` = a real **or** a spectrum data list.
 
+A single `<material-descriptor>` applies to **both sides**: the parser
+copies it to the back (`mtl2->back = mtl2->front`, [PARSER]
+`solparser_material.c` l.647). So writing a descriptor as both `front` and
+`back` does not change the material; the form's _sides_ switch relies on it.
+
 | Descriptor | Params | Notes |
 |---|---|---|
 | `mirror` | `reflectivity`: mtl-data in `[0,1]` (req.); `slope_error`: mtl-data in `[0,1]` (req., enforced by [PARSER]); `microfacet`: `BECKMANN` (default) \| `PILLBOX`; `normal_map` | specular if `slope_error = 0`, glossy otherwise. |

@@ -2,7 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { isMap, parseDocument, type Document, type YAMLMap } from 'yaml';
 import { locate } from '../../src/model/locate';
 import { applyPatches } from '../../src/edit/patch';
-import { readMap, removeKey, switchKind, type KindSwitch } from '../../src/edit/structure';
+import {
+  readMap,
+  readSides,
+  removeKey,
+  switchKind,
+  toDoubleSided,
+  toSingleSided,
+  type KindSwitch,
+} from '../../src/edit/structure';
 import { PARSE_OPTIONS } from '../../src/yaml/load';
 
 const parse = (text: string) => parseDocument(text, PARSE_OPTIONS);
@@ -158,5 +166,97 @@ describe('switchKind', () => {
     expect(readMap(base(t), ['front']).kind).toBe('alias');
     expect(readMap(base(t), ['back']).kind).toBe('map');
     expect(readMap(base(t), ['side']).kind).toBe('absent');
+  });
+});
+
+// spec: solstice-format.md#material — `<material-descriptor> | <double-sided-mtl>`.
+describe('material sides', () => {
+  const double = (t: string) => applyPatches(t, toDoubleSided(t, base(t), []));
+  const single = (t: string, keep: 'front' | 'back') =>
+    applyPatches(t, toSingleSided(t, base(t), [], keep));
+  const valid = (t: string) => expect(parse(t).errors).toEqual([]);
+
+  it('reads how a material is written', () => {
+    expect(readSides(base('- material: {mirror: {reflectivity: 1}}\n'), [])).toEqual({
+      kind: 'single',
+    });
+    expect(
+      readSides(base('- material: {front: {virtual: ""}, back: {virtual: ""}}\n'), []),
+    ).toEqual({ kind: 'double', same: true, present: ['front', 'back'] });
+    // Key order does not count (review #50).
+    expect(
+      readSides(
+        base(
+          '- material: {front: {mirror: {reflectivity: 1, slope_error: 0}}, back: {mirror: {slope_error: 0, reflectivity: 1}}}\n',
+        ),
+        [],
+      ),
+    ).toEqual({ kind: 'double', same: true, present: ['front', 'back'] });
+    expect(
+      readSides(base('- material: {front: {virtual: ""}, back: {matte: {reflectivity: 1}}}\n'), [])
+        .kind === 'double',
+    ).toBe(true);
+    expect(readSides(base('- material: {back: {virtual: ""}}\n'), [])).toEqual({
+      kind: 'double',
+      same: false,
+      present: ['back'],
+    });
+  });
+
+  it('writes a flow descriptor on both sides, unchanged', () => {
+    const t = '- material: {mirror: {reflectivity: 0.9, slope_error: 0}}\n';
+    const out = double(t);
+    expect(out).toBe(
+      '- material: {front: {mirror: {reflectivity: 0.9, slope_error: 0}}, back: {mirror: {reflectivity: 0.9, slope_error: 0}}}\n',
+    );
+    valid(out);
+  });
+
+  it('writes a block descriptor on both sides, indented, comments kept', () => {
+    const t =
+      '- material:\n    mirror:   # polished\n      reflectivity: 0.9  # measured\n      slope_error: 0\n- sun: {dni: 1}\n';
+    const out = double(t);
+    expect(out).toBe(
+      '- material:\n    front:\n      mirror:   # polished\n        reflectivity: 0.9  # measured\n        slope_error: 0\n    back:\n      mirror:   # polished\n        reflectivity: 0.9  # measured\n        slope_error: 0\n- sun: {dni: 1}\n',
+    );
+    valid(out);
+    // And back: one undo-free round trip to the original text.
+    expect(single(out, 'front')).toBe(t);
+    expect(single(out, 'back')).toBe(t);
+  });
+
+  it('keeps CRLF and a one-line block descriptor', () => {
+    const t = '- material:\r\n    virtual: ""\r\n';
+    const out = double(t);
+    expect(out).toBe(
+      '- material:\r\n    front:\r\n      virtual: ""\r\n    back:\r\n      virtual: ""\r\n',
+    );
+    expect(single(out, 'back')).toBe(t);
+  });
+
+  it('keeps the chosen side, flow or block', () => {
+    expect(
+      single('- material: {front: {mirror: {reflectivity: 1}}, back: {virtual: ""}}\n', 'back'),
+    ).toBe('- material: {virtual: ""}\n');
+    const t =
+      '- material:\n    front: {matte: {reflectivity: 0.5}}\n    back:\n      mirror:\n        reflectivity: 1\n';
+    expect(single(t, 'front')).toBe('- material:\n    matte: {reflectivity: 0.5}\n');
+    expect(single(t, 'back')).toBe('- material:\n    mirror:\n      reflectivity: 1\n');
+  });
+
+  it('refuses to copy or drop an anchor, or to unwrap an alias', () => {
+    const anchored = '- material: {mirror: {reflectivity: &r 1, slope_error: 0}}\n';
+    expect(() => toDoubleSided(anchored, base(anchored), [])).toThrow('&r');
+    const drop = '- material: {front: {virtual: ""}, back: {matte: {reflectivity: &r 1}}}\n';
+    expect(() => toSingleSided(drop, base(drop), [], 'front')).toThrow('&r');
+    expect(single(drop, 'back')).toBe('- material: {matte: {reflectivity: &r 1}}\n');
+    const alias = '- material: {front: *f, back: {virtual: ""}}\n';
+    expect(() => toSingleSided(alias, base(alias), [], 'front')).toThrow('*f');
+    const side = '- material: {front: &f {virtual: ""}, back: {virtual: ""}}\n';
+    expect(() => toSingleSided(side, base(side), [], 'front')).toThrow('&f');
+    // A key other than the sides goes too: its anchor is checked (review #50).
+    const stray = '- material: {front: {virtual: ""}, back: {virtual: ""}, x: &a 1}\n- y: *a\n';
+    expect(() => toSingleSided(stray, base(stray), [], 'front')).toThrow('&a');
+    expect(readSides(base(stray), [])).toEqual({ kind: 'other' });
   });
 });
