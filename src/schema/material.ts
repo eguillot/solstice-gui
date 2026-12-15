@@ -62,6 +62,20 @@ const DESCRIPTOR_KEYS: Record<Exclude<MaterialKind, 'virtual'>, ParamSchema> = {
 };
 
 /**
+ * Keys a switch from descriptor `from` to `to` keeps (same meaning in both),
+ * e.g. `reflectivity` from `mirror` to `matte`. spec: solstice-format.md#material
+ */
+export function carriedKeys(from: string, to: string): string[] {
+  if (!isMaterialKind(from) || !isMaterialKind(to) || from === 'virtual' || to === 'virtual')
+    return [];
+  const target = DESCRIPTOR_KEYS[to];
+  return Object.keys(DESCRIPTOR_KEYS[from]).filter((k) => k in target);
+}
+
+/** Value written for a new descriptor: `virtual` takes an empty scalar (Q15). */
+export const emptyDescriptor = (kind: string): string => (kind === 'virtual' ? '""' : '{}');
+
+/**
  * Validate a material value (spec: solstice-format.md#material): one
  * descriptor, or `front` and `back` descriptors, with their parameters.
  * `seen` holds the nodes already checked, so that a material or descriptor

@@ -205,7 +205,7 @@ function replaceNode(text: string, node: unknown, insert: string): Patch {
 }
 
 /** Insert `key: value` as the mapping's last pair, in its style. */
-function insertPair(text: string, map: YAMLMap, key: string, value: string): Patch {
+export function insertPair(text: string, map: YAMLMap, key: string, value: string): Patch {
   const pairs = map.items.filter(isPair);
   const last = pairs[pairs.length - 1];
   const lastEnd = last && (nodeRange(last.value)?.[1] ?? nodeRange(last.key)?.[1]);

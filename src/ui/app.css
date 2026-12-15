@@ -308,7 +308,7 @@
 
 .sg-field {
   display: grid;
-  grid-template-columns: 6.5rem 1fr;
+  grid-template-columns: 6.5rem 1fr auto;
   align-items: center;
   gap: 0.2rem 0.5rem;
 }
@@ -338,6 +338,11 @@
 
 .sg-field__error {
   color: var(--sg-error);
+}
+
+.sg-field__reset {
+  padding: 0 0.4rem;
+  font-size: 0.85em;
 }
 
 .sg-input {

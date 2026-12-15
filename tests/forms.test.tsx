@@ -97,6 +97,7 @@ describe('formSections', () => {
   it('gives an object its shape parameters and its transform', () => {
     expect(sections('object', '2/entity/geometry/0')).toEqual([
       ['cylinder', ['height', 'radius', 'slices', 'stacks']],
+      ['virtual', []],
       ['Object transform', ['translation', 'rotation']],
     ]);
   });
@@ -104,6 +105,7 @@ describe('formSections', () => {
     expect(sections('object', '3/entity/geometry/0')).toEqual([
       ['hyperbol', ['slices']],
       ['hyperbol focals', ['real', 'image']],
+      ['virtual', []],
       ['Object transform', ['translation', 'rotation']],
     ]);
   });
@@ -317,6 +319,85 @@ describe('sun and material forms', () => {
       '- material: &m\n    mirror: {reflectivity: [{wavelength: 0.3, data: 0.9}], slope_error: 0}\n',
     );
     expect(store.getState().file?.yaml.text).toContain('slope_error: 0.003}');
+  });
+});
+
+describe('switching kinds and removing keys', () => {
+  const TEXT = `- sun: {dni: 1000, pillbox: {half_angle: 0.2664}}
+- material:
+    mirror:
+      reflectivity: 0.9  # measured
+      slope_error: 0.002
+      microfacet: PILLBOX
+- entity:
+    name: a
+    primary: 0
+    transform: {translation: [1, 2, 3], rotation: [0, 0, 90]}
+`;
+
+  it('switches the sun shape, to none and back, in one undo step each', async () => {
+    const store = await open(TEXT);
+    act(() => store.getState().select('0/sun'));
+    panel(store);
+    fireEvent.change(screen.getByLabelText('shape'), { target: { value: 'buie' } });
+    expect(store.getState().file?.yaml.text).toContain('- sun: {dni: 1000, buie: {}}');
+    // Nothing is invented: the required csr is blank and reported.
+    expect((screen.getByLabelText('csr') as HTMLInputElement).value).toBe('');
+    expect(store.getState().file?.scene.diagnostics.map((d) => d.message)).toContain(
+      'sun buie: missing required parameter `csr`',
+    );
+    fireEvent.change(screen.getByLabelText('shape'), { target: { value: '' } });
+    expect(store.getState().file?.yaml.text).toContain('- sun: {dni: 1000}');
+    expect(store.getState().history.undo).toHaveLength(2);
+    act(() => store.getState().undo());
+    act(() => store.getState().undo());
+    expect(store.getState().file?.yaml.text).toBe(TEXT);
+  });
+
+  it('switches a material descriptor, keeping the parameters both share', async () => {
+    const store = await open(TEXT);
+    act(() => store.getState().select('1/material'));
+    panel(store);
+    fireEvent.change(screen.getByLabelText('descriptor'), { target: { value: 'matte' } });
+    expect(store.getState().file?.yaml.text).toContain(
+      '- material:\n    matte:\n      reflectivity: 0.9  # measured\n- entity:',
+    );
+    expect((screen.getByLabelText('reflectivity') as HTMLInputElement).value).toBe('0.9');
+    fireEvent.change(screen.getByLabelText('descriptor'), { target: { value: 'virtual' } });
+    expect(store.getState().file?.yaml.text).toContain('- material:\n    virtual: ""\n');
+    expect(store.getState().file?.scene.diagnostics).toEqual([]);
+  });
+
+  it('removes an optional key so that its default applies', async () => {
+    const store = await open(TEXT);
+    act(() => store.getState().select('1/material'));
+    panel(store);
+    // Required keys cannot be removed.
+    expect(
+      screen.queryByRole('button', { name: 'Remove reflectivity (use the default)' }),
+    ).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove microfacet (use the default)' }));
+    expect(store.getState().file?.yaml.text).toContain('      slope_error: 0.002\n- entity:');
+    expect((screen.getByLabelText('microfacet') as HTMLSelectElement).value).toBe('');
+  });
+
+  it('removes a transform component', async () => {
+    const store = await open(TEXT);
+    act(() => store.getState().select('2/entity'));
+    panel(store);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove rotation (use the default)' }));
+    expect(store.getState().file?.yaml.text).toContain('transform: {translation: [1, 2, 3]}');
+    expect(screen.queryByRole('button', { name: 'Remove rotation (use the default)' })).toBeNull();
+  });
+
+  it('refuses to drop an anchor, and says where to edit', async () => {
+    const text = '- sun: {dni: 1, gaussian: &g {std_dev: 0.2}}\n';
+    const store = await open(text);
+    act(() => store.getState().select('0/sun'));
+    panel(store);
+    fireEvent.change(screen.getByLabelText('shape'), { target: { value: 'buie' } });
+    expect(screen.getByRole('alert').textContent).toMatch(/&g.*YAML tab/);
+    expect(store.getState().file?.yaml.text).toBe(text);
   });
 });
 

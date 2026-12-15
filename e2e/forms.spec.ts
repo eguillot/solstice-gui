@@ -38,3 +38,36 @@ test('edits an entity transform from the form, with validation and undo', async 
   await expect(page.locator('.sg-toolbar__edited')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test('switches the sun shape from the form, nothing invented', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Load example' }).click();
+  await page
+    .locator('.sg-tree__label')
+    .filter({ hasText: /^\W*sun\b/ })
+    .first()
+    .click();
+
+  const shape = page.getByRole('combobox', { name: 'shape' });
+  await expect(shape).toHaveValue('pillbox');
+  await shape.selectOption('gaussian');
+  // The new shape's required parameter is blank, and reported until filled in.
+  const stdDev = page.getByRole('textbox', { name: 'std_dev' });
+  await expect(stdDev).toHaveValue('');
+  await expect(page.getByText('missing required parameter `std_dev`').first()).toBeVisible();
+  await stdDev.fill('0.2');
+
+  await page.getByRole('tab', { name: 'YAML' }).click();
+  const editor = page.getByRole('textbox', { name: 'YAML source' });
+  await expect(editor).toContainText('gaussian: { std_dev: 0.2 }');
+
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(editor).toContainText('pillbox: {half_angle: 0.2664}');
+  await expect(page.locator('.sg-toolbar__edited')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
