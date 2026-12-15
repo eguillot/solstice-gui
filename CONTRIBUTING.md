@@ -21,7 +21,8 @@ npm run lint && npm run typecheck && npm test && npm run build
 - Branch from `main`: `feat/<topic>`, `fix/<topic>`, `docs/<topic>`, `chore/<topic>`.
 - [Conventional Commits](https://www.conventionalcommits.org/):
   `feat: add parabol mesher`, `fix(yaml): keep CRLF on export`, `docs: …`,
-  `test: …`, `refactor: …`, `chore: …`. One logical change per commit.
+  `test: …`, `refactor: …`, `chore: …`, `ci: …` (workflows, Dependabot).
+  One logical change per commit.
 - Open a PR to `main` using the template; CI must be green.
 
 ## Ground rules
