@@ -59,9 +59,14 @@ Tick a box in the same PR that delivers it.
 - [x] Switching a material between single- and double-sided: the
       descriptor written as both sides (same meaning, spec: #material), or
       one side kept; an anchor is never copied nor dropped
+- [x] Names and anchors: an entity's or template's `name` (and `primary`
+      with a geometry), an anchor's `name` and `position` or its
+      `hyperboloid_image_focals`. A name is checked as the parser reads it
+      (no `.`, space or tab; `self` reserved for entities) and against its
+      siblings' names before it is written; the pivot targets that mention it
+      are listed, as a rename does not update them
 - [ ] Forms for the other structured parameters: clips, normal maps,
-      pivots, anchors, names (media and the atmosphere have theirs since
-      the spectrum form)
+      pivots (media and the atmosphere have theirs since the spectrum form)
 - [x] Switching a sun shape (or none) or a material descriptor, keeping the
       parameters both kinds define; removing an optional key (back to its
       default). Nothing is invented: a new kind starts empty and its required

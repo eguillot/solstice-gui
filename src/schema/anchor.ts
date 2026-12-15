@@ -2,6 +2,7 @@ import { isSeq, type Document } from 'yaml';
 import type { Vec3 } from '../geometry/transform';
 import { deref, getValue, nodeRange } from '../yaml/nodes';
 import type { Diagnostic } from '../yaml/types';
+import { identifierError } from './fields';
 import { asMap, readParams, type ParamSchema } from './params';
 import { FOCALS } from './shapes';
 
@@ -14,7 +15,8 @@ import { FOCALS } from './shapes';
 
 /** `position` and `hyperboloid_image_focals` are the two position descriptors: exactly one. */
 export const ANCHOR: ParamSchema = {
-  name: { type: 'string', required: true, spec: 'anchors' },
+  // `self` is not reserved for anchors: the parser checks entity names only.
+  name: { type: 'string', required: true, identifier: {}, spec: 'anchors' },
   position: { type: 'real3', spec: 'anchors' },
   hyperboloid_image_focals: { type: 'external', spec: 'anchors' },
 };
@@ -32,12 +34,7 @@ export interface AnchorsResult {
   diagnostics: Diagnostic[];
 }
 
-/** Characters an identifier must not contain (`parse_identifier_string`). */
-export function identifierError(name: string): string | undefined {
-  if (name.includes('.')) return `invalid character \`.\` in the name \`${name}\``;
-  if (/[ \t]/.test(name)) return `invalid space or tabulation in the name \`${name}\``;
-  return undefined;
-}
+export { identifierError } from './fields';
 
 /** Read an entity's `anchors` list. Invalid anchors are reported and left out. */
 export function readAnchors(doc: Document, raw: unknown, context: string): AnchorsResult {

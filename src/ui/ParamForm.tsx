@@ -133,7 +133,20 @@ function Field({ owner, section, name, spec, locked, policy, onSpectrum }: Field
     );
   // Absent and left blank: nothing to write, nothing to report.
   const blank = (texts: string[]) => state.kind !== 'value' && texts.every((t) => t.trim() === '');
-  const errors = drafts && !blank(drafts) ? checkField(spec, fill(drafts)) : [];
+  // A sibling's name is taken (spec: #entity, #anchors): reported, not written.
+  const taken = section.taken?.[name];
+  const check = (texts: string[]) =>
+    checkField(spec, texts).map(
+      (e, c) =>
+        e ??
+        (taken?.includes((texts[c] ?? '').trim()) ? 'a sibling already has this name' : undefined),
+    );
+  const errors = drafts && !blank(drafts) ? check(fill(drafts)) : [];
+  // Pivot targets naming the field's value when the node was selected: a rename leaves them.
+  const [origin, setOrigin] = useState({ owner, text: source[0] ?? '' });
+  if (origin.owner !== owner) setOrigin({ owner, text: source[0] ?? '' });
+  const references = name === 'name' && section.references ? section.references(origin.text) : [];
+  const renamed = (source[0] ?? '') !== origin.text;
   const alias = state.kind === 'alias' ? `shared through *${state.alias}` : undefined;
   const structured =
     state.kind === 'structured' ? `${state.what}: edit it in the YAML tab` : undefined;
@@ -146,7 +159,7 @@ function Field({ owner, section, name, spec, locked, policy, onSpectrum }: Field
     setDrafts(next);
     if (blank(next)) return;
     const texts = fill(next);
-    if (checkField(spec, texts).some((e) => e !== undefined)) return;
+    if (check(texts).some((e) => e !== undefined)) return;
     const { file } = store.getState();
     if (!file) return;
     const patches = setField(file.yaml.text, section.base, path, spec, texts, policy.shared);
@@ -269,6 +282,22 @@ function Field({ owner, section, name, spec, locked, policy, onSpectrum }: Field
         <p className="sg-field__note">
           {structured[0]?.toUpperCase()}
           {structured.slice(1)}.
+        </p>
+      )}
+      {references.length > 0 && !reason && (
+        <p className="sg-field__note">
+          {renamed ? 'Still naming ' : 'Named by pivot targets '}
+          {renamed && <code>{origin.text}</code>}
+          {renamed && ': '}
+          {references.map((r, i) => (
+            <span key={r}>
+              {i > 0 && ', '}
+              <code>{r}</code>
+            </span>
+          ))}
+          {renamed
+            ? '. Renaming does not update them: edit them in the YAML tab.'
+            : '. Renaming does not update them.'}
         </p>
       )}
       {state.kind === 'invalid' && !drafts && (

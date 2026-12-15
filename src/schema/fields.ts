@@ -47,6 +47,11 @@ export function checkComponent(spec: ParamSpec, text: string): string | undefine
     if (/^[-?:,[\]{}#&*!|>'"%@`]|[:#]\s|[\r\n]|:$/.test(t)) {
       return 'contains YAML syntax: edit it in the YAML tab';
     }
+    if (spec.identifier) {
+      const bad = identifierError(t);
+      if (bad) return bad.replace(/ in the name .*$/, '');
+      if (spec.identifier.reserved?.includes(t)) return `\`${t}\` is reserved`;
+    }
     return undefined;
   }
   if (text.trim() === '') return 'a value is required';
@@ -61,4 +66,11 @@ export function checkComponent(spec: ParamSpec, text: string): string | undefine
 /** Errors of every component (undefined entries are valid). */
 export function checkField(spec: ParamSpec, texts: readonly string[]): (string | undefined)[] {
   return texts.map((t) => checkComponent(spec, t));
+}
+
+/** Characters an identifier must not contain (`parse_identifier_string`). */
+export function identifierError(name: string): string | undefined {
+  if (name.includes('.')) return `invalid character \`.\` in the name \`${name}\``;
+  if (/[ \t]/.test(name)) return `invalid space or tabulation in the name \`${name}\``;
+  return undefined;
 }

@@ -34,6 +34,11 @@ export interface ParamSpec {
    * solstice-format.md#material). A list is left to its own reader.
    */
   spectrum?: true;
+  /**
+   * `string`: a name read with `parse_identifier_string` (no `.`, space or
+   * tab), minus the reserved words (spec: solstice-format.md#entity).
+   */
+  identifier?: { reserved?: readonly string[] };
   /** Anchor in docs/solstice-format.md. */
   spec: string;
 }

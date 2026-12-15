@@ -1,7 +1,9 @@
-import { isMap, isSeq, type Document, type YAMLMap } from 'yaml';
+import { isMap, isPair, isSeq, visit, type Document, type YAMLMap } from 'yaml';
 import type { OutlineKind } from '../model/outline';
 import { SHAPE_KEYS } from '../model/outline';
-import { deref, getValue, keysOf } from '../yaml/nodes';
+import { deref, getText, getValue, keysOf, scalarText } from '../yaml/nodes';
+import { ANCHOR } from './anchor';
+import { ENTITY } from './entity';
 import { carriedKeys, emptyDescriptor, isMaterialKind, MATERIAL_SCHEMAS } from './material';
 import type { ParamSchema } from './params';
 import { FOCALS, isSupportedShape, SHAPE_SCHEMAS } from './shapes';
@@ -27,6 +29,10 @@ export interface FormSection {
   choice?: KindChoice;
   /** A material's sides, switched on its first section: the material mapping's path. */
   sides?: string[];
+  /** Values a field may not take: the names of the node's siblings. */
+  taken?: Readonly<Record<string, readonly string[]>>;
+  /** Pivot target identifiers (`anchor: a.b.c`) that mention `name`, for a `name` field. */
+  references?: (name: string) => string[];
 }
 
 /**
@@ -118,6 +124,104 @@ function spectrumSections(node: unknown, doc: Document): FormSection[] {
   ];
 }
 
+/**
+ * Names of the siblings of an entity, a template or an anchor (spec:
+ * solstice-format.md#entity, #anchors): the other items of every list that
+ * holds it, directly or through an alias, and for a top-level entity the
+ * other top-level entities. A template has no top-level siblings (the parser
+ * defers templates), but it is registered among the children of every
+ * entity that uses it (`parse_children`), so their names count (review #51).
+ */
+function siblingNames(doc: Document, node: YAMLMap): string[] {
+  const lists: unknown[][] = [];
+  const root = doc.contents;
+  if (isSeq(root) && root.items.some((i) => isMap(i) && getValue(i, 'entity') === node)) {
+    lists.push(root.items.map((i) => (isMap(i) ? getValue(i, 'entity') : undefined)));
+  }
+  visit(doc, {
+    Seq(_, seq) {
+      if (seq.items.some((i) => deref(doc, i).node === node)) lists.push(seq.items);
+    },
+  });
+  const names = new Set<string>();
+  for (const list of lists) {
+    for (const item of list) {
+      const m = deref(doc, item).node;
+      if (m === node || !isMap(m)) continue;
+      const name = getText(doc, m, 'name');
+      if (name !== undefined) names.add(name);
+    }
+  }
+  return [...names];
+}
+
+/**
+ * Pivot targets `target: {anchor: <identifier>}` whose identifier has a
+ * segment `name` (spec: solstice-format.md#pivots): a rename leaves them as
+ * they are, so the form says which ones mention the name.
+ */
+function referencesTo(doc: Document): (name: string) => string[] {
+  const ids: string[] = [];
+  visit(doc, {
+    Pair(_, pair) {
+      if (!isPair(pair) || scalarText(pair.key) !== 'target') return;
+      const target = deref(doc, pair.value).node;
+      const id = isMap(target) ? scalarText(getValue(target, 'anchor')) : undefined;
+      if (id !== undefined) ids.push(id);
+    },
+  });
+  return (name) => ids.filter((id) => name !== '' && id.split('.').includes(name));
+}
+
+/** Name (and `primary` with a geometry) of an entity or a template. */
+function entitySection(doc: Document, node: YAMLMap, kind: 'entity' | 'template'): FormSection {
+  const { name, primary } = ENTITY;
+  // `primary` is required with a geometry and forbidden otherwise (D3).
+  const schema: ParamSchema = {
+    ...(name ? { name } : {}),
+    ...(primary && getValue(node, 'geometry') !== undefined
+      ? { primary: { ...primary, required: true } }
+      : {}),
+  };
+  return {
+    title: kind,
+    spec: 'entity',
+    base: node,
+    prefix: [],
+    schema,
+    taken: { name: siblingNames(doc, node) },
+    references: referencesTo(doc),
+  };
+}
+
+/** An anchor: its name and its position, or the hyperbol's image focal it stands for. */
+function anchorSections(doc: Document, node: YAMLMap): FormSection[] {
+  const focals = getValue(node, 'hyperboloid_image_focals') !== undefined;
+  const { name, position } = ANCHOR;
+  if (!name || !position) return [];
+  const anchor: FormSection = {
+    title: 'anchor',
+    spec: 'anchors',
+    base: node,
+    prefix: [],
+    // Exactly one position descriptor: here `position`, which then cannot go.
+    schema: focals ? { name } : { name, position: { ...position, required: true } },
+    taken: { name: siblingNames(doc, node) },
+    references: referencesTo(doc),
+  };
+  if (!focals) return [anchor];
+  return [
+    anchor,
+    {
+      title: 'hyperboloid_image_focals',
+      spec: 'anchors',
+      base: node,
+      prefix: ['hyperboloid_image_focals'],
+      schema: FOCALS,
+    },
+  ];
+}
+
 /** Sections for a node of `kind` whose Document node is `node`. */
 export function formSections(kind: OutlineKind, node: unknown, doc: Document): FormSection[] {
   if (kind === 'spectrum') return spectrumSections(node, doc);
@@ -165,7 +269,8 @@ export function formSections(kind: OutlineKind, node: unknown, doc: Document): F
     prefix: ['transform'],
     schema: TRANSFORM,
   };
-  if (kind === 'entity' || kind === 'template') return [transform];
+  if (kind === 'entity' || kind === 'template') return [entitySection(doc, node, kind), transform];
+  if (kind === 'anchor') return anchorSections(doc, node);
   if (kind !== 'object') return [];
   const shape = keysOf(node).find((k) => (SHAPE_KEYS as readonly string[]).includes(k));
   const sections: FormSection[] = [];
