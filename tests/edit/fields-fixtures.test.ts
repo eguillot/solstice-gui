@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { parseDocument, type Document } from 'yaml';
+import { parseDocument, type YAMLMap } from 'yaml';
 import { readField, setField } from '../../src/edit/params';
 import { applyPatches, diffPatch, invertPatches } from '../../src/edit/patch';
 import { locate } from '../../src/model/locate';
@@ -47,8 +47,9 @@ const kinds = (text: string) =>
     d.message.replace(/ at line \d+, column \d+/, ''),
   ]);
 
-function valueNode(doc: Document, id: string, path: readonly string[]): unknown {
-  let node = locate(doc, id)?.node;
+/** The value at `path` under a section's base (a pivot's base is its entity, not the node). */
+function valueNode(base: YAMLMap, path: readonly string[]): unknown {
+  let node: unknown = base;
   for (const key of path) node = getValue(node as never, key);
   return node;
 }
@@ -73,7 +74,7 @@ describe('form fields over every fixture and example', () => {
           const patches = setField(text, section.base, path, spec, texts);
           const after = applyPatches(text, patches);
           // Confined: the one changed span lies inside the value's old text.
-          const range = nodeRange(valueNode(doc, node.id, path));
+          const range = nodeRange(valueNode(section.base, path));
           const diff = diffPatch(text, after);
           expect(range).toBeDefined();
           expect(diff).not.toBeNull();

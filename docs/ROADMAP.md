@@ -65,8 +65,13 @@ Tick a box in the same PR that delivers it.
       (no `.`, space or tab; `self` reserved for entities) and against its
       siblings' names before it is written; the pivot targets that mention it
       are listed, as a rename does not update them
-- [ ] Forms for the other structured parameters: clips, normal maps,
-      pivots (media and the atmosphere have theirs since the spectrum form)
+- [x] Pivot form: `x_pivot` ↔ `zx_pivot` (keeping `target` and
+      `ref_point`), `ref_point`, `spacing`; the target's kind (anchor,
+      direction, position, sun) and value. A new target starts empty and is
+      reported until filled in; a `sun` target is written as an alias to the
+      top-level sun, offered only when that sun has an anchor
+- [ ] Forms for the other structured parameters: clips, normal maps (media
+      and the atmosphere have theirs since the spectrum form)
 - [x] Switching a sun shape (or none) or a material descriptor, keeping the
       parameters both kinds define; removing an optional key (back to its
       default). Nothing is invented: a new kind starts empty and its required
