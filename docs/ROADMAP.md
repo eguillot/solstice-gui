@@ -155,6 +155,16 @@ See [`EMBEDDING.md`](EMBEDDING.md).
 - [x] Releases: version tag → GitHub release with the library archive and its
       SHA-256 (`.github/workflows/release.yml`, `scripts/pack-lib.sh`)
 
+## Carried over
+
+Optional review points waiting for the next change to a file. Each names
+its source PR. Remove an entry when it lands (AGENTS.md, Working here).
+
+- `src/edit/structure.ts` (#34): the anchor refusal message should drop
+  "used elsewhere".
+- `src/edit/structure.ts` (#34): a comment saying that refusing an anchor
+  inside a carried pair is intentional.
+
 ## Later
 - [x] Third-party licence notices of the bundled packages (three.js, React,
       CodeMirror…) shipped with the build (`THIRD_PARTY_LICENSES.txt`)
