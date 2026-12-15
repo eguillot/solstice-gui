@@ -25,6 +25,8 @@ export interface FormSection {
   schema: ParamSchema;
   /** The kind of the section's node, when the form can switch it. */
   choice?: KindChoice;
+  /** A material's sides, switched on its first section: the material mapping's path. */
+  sides?: string[];
 }
 
 /**
@@ -75,6 +77,7 @@ function materialSections(
     if (kind === undefined || !isMaterialKind(kind)) continue;
     const path = [...prefix, ...(side ? [side] : [])];
     out.push({
+      ...(out.length === 0 ? { sides: prefix } : {}),
       title: side ? `${side}: ${kind}` : kind,
       spec: 'material',
       base,

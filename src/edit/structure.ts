@@ -56,7 +56,10 @@ function pairOf(map: YAMLMap, key: string): Pair | undefined {
   return map.items.find((p) => isPair(p) && isScalar(p.key) && p.key.value === key);
 }
 
-/** Refuse to drop text that declares an anchor: its aliases would dangle. */
+/**
+ * Refuse to drop (or copy) text that declares an anchor: its aliases would
+ * dangle (or it would be defined twice).
+ */
 function checkNoAnchor(value: unknown, key: string): void {
   if (!isNode(value)) return;
   let found: string | undefined;
@@ -67,7 +70,7 @@ function checkNoAnchor(value: unknown, key: string): void {
     }
     return undefined;
   });
-  if (found) throw new Error(`\`${key}\` declares the anchor &${found}, used elsewhere`);
+  if (found) throw new Error(`\`${key}\` declares the anchor &${found}`);
 }
 
 /** Source span of a pair, from its key to the end of its value (no trailing space). */
@@ -162,6 +165,9 @@ export function switchKind(text: string, base: YAMLMap, s: KindSwitch, shared?: 
     return [removePair(text, map, old)];
   }
   if (!old) return [insertPair(text, map, s.to, s.empty)];
+  // The whole old value, carried pairs included, on purpose: a carried pair
+  // keeps its text, but the switch is refused rather than reason about which
+  // aliases its anchor serves (review #34).
   checkNoAnchor(old.value, s.from ?? '');
   const value = old.value;
   const carried = isMap(value)
@@ -193,5 +199,136 @@ export function switchKind(text: string, base: YAMLMap, s: KindSwitch, shared?: 
       insert = `${s.to}:${parts.map((p) => `${eol}${indent}${p}`).join('')}`;
     }
   }
+  return [{ start, end, insert }];
+}
+
+/** How a material is written (spec: solstice-format.md#material). */
+export type Sides =
+  | { kind: 'single' }
+  /** `front` and `back`; `same` when both descriptors read alike. */
+  | { kind: 'double'; same: boolean; present: ('front' | 'back')[] }
+  /** Neither: left to the YAML tab. */
+  | { kind: 'other' };
+
+const eolOf = (text: string) => (text.includes('\r\n') ? '\r\n' : '\n');
+
+/**
+ * Source of a pair in a block mapping: from its key to the end of its last
+ * line, trailing comment included; in a flow mapping, the pair alone.
+ */
+function pairSource(text: string, map: YAMLMap, pair: Pair): [number, number] {
+  const [start, end] = span(text, pair);
+  if (map.flow) return [start, end];
+  let e = lineEnd(text, end);
+  while (e > end && /[\r\n]/.test(text[e - 1] ?? '')) e--;
+  return [start, e];
+}
+
+/** `source` with its lines after the first moved by `delta` columns. */
+function reindent(source: string, delta: number): string {
+  if (delta === 0) return source;
+  return source.replace(/(\r?\n)([ ]*)(?=[^\r\n])/g, (_, eol: string, sp: string) =>
+    delta > 0
+      ? `${eol}${sp}${' '.repeat(delta)}`
+      : `${eol}${sp.slice(Math.min(-delta, sp.length))}`,
+  );
+}
+
+function column(text: string, at: number): number {
+  return at - lineStart(text, at);
+}
+
+/** The descriptor pair of a side (`front: {mirror: …}`), or why not. */
+function sideDescriptor(map: YAMLMap, side: string): { inner: YAMLMap; pair: Pair } {
+  const pair = pairOf(map, side);
+  if (!pair) throw new Error(`no \`${side}\` here`);
+  if (isAlias(pair.value)) throw new Error(`\`${side}\` is shared through *${pair.value.source}`);
+  const inner = pair.value;
+  const pairs = isMap(inner) ? inner.items.filter(isPair) : [];
+  if (!isMap(inner) || pairs.length !== 1 || !pairs[0])
+    throw new Error(`\`${side}\` is not a single descriptor`);
+  return { inner, pair: pairs[0] };
+}
+
+/** Whether the material at `path` is single- or double-sided. */
+export function readSides(base: YAMLMap, path: readonly string[], shared?: Document): Sides {
+  const s = readMap(base, path, shared);
+  if (s.kind !== 'map') return { kind: 'other' };
+  const keys = s.map.items.filter(isPair).map((p) => (isScalar(p.key) ? String(p.key.value) : ''));
+  const present = (['front', 'back'] as const).filter((k) => keys.includes(k));
+  if (present.length === 0) return keys.length === 1 ? { kind: 'single' } : { kind: 'other' };
+  // Compared as data, for the choice offered only: nothing is written from it.
+  const data = present.map((side) => {
+    const value = getValue(s.map, side);
+    return isMap(value) ? JSON.stringify(value.toJSON()) : undefined;
+  });
+  const same = present.length === 2 && data[0] !== undefined && data[0] === data[1];
+  return { kind: 'double', same, present: [...present] };
+}
+
+/**
+ * Patches making the single-sided material at `path` double-sided: its
+ * descriptor is written as both `front` and `back`, so its meaning does not
+ * change (a single descriptor applies to both sides). Refused when the
+ * descriptor declares an anchor: a copy would define it twice.
+ */
+export function toDoubleSided(
+  text: string,
+  base: YAMLMap,
+  path: readonly string[],
+  shared?: Document,
+): Patch[] {
+  const map = mapAt(base, path, shared);
+  const pairs = map?.items.filter(isPair) ?? [];
+  const pair = pairs[0];
+  if (!map || pairs.length !== 1 || !pair) throw new Error('not a single descriptor');
+  const key = isScalar(pair.key) ? String(pair.key.value) : '';
+  if (key === 'front' || key === 'back') return [];
+  checkNoAnchor(pair.value, key);
+  const [start, end] = pairSource(text, map, pair);
+  const source = text.slice(start, end);
+  if (map.flow) {
+    return [{ start, end, insert: `front: {${source}}, back: {${source}}` }];
+  }
+  const col = column(text, start);
+  const eol = eolOf(text);
+  const pad = (n: number) => ' '.repeat(n);
+  const side = `${eol}${pad(col + 2)}${reindent(source, 2)}`;
+  return [{ start, end, insert: `front:${side}${eol}${pad(col)}back:${side}` }];
+}
+
+/**
+ * Patches making the double-sided material at `path` single-sided with the
+ * descriptor of `keep`; the other side goes. Refused when the side that
+ * goes declares an anchor, or when the kept side is an alias or carries one
+ * on its own mapping.
+ */
+export function toSingleSided(
+  text: string,
+  base: YAMLMap,
+  path: readonly string[],
+  keep: 'front' | 'back',
+  shared?: Document,
+): Patch[] {
+  const map = mapAt(base, path, shared);
+  if (!map) throw new Error('not a mapping');
+  const { inner, pair } = sideDescriptor(map, keep);
+  if (inner.anchor) throw new Error(`\`${keep}\` declares the anchor &${inner.anchor}`);
+  const other = keep === 'front' ? 'back' : 'front';
+  const dropped = pairOf(map, other);
+  if (dropped) checkNoAnchor(dropped.value, other);
+  const pairs = map.items.filter(isPair);
+  const first = pairs[0];
+  const last = pairs[pairs.length - 1];
+  if (!first || !last) return [];
+  const [descStart, descEnd] = pairSource(text, inner, pair);
+  const source = text.slice(descStart, descEnd);
+  const start = span(text, first)[0];
+  const end = pairSource(text, map, last)[1];
+  if (map.flow) return [{ start, end, insert: source }];
+  // Block: the descriptor takes the sides' column; a flow side is one line.
+  const insert = inner.flow
+    ? source
+    : reindent(source, column(text, start) - column(text, descStart));
   return [{ start, end, insert }];
 }
