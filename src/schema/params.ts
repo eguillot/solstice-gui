@@ -225,10 +225,10 @@ export function readSpectrumList(
     return [d];
   }
   if (node.items.length === 0) {
-    // TODO(verify): Q16 — the parser accepts `[]`; does ssol_spectrum_setup?
+    // The parser accepts `[]`, but ssol_spectrum_setup rejects 0 wavelengths (Q16, resolved).
     const d: Diagnostic = {
-      severity: 'warning',
-      message: `${context}: an empty spectrum (Solstice may reject 0 wavelengths)`,
+      severity: 'error',
+      message: `${context}: an empty spectrum (Solstice rejects 0 wavelengths)`,
       spec: 'spectrum',
     };
     const range = nodeRange(node);
