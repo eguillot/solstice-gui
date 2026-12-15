@@ -121,6 +121,8 @@ lines by hand near 76 columns.
    (severity …). The file is the source of truth: close this issue from a
    commit or PR that names AUD-nn.", then the finding's text.
 4. Fill the _Follow-up_ table with the issue numbers and the roadmap slot
-   agreed with the owner; add the slots to `docs/ROADMAP.md`.
+   agreed with the owner; add the slots to `docs/ROADMAP.md`. Push these
+   to the **same** report PR before it is merged, so the file and its
+   issues land together.
 5. Report to the owner: the findings by urgency, and what only they can
    do (repository settings, releases, contacts upstream).

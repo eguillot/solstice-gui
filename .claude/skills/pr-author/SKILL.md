@@ -1,6 +1,6 @@
 ---
 name: pr-author
-description: Work as the author of a feature or fix for the owner — "go <topic>" from the roadmap to an open PR, then handling the owner's review on your own PR, and optional points. Triggers on "go", "go <topic>", "suite", and on "PrN", "check", "revérifie" when the PR is yours. On anyone else's PR, those words mean reviewing it (skill pr-review).
+description: Work as the author of a feature or fix for the owner — "go <topic>" from the roadmap to an open PR, then handling the owner's review on your own PR, and optional points. Triggers on "go", "go <topic>", and on "PrN", "check", "revérifie" when the PR is yours (section Which PR is yours). On anyone else's PR, those words mean reviewing it (skill pr-review). "suite" / "quelle suite ?" is not a trigger: answer with the next roadmap item and wait for "go".
 ---
 
 # Authoring a change
@@ -21,6 +21,19 @@ force-push.
 4. Check UI changes on a screenshot, not only in tests.
 5. Open the PR from `.github/pull_request_template.md`, and report to the
    owner in their language.
+
+## Which PR is yours
+
+GitHub can't tell: agents push with the owner's token, so every PR's author
+is the owner. A PR is yours if you opened it, or if its head branch is your
+session's development branch. Commits you add to a PR at the owner's request
+do not make it yours: asked to check it, review it (skill `pr-review`) and
+say which commits are your own. If in doubt, ask the owner.
+
+## "suite"
+
+"suite" or "quelle suite ?" is a question, not a go: name the next roadmap
+item (and anything waiting on the owner), then wait for "go".
 
 ## "PrN", "check", "revérifie" on your own PR
 

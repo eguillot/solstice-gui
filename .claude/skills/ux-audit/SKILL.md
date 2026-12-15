@@ -13,10 +13,11 @@ and the publishing steps of the skill `audit`; read that skill first.
 ## Before starting
 
 1. **Ask the owner who the users are**, unless the context says so, and
-   write it in the report header. The default: people in research
-   laboratories, engineers and students in concentrated solar power. They
-   know the physics. Some write Solstice scenes by hand, others have never
-   read `solstice-input(5)` or written YAML. Ask which tasks matter most.
+   write it in the report header. The default (owner's decision,
+   eguillot/solstice-web#59): researchers, engineers and students in
+   concentrated solar power, who know the physics but not necessarily
+   Solstice's command line, its scene format or YAML. Ask which tasks
+   matter most.
 2. Read the README, `docs/ROADMAP.md` (what is done, what is not yet:
    judge only what is there), `docs/EMBEDDING.md` and the previous UX
    audits. Keep `docs/solstice-format.md` and Solstice's manual pages at
@@ -88,5 +89,6 @@ Report: `docs/audits/YYYY-MM-DD-ux-audit.md`, sections as in the skill
 `audit`, plus a _Tasks_ table (task, steps, time, blockers) after the
 summary, and a _Vocabulary_ table (UI / docs / Solstice / solstice-web /
 proposed) before _Strengths to keep_. Report screenshots go in
-`docs/audits/images/`, few and cropped to what they show. Publish as in
+`docs/audits/images/` (the first UX audit creates it), few and cropped to
+what they show. Publish as in
 the skill `audit`, in the milestone _UX audit YYYY-MM-DD_.
