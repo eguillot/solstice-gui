@@ -25,7 +25,7 @@ export interface FormSection {
   base: YAMLMap;
   /** Keys leading from `base` to the section's mapping, e.g. `['transform']`. */
   prefix: string[];
-  /** Parameters edited here (structured ones such as clips are left out). */
+  /** Parameters edited here (a clip list has its own editor: `clip`). */
   schema: ParamSchema;
   /** The kind of the section's node, when the form can switch it. */
   choice?: KindChoice;
@@ -35,6 +35,8 @@ export interface FormSection {
   taken?: Readonly<Record<string, readonly string[]>>;
   /** Pivot target identifiers (`anchor: a.b.c`) that mention `name`, for a `name` field. */
   references?: (name: string) => string[];
+  /** The shape's polyclip list (spec: #clip): its path under `base`, and whether it is required. */
+  clip?: { path: string[]; required: boolean };
 }
 
 /**
@@ -390,12 +392,14 @@ export function formSections(
   const shape = keysOf(node).find((k) => (SHAPE_KEYS as readonly string[]).includes(k));
   const sections: FormSection[] = [];
   if (shape && isSupportedShape(shape)) {
+    const clip = (SHAPE_SCHEMAS[shape] as ParamSchema).clip;
     sections.push({
       title: shape,
       spec: shape,
       base: node,
       prefix: [shape],
       schema: editable(SHAPE_SCHEMAS[shape]),
+      ...(clip ? { clip: { path: [shape, 'clip'], required: clip.required === true } } : {}),
     });
     if (shape === 'hyperbol') {
       sections.push({

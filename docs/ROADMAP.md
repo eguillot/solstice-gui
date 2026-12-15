@@ -70,8 +70,13 @@ Tick a box in the same PR that delivers it.
       direction, position, sun) and value. A new target starts empty and is
       reported until filled in; a `sun` target is written as an alias to the
       top-level sun, offered only when that sun has an anchor
-- [ ] Forms for the other structured parameters: clips, normal maps (media
-      and the atmosphere have theirs since the spectrum form)
+- [x] Clip form: a shape's polyclips in order, each with its operation,
+      its contour (`circle` parameters, or a `vertices` x/y table); add an
+      `AND` or `SUB` polyclip, move it up or down, remove it (the only one
+      stays where `clip` is required; a hemisphere's clip can go). A new
+      polyclip or contour starts empty and is reported until filled in
+- [ ] Forms for the other structured parameters: normal maps (media and the
+      atmosphere have theirs since the spectrum form)
 - [x] Switching a sun shape (or none) or a material descriptor, keeping the
       parameters both kinds define; removing an optional key (back to its
       default). Nothing is invented: a new kind starts empty and its required

@@ -8,7 +8,7 @@ import {
 import { realOf } from '../yaml/numbers';
 import { deref, getValue, keysOf, nodeRange } from '../yaml/nodes';
 import type { Diagnostic } from '../yaml/types';
-import { asMap, readParams, type ParamSchema } from './params';
+import { asMap, readParams, type ParamSchema, type ParamSpec } from './params';
 
 const SPEC = 'clip';
 
@@ -17,6 +17,14 @@ export const CIRCLE: ParamSchema = {
   radius: { type: 'real', required: true, min: { value: 0, open: true }, spec: SPEC },
   center: { type: 'real2', default: [0, 0], spec: SPEC },
   segments: { type: 'int', min: { value: 3 }, max: { value: 4096 }, default: 64, spec: SPEC },
+};
+
+/** spec: solstice-format.md#clip — `operation`, required. */
+export const OPERATION: ParamSpec = {
+  type: 'enum',
+  values: ['AND', 'SUB'],
+  required: true,
+  spec: SPEC,
 };
 
 /** At most 16 polyclips per shape: `MAX_POLYCLIPS` in Solstice `src/solstice_object.c`. */

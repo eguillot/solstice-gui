@@ -23,6 +23,9 @@ release (`scripts/release-notes.sh`, skill `release`).
   an entity's `primary` and an anchor's `position` or image focals. The
   form lists the pivot targets that mention a name, since a rename does not
   update them.
+- Clip form: edit a shape's polyclips (operation, `circle` parameters,
+  `vertices` as an x/y table), add an `AND` or `SUB` polyclip, reorder or
+  remove one; the list keeps its style (block or flow) and its comments.
 
 ### Changed
 
