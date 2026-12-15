@@ -159,3 +159,29 @@ test('renames an entity, warned about the pivot targets naming it', async ({ pag
   await expect(page.locator('.sg-toolbar__edited')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test("edits the heliostat pivot's spacing and target from the form", async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Load example' }).click();
+  // The template's own pivot: the first zx_pivot of the tree.
+  await page
+    .locator('.sg-tree__label', { hasText: /^\W*zx_pivot/ })
+    .first()
+    .click();
+  await expect(page.getByRole('textbox', { name: 'anchor' })).toHaveValue('tower.receiver.aim');
+  await page.getByRole('textbox', { name: 'spacing' }).fill('0.1');
+  await page.getByRole('combobox', { name: 'target' }).selectOption('sun');
+
+  await page.getByRole('tab', { name: 'YAML' }).click();
+  const editor = page.getByRole('textbox', { name: 'YAML source' });
+  await expect(editor).toContainText('target: {sun: *sun}');
+  await expect(editor).toContainText('spacing: 0.1');
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.locator('.sg-toolbar__edited')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

@@ -1,9 +1,11 @@
 import { isMap, isPair, isSeq, visit, type Document, type YAMLMap } from 'yaml';
 import type { OutlineKind } from '../model/outline';
 import { SHAPE_KEYS } from '../model/outline';
+import { locate } from '../model/locate';
 import { deref, getText, getValue, keysOf, scalarText } from '../yaml/nodes';
 import { ANCHOR } from './anchor';
 import { ENTITY } from './entity';
+import { PIVOT_SCHEMAS, TARGET, type PivotKind } from './pivot';
 import { carriedKeys, emptyDescriptor, isMaterialKind, MATERIAL_SCHEMAS } from './material';
 import type { ParamSchema } from './params';
 import { FOCALS, isSupportedShape, SHAPE_SCHEMAS } from './shapes';
@@ -222,8 +224,120 @@ function anchorSections(doc: Document, node: YAMLMap): FormSection[] {
   ];
 }
 
+/**
+ * The entity holding the pivot and its key. From the selection's outline id
+ * (`…/entity/x_pivot`), since a pivot shared through an alias has several
+ * holders, each with its own key (review #52); without an id, the first
+ * holder of `node` in the document.
+ */
+function pivotOwner(
+  doc: Document,
+  node: YAMLMap,
+  id?: string,
+): { entity: YAMLMap; kind: PivotKind } | undefined {
+  if (id !== undefined) {
+    const segments = id.split('/');
+    const key = segments.pop();
+    const entity = locate(doc, segments.join('/'))?.node;
+    if ((key === 'x_pivot' || key === 'zx_pivot') && isMap(entity)) return { entity, kind: key };
+    return undefined;
+  }
+  let found: { entity: YAMLMap; kind: PivotKind } | undefined;
+  visit(doc, {
+    Pair(_, pair, path) {
+      const key = scalarText(pair.key);
+      if (key !== 'x_pivot' && key !== 'zx_pivot') return undefined;
+      const parent = path[path.length - 1];
+      if (!isMap(parent) || deref(doc, pair.value).node !== node) return undefined;
+      found = { entity: parent, kind: key };
+      return visit.BREAK;
+    },
+  });
+  return found;
+}
+
+/** The anchor of the top-level sun, which a `sun` target must alias (spec: #pivots). */
+function sunAnchor(doc: Document): string | undefined {
+  const root = doc.contents;
+  if (!isSeq(root)) return undefined;
+  for (const item of root.items) {
+    const sun = isMap(item) ? getValue(item, 'sun') : undefined;
+    if (isMap(sun) && sun.anchor) return sun.anchor;
+  }
+  return undefined;
+}
+
+/**
+ * A pivot (spec: solstice-format.md#pivots): its kind and parameters, then
+ * its target. Both sections start from the entity, so that the kind switch
+ * renames the entity's key. A new target starts empty (`""`), reported
+ * until filled in; a `sun` target is an alias to the top-level sun, offered
+ * only when that sun has an anchor.
+ */
+function pivotSections(doc: Document, node: YAMLMap, id?: string): FormSection[] {
+  const owner = pivotOwner(doc, node, id);
+  if (!owner) return [];
+  const { entity, kind } = owner;
+  const pivot: FormSection = {
+    title: kind,
+    spec: 'pivots',
+    base: entity,
+    prefix: [kind],
+    schema: editable(PIVOT_SCHEMAS[kind]),
+    choice: {
+      label: 'pivot',
+      path: [],
+      current: kind,
+      options: Object.keys(PIVOT_SCHEMAS),
+      // The keys both kinds define: `target`, `ref_point`.
+      carry: (from, to) =>
+        from in PIVOT_SCHEMAS && to in PIVOT_SCHEMAS
+          ? Object.keys(PIVOT_SCHEMAS[from as PivotKind]).filter(
+              (k) => k in PIVOT_SCHEMAS[to as PivotKind],
+            )
+          : [],
+      empty: () => '{}',
+    },
+  };
+  // A missing `target` (required) gets the selector too: choosing a kind adds it.
+  const raw = getValue(node, 'target');
+  const target = deref(doc, raw).node;
+  if (raw !== undefined && !isMap(target)) return [pivot];
+  const current = isMap(target) ? keysOf(target).find((k) => k in TARGET) : undefined;
+  const sun = sunAnchor(doc);
+  const options = Object.keys(TARGET).filter((k) => k !== 'sun' || sun || current === 'sun');
+  const spec = current ? TARGET[current] : undefined;
+  return [
+    pivot,
+    {
+      title: 'target',
+      spec: 'pivots',
+      base: entity,
+      prefix: [kind, 'target'],
+      schema:
+        spec && spec.type !== 'external'
+          ? { [current as string]: { ...spec, required: true } }
+          : {},
+      choice: {
+        label: 'target',
+        path: [kind, 'target'],
+        ...(current ? { current } : { none: '(none)' }),
+        options,
+        carry: () => [],
+        empty: (k) => (k === 'sun' && sun ? `*${sun}` : '""'),
+      },
+    },
+  ];
+}
+
 /** Sections for a node of `kind` whose Document node is `node`. */
-export function formSections(kind: OutlineKind, node: unknown, doc: Document): FormSection[] {
+export function formSections(
+  kind: OutlineKind,
+  node: unknown,
+  doc: Document,
+  /** The selection's outline id: which holder of a shared node is meant. */
+  id?: string,
+): FormSection[] {
   if (kind === 'spectrum') return spectrumSections(node, doc);
   if (!isMap(node)) return [];
   if (kind === 'sun') {
@@ -271,6 +385,7 @@ export function formSections(kind: OutlineKind, node: unknown, doc: Document): F
   };
   if (kind === 'entity' || kind === 'template') return [entitySection(doc, node, kind), transform];
   if (kind === 'anchor') return anchorSections(doc, node);
+  if (kind === 'pivot') return pivotSections(doc, node, id);
   if (kind !== 'object') return [];
   const shape = keysOf(node).find((k) => (SHAPE_KEYS as readonly string[]).includes(k));
   const sections: FormSection[] = [];

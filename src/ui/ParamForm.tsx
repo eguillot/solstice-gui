@@ -351,7 +351,7 @@ function KindSelect({
     locked ??
     (state.kind === 'alias'
       ? `shared through *${state.alias}`
-      : state.kind === 'map'
+      : state.kind === 'map' || state.kind === 'absent'
         ? undefined
         : 'not a mapping: edit it in the YAML tab');
   const id = `sg-kind-${owner}-${[...choice.path, choice.label].join('-')}`.replace(/[^\w-]/g, '_');

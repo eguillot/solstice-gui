@@ -5,6 +5,7 @@ import { parseDocument } from 'yaml';
 import { createAppStore, type AppStore } from '../src/app/store';
 import { StoreProvider } from '../src/app/StoreProvider';
 import { locate } from '../src/model/locate';
+import { getValue } from '../src/yaml/nodes';
 import { checkComponent, parseDecimal } from '../src/schema/fields';
 import { formSections } from '../src/schema/forms';
 import type { ParamSpec } from '../src/schema/params';
@@ -672,5 +673,97 @@ describe('names and anchors', () => {
     type('name', 'heliostat');
     expect(screen.getByRole('alert').textContent).toMatch(/a sibling already has this name/);
     expect(text(store)).toBe(T);
+  });
+});
+
+// spec: solstice-format.md#pivots
+describe('pivot form', () => {
+  const TEXT = `- sun: &sun {dni: 1000}
+- entity:
+    name: tower
+    anchors: [{name: aim, position: [0, 0, 10]}]
+- entity:
+    name: h1
+    x_pivot:
+      target: {anchor: tower.aim}
+      ref_point: [0, 0, 1]
+    children: [{name: m, primary: 0, geometry: [{plane: {}, material: {virtual: ""}}]}]
+`;
+  const text = (store: AppStore) => store.getState().file?.yaml.text ?? '';
+
+  it('edits the pivot parameters and switches x_pivot to zx_pivot, keeping the target', async () => {
+    const store = await open(TEXT);
+    act(() => store.getState().select('2/entity/x_pivot'));
+    panel(store);
+    expect(screen.getByLabelText('anchor')).toHaveProperty('value', 'tower.aim');
+    fireEvent.change(screen.getByLabelText('ref_point z'), { target: { value: '2' } });
+    expect(text(store)).toContain('      ref_point: [0, 0, 2]\n');
+    fireEvent.change(screen.getByLabelText('pivot'), { target: { value: 'zx_pivot' } });
+    expect(text(store)).toContain(
+      '    zx_pivot:\n      target: {anchor: tower.aim}\n      ref_point: [0, 0, 2]\n',
+    );
+  });
+
+  it('switches the target kind: a new target starts empty, a sun target aliases the sun', async () => {
+    const store = await open(TEXT);
+    act(() => store.getState().select('2/entity/x_pivot'));
+    panel(store);
+    const kind = screen.getByLabelText('target') as HTMLSelectElement;
+    expect([...kind.options].map((o) => o.value)).toEqual([
+      'anchor',
+      'direction',
+      'position',
+      'sun',
+    ]);
+    fireEvent.change(kind, { target: { value: 'direction' } });
+    expect(text(store)).toContain('      target: {direction: ""}\n');
+    fireEvent.change(screen.getByLabelText('direction x'), { target: { value: '0' } });
+    fireEvent.change(screen.getByLabelText('direction y'), { target: { value: '1' } });
+    expect(text(store)).toContain('{direction: ""}'); // incomplete: not written
+    fireEvent.change(screen.getByLabelText('direction z'), { target: { value: '0' } });
+    expect(text(store)).toContain('      target: {direction: [0, 1, 0]}\n');
+    fireEvent.change(screen.getByLabelText('target'), { target: { value: 'sun' } });
+    expect(text(store)).toContain('      target: {sun: *sun}\n');
+  });
+
+  it('shows a shared pivot with the kind and entity of the selected holder (review #52)', () => {
+    const doc = parseDocument(
+      `- sun: &sun {dni: 1}
+- entity: {name: a, zx_pivot: &p {target: {sun: *sun}}, children: [{name: c1}]}
+- entity: {name: b, x_pivot: *p, children: [{name: c2}]}
+`,
+      PARSE_OPTIONS,
+    );
+    const sections = (id: string) =>
+      formSections('pivot', locate(doc, id)?.node, doc, id).map((s) => [
+        s.title,
+        Object.keys(s.schema),
+        getValue(s.base, 'name') && String(getValue(s.base, 'name')),
+      ]);
+    expect(sections('2/entity/x_pivot')[0]).toEqual(['x_pivot', ['ref_point'], 'b']);
+    expect(sections('1/entity/zx_pivot')[0]).toEqual(['zx_pivot', ['ref_point', 'spacing'], 'a']);
+  });
+
+  it('adds a missing target from the selector', async () => {
+    const store = await open(TEXT.replace('      target: {anchor: tower.aim}\n', ''));
+    act(() => store.getState().select('2/entity/x_pivot'));
+    panel(store);
+    const kind = screen.getByLabelText('target') as HTMLSelectElement;
+    expect(kind.value).toBe('');
+    fireEvent.change(kind, { target: { value: 'anchor' } });
+    expect(text(store)).toContain(
+      '    x_pivot:\n      ref_point: [0, 0, 1]\n      target: {anchor: ""}\n',
+    );
+    fireEvent.change(screen.getByLabelText('anchor'), { target: { value: 'tower.aim' } });
+    // The new value keeps the quoting of the empty `""` it replaces.
+    expect(text(store)).toContain('      target: {anchor: "tower.aim"}\n');
+  });
+
+  it('offers a sun target only when the top-level sun has an anchor to alias', async () => {
+    const store = await open(TEXT.replace('- sun: &sun {dni: 1000}', '- sun: {dni: 1000}'));
+    act(() => store.getState().select('2/entity/x_pivot'));
+    panel(store);
+    const kind = screen.getByLabelText('target') as HTMLSelectElement;
+    expect([...kind.options].map((o) => o.value)).not.toContain('sun');
   });
 });

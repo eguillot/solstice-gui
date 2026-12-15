@@ -24,7 +24,7 @@ export const PIVOT_SCHEMAS = {
 export type PivotKind = keyof typeof PIVOT_SCHEMAS;
 
 /** `<target>`: exactly one of these. */
-const TARGET: ParamSchema = {
+export const TARGET: ParamSchema = {
   anchor: { type: 'string', spec: 'pivots' },
   direction: { type: 'real3', spec: 'pivots' },
   position: { type: 'real3', spec: 'pivots' },
