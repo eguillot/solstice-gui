@@ -72,16 +72,37 @@ npm run format      # Prettier write
 | `add-shape`       | adding or completing a shape (schema → mesher → tests → scene → form → fixture)            |
 | `yaml-roundtrip`  | any change in `src/yaml/` or `src/edit/`, or anything that writes YAML                     |
 | `verify-geometry` | checking a mesher or transform against Solstice or analytic references                     |
-| `review`          | reviewing a pull request for the owner (`PrN`, `check`)                                    |
+| `pr-review`       | reviewing someone else's pull request for the owner (`PrN`, `check`, `revérifie`)          |
 
 ## Working here
 
-- One branch and one PR per topic, body from
+- **One branch and one PR per topic.** Write the body from
   `.github/pull_request_template.md`. The owner reviews and merges: never
-  merge, push to `main` or force-push. Merge `main` into a PR branch that
-  is behind. Stacked PRs name their base and the merge order.
-- Reviews are PR comments by the owner: do the small asks and answer on
-  the PR naming the commits. A nit or an optional point does not start a
-  push on its own; it rides along with the next one.
-- The owner may write in French: answer in their language; the repository
-  (code, docs, commits, PR text) stays in English.
+  merge, never push to `main`, never force-push. If a PR branch is behind,
+  merge `main` into it. A stacked PR names its base and the merge order.
+- **"go <topic>"** (or "go" alone) asks for the next feature:
+  - take the matching item, or else the next unticked one, in
+    `docs/ROADMAP.md`;
+  - start a new branch from an up-to-date `main`;
+  - follow the _Definition of done_. Also run `npm run build:lib` when
+    `src/`, `vite.config.ts` or `scripts/` change, and
+    `CI=1 npm run e2e -- --trace off` for UI work;
+  - check UI changes on a screenshot, not only in tests;
+  - open the PR from the template, and report to the owner in their language.
+- **"PrN", "check", "revérifie" depend on whose PR it is.**
+  - On a PR you opened or are the author of, they mean: handle its review.
+  - On anyone else's PR, they mean: review it (skill `pr-review`).
+- **The owner's review.** It is a PR comment from the owner's account,
+  signed "🤖 Analysis and text: Claude. Reviewed by @eguillot.". To answer
+  it:
+  - do the small asks;
+  - turn each example the review quotes into a test;
+  - answer each numbered point on the PR, naming the commit;
+  - once every point is answered, ask the owner to check again.
+- **Optional points.** A nit or a point marked "(optional)" never starts
+  a push on its own; it goes with the next push. If it waits for another
+  PR, add it to _Carried over_ in `docs/ROADMAP.md`, naming the source PR
+  and the file. Before you touch a file, read that section, and remove an
+  entry once it lands.
+- **Language.** The owner may write in French: answer them in their
+  language. The repository (code, docs, commits, PR text) stays in English.
