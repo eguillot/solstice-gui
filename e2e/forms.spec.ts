@@ -214,3 +214,28 @@ test("edits the facet's polyclips from the form", async ({ page }) => {
   await expect(page.locator('.sg-toolbar__edited')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test('adds and removes a normal map from the material form', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Load example' }).click();
+  // The concrete material: a single matte descriptor.
+  await page
+    .locator('.sg-tree__label')
+    .filter({ hasText: /^\W*material/ })
+    .nth(1)
+    .click();
+  await page.getByRole('textbox', { name: 'path' }).fill('concrete.ppm');
+  await page.getByRole('tab', { name: 'YAML' }).click();
+  const editor = page.getByRole('textbox', { name: 'YAML source' });
+  await expect(editor).toContainText(
+    'matte: {reflectivity: 0.3, normal_map: { path: concrete.ppm }}',
+  );
+  await page.getByRole('tab', { name: 'Properties' }).click();
+  await page.getByRole('button', { name: 'Remove normal_map' }).click();
+  await expect(page.locator('.sg-toolbar__edited')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

@@ -893,3 +893,44 @@ describe('clip form', () => {
     );
   });
 });
+
+// spec: solstice-format.md#normal-map — `normal_map: {path: PATH}`, optional.
+describe('normal map form', () => {
+  const TEXT = `- sun: {dni: 1}
+- material:
+    matte:
+      reflectivity: 0.5
+- material: {mirror: {reflectivity: 1, slope_error: 0, normal_map: {path: bumps.ppm}}}
+- material: {virtual: ""}
+`;
+  const text = (store: AppStore) => store.getState().file?.yaml.text ?? '';
+
+  it('adds a normal map by typing its path, and removes it whole', async () => {
+    const store = await open(TEXT);
+    act(() => store.getState().select('1/material'));
+    panel(store);
+    expect(screen.getByText(/type a value to add one/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('path'), { target: { value: 'maps/n.ppm' } });
+    expect(text(store)).toContain(
+      '    matte:\n      reflectivity: 0.5\n      normal_map: { path: maps/n.ppm }\n',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Remove normal_map' }));
+    expect(text(store)).toBe(TEXT);
+  });
+
+  it('edits the path in place', async () => {
+    const store = await open(TEXT);
+    act(() => store.getState().select('2/material'));
+    panel(store);
+    expect(screen.getByLabelText('path')).toHaveProperty('value', 'bumps.ppm');
+    fireEvent.change(screen.getByLabelText('path'), { target: { value: 'b2.ppm' } });
+    expect(text(store)).toContain('normal_map: {path: b2.ppm}}}');
+  });
+
+  it('offers none on virtual', async () => {
+    const store = await open(TEXT);
+    act(() => store.getState().select('3/material'));
+    panel(store);
+    expect(screen.queryByLabelText('path')).toBeNull();
+  });
+});

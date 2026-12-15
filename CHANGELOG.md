@@ -26,6 +26,9 @@ release (`scripts/release-notes.sh`, skill `release`).
 - Clip form: edit a shape's polyclips (operation, `circle` parameters,
   `vertices` as an x/y table), add an `AND` or `SUB` polyclip, reorder or
   remove one; the list keeps its style (block or flow) and its comments.
+- Normal map form: add a descriptor's `normal_map` by typing its path,
+  edit it, or remove it. Diagnostics now check a normal map's content
+  (`path` required, no other key) and warn about one on a mesh shape.
 
 ### Changed
 

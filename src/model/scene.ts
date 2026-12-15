@@ -2,7 +2,7 @@ import { isMap, isSeq, YAMLMap, type Document } from 'yaml';
 import { fromTransform, IDENTITY, type Mat34, type Vec3 } from '../geometry/transform';
 import { readAnchors } from '../schema/anchor';
 import { entityName, readEntity } from '../schema/entity';
-import { readMaterial } from '../schema/material';
+import { hasNormalMap, readMaterial } from '../schema/material';
 import { readAtmosphere, readMedium } from '../schema/medium';
 import { asMap, readParams, readSpectrumList, type ParamValues } from '../schema/params';
 import { isSupportedShape, readShapeParams, type SupportedShape } from '../schema/shapes';
@@ -15,6 +15,15 @@ import { integerOf } from '../yaml/numbers';
 import type { Polyclip } from '../geometry/clip/polyclip';
 import type { Diagnostic } from '../yaml/types';
 import { MATERIAL_KEYS, SHAPE_KEYS } from './outline';
+
+/** Shapes a normal map is defined on (spec: solstice-format.md#normal-map). */
+const QUADRICS: readonly string[] = [
+  'hemisphere',
+  'hyperbol',
+  'parabol',
+  'plane',
+  'parabolic-cylinder',
+];
 
 /**
  * Renderable view of a Solstice document: the instantiated entity tree
@@ -452,6 +461,18 @@ class SceneBuilder {
       this.diagnostics.push(
         ...readMaterial(this.doc, material, `${entityName} material`, this.checkedMaterials),
       );
+      // spec: solstice-format.md#normal-map — mapped in the quadrics' {X, Y}
+      // plane; undefined on a mesh shape: a warning, Solstice accepts it.
+      if (!QUADRICS.includes(shape) && hasNormalMap(this.doc, material)) {
+        const d: Diagnostic = {
+          severity: 'warning',
+          message: `${entityName} ${shape}: a normal map is only defined on quadric shapes (${QUADRICS.join(', ')})`,
+          spec: 'normal-map',
+        };
+        const range = nodeRange(material);
+        if (range) d.range = range;
+        this.diagnostics.push(d);
+      }
     }
     const [front, back] = this.materialKinds(material);
     const out: SceneObject = {

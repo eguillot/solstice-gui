@@ -6,7 +6,13 @@ import { deref, getText, getValue, keysOf, scalarText } from '../yaml/nodes';
 import { ANCHOR } from './anchor';
 import { ENTITY } from './entity';
 import { PIVOT_SCHEMAS, TARGET, type PivotKind } from './pivot';
-import { carriedKeys, emptyDescriptor, isMaterialKind, MATERIAL_SCHEMAS } from './material';
+import {
+  carriedKeys,
+  emptyDescriptor,
+  isMaterialKind,
+  MATERIAL_SCHEMAS,
+  NORMAL_MAP_PARAMS,
+} from './material';
 import type { ParamSchema } from './params';
 import { FOCALS, isSupportedShape, SHAPE_SCHEMAS } from './shapes';
 import { ATMOSPHERE, MEDIUM } from './medium';
@@ -35,6 +41,11 @@ export interface FormSection {
   taken?: Readonly<Record<string, readonly string[]>>;
   /** Pivot target identifiers (`anchor: a.b.c`) that mention `name`, for a `name` field. */
   references?: (name: string) => string[];
+  /**
+   * An optional structured key the section stands for (e.g. a `normal_map`):
+   * its path under `base`. Absent, typing a field adds it; present, it can go.
+   */
+  optional?: string[];
   /** The shape's polyclip list (spec: #clip): its path under `base`, and whether it is required. */
   clip?: { path: string[]; required: boolean };
 }
@@ -103,6 +114,18 @@ function materialSections(
         empty: emptyDescriptor,
       },
     });
+    // spec: solstice-format.md#normal-map — on every descriptor but `virtual`.
+    if (kind !== 'virtual') {
+      const image = [...path, kind, 'normal_map'];
+      out.push({
+        title: side ? `${side}: normal_map` : 'normal_map',
+        spec: 'normal-map',
+        base,
+        prefix: image,
+        schema: NORMAL_MAP_PARAMS,
+        optional: image,
+      });
+    }
   }
   return out;
 }

@@ -318,6 +318,8 @@ tangent space, default `{0,0,1}`. Allowed on **every descriptor except
 `hyperbol`, `parabol`, `plane`, `parabolic-cylinder` (mapped in {X,Y});
 undefined behaviour on mesh shapes → tool warning, not error. Relative path
 resolution: same as [stl](#stl). [MAN5 Normal map]
+The value is a mapping whose only key is `path`, required: anything else
+is an error (`parse_image`, [PARSER] `solparser_image.c`).
 
 ### Medium
 ```
