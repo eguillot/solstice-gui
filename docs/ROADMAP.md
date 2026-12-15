@@ -158,7 +158,8 @@ See [`EMBEDDING.md`](EMBEDDING.md).
 ## Carried over
 
 Optional review points waiting for the next change to a file. Each names
-its source PR. Remove an entry when it lands (AGENTS.md, Working here).
+its source PR. Remove an entry when it lands (skill `pr-author`,
+_Optional points_).
 
 - `src/edit/structure.ts` (#34): the anchor refusal message should drop
   "used elsewhere".
