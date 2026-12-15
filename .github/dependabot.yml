@@ -1,8 +1,23 @@
 # Keeps the SHA-pinned actions in .github/workflows current. Dependabot
 # updates the SHA and its "# vX.Y.Z" comment together.
+#
+# At most two PRs a month instead of one per action:
+# - minor and patch updates together: they should not break, and CI checks
+#   them (except deploy.yml, checked by the Pages deploy after the merge);
+# - major updates together in a second PR, to be read for their breaking
+#   changes before merging; it cannot hold the minor and patch ones back.
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: monthly
+    groups:
+      actions:
+        patterns: ['*']
+        update-types: [minor, patch]
+      actions-major:
+        patterns: ['*']
+        update-types: [major]
+    commit-message:
+      prefix: ci
