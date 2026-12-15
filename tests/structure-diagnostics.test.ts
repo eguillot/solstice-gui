@@ -46,6 +46,12 @@ describe('top level (spec: solstice-format.md#top-level)', () => {
     ).toEqual([msg]);
   });
 
+  it('reports an empty document', () => {
+    for (const text of ['', '# only a comment\n']) {
+      expect(errors(text)).toEqual(['the document is empty (a scene needs at least a `sun`)']);
+    }
+  });
+
   it('ignores items broken by a YAML syntax error', () => {
     expect(errors(readFixture('invalid-syntax.yaml'))).toEqual([]);
   });
@@ -122,12 +128,7 @@ describe('pivots (spec: solstice-format.md#pivots)', () => {
   const pivot = (kind: string, body: string) => scene(`- entity: {name: p, ${kind}: ${body}}\n`);
 
   it('accepts each target kind', () => {
-    for (const t of [
-      '{anchor: a.b}',
-      '{direction: [0, 0, 1]}',
-      '{position: [1, 2, 3]}',
-      '{sun: {dni: 1}}',
-    ]) {
+    for (const t of ['{anchor: a.b}', '{direction: [0, 0, 1]}', '{position: [1, 2, 3]}']) {
       expect(pivot('zx_pivot', `{target: ${t}, spacing: 0.1, ref_point: [0, 0, 1]}`), t).toEqual(
         [],
       );
@@ -160,13 +161,35 @@ describe('pivots (spec: solstice-format.md#pivots)', () => {
     ]);
   });
 
-  it('checks an inline sun target, not an alias to the sun', () => {
-    expect(pivot('x_pivot', '{target: {sun: {dni: 0}}}')).toEqual([
-      'sun: `dni` = 0 is out of ]0, INF)',
-    ]);
+  // `parse_sun`: a sun target must be the top-level sun's node (an alias to it).
+  const SECOND =
+    'a sun is already defined (exactly one sun: a pivot `sun` target must be an alias to it)';
+
+  it('accepts an alias to the top-level sun as a sun target', () => {
     expect(
       errors('- sun: &s {dni: 1}\n- entity: {name: p, x_pivot: {target: {sun: *s}}}\n'),
     ).toEqual([]);
+  });
+
+  it('reports an inline sun target next to the top-level sun as a second sun', () => {
+    expect(pivot('x_pivot', '{target: {sun: {dni: 2}}}')).toEqual([SECOND]);
+    // The parser dereferences the alias to a list: another node, another "sun".
+    expect(
+      scene(
+        '- spectrum: &x [{wavelength: 1, data: 1}]\n- entity: {name: p, x_pivot: {target: {sun: *x}}}\n',
+      ),
+    ).toEqual([SECOND]);
+  });
+
+  it('takes an inline sun target as the sun when there is no other, and checks it', () => {
+    expect(errors('- entity: {name: p, x_pivot: {target: {sun: {dni: 1}}}}\n')).toEqual([]);
+    expect(errors('- entity: {name: p, x_pivot: {target: {sun: {dni: 0}}}}\n')).toEqual([
+      'sun: `dni` = 0 is out of ]0, INF)',
+    ]);
+  });
+
+  it('ignores the sun targets of an unused template (Solstice does not read it)', () => {
+    expect(scene('- template: &t {name: t, x_pivot: {target: {sun: {dni: 1}}}}\n')).toEqual([]);
   });
 });
 
@@ -215,7 +238,6 @@ describe('invalid-spec fixture', () => {
   it('reports each tagged problem, E1 to E8', () => {
     expect(errors(readFixture('invalid-spec.yaml'))).toEqual([
       'material &m matte: `reflectivity` = 1.5 is out of [0, 1]', // E2
-      'no sun definition (exactly one `sun` is required)', // E1
       'entity bad.name: invalid character `.` in the name `bad.name`', // E3
       'bad.name: cylinder: `height` = 0 is out of ]0, INF)', // E4
       'bad.name: cylinder: `slices` = 2 is out of [4, 4096]', // E4
@@ -223,6 +245,7 @@ describe('invalid-spec fixture', () => {
       'entity inner: a pivot cannot be the child of another pivot', // E6
       'entity self: the name `self` is reserved', // E7
       'self: parabol: missing required parameter `clip`', // E8
+      'no sun definition (exactly one `sun` is required)', // E1
     ]);
   });
 });

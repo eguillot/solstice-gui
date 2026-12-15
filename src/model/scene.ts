@@ -1,4 +1,4 @@
-import { isMap, isSeq, type Document, type YAMLMap } from 'yaml';
+import { isMap, isSeq, YAMLMap, type Document } from 'yaml';
 import { fromTransform, IDENTITY, type Mat34, type Vec3 } from '../geometry/transform';
 import { readAnchors } from '../schema/anchor';
 import { entityName, readEntity } from '../schema/entity';
@@ -77,6 +77,13 @@ class SceneBuilder {
   private readonly reportedAnchors = new Set<unknown>();
   /** Materials, descriptors and media already validated: aliases share them. */
   private readonly checkedMaterials = new Set<unknown>();
+  /**
+   * Sun nodes the parser reads: top-level `sun` values and pivot `sun`
+   * targets of read entities (with the node to report on).
+   */
+  private readonly suns: { node: unknown; at: unknown }[] = [];
+  /** Walking an unused template: Solstice reads none of it. */
+  private unused = false;
   /** Objects already validated: shared geometries are reported once. */
   private readonly checkedObjects = new Set<unknown>();
 
@@ -97,6 +104,14 @@ class SceneBuilder {
         if (e) roots.push(e);
       });
       this.unusedTemplates(root.items);
+      this.checkSuns();
+    } else if ((root === null || root === undefined) && this.doc.errors.length === 0) {
+      // spec: solstice-format.md#top-level — a scene needs at least its sun.
+      this.diagnostics.push({
+        severity: 'error',
+        message: 'the document is empty (a scene needs at least a `sun`)',
+        spec: 'top-level',
+      });
     } else if (root !== null && root !== undefined) {
       // spec: solstice-format.md#top-level — the document is a list of items.
       this.error(
@@ -131,6 +146,7 @@ class SceneBuilder {
   private unusedTemplates(items: readonly unknown[]): void {
     const usage = aliasUsage(this.doc);
     const pivots = this.pivots;
+    this.unused = true;
     items.forEach((item, i) => {
       if (!isMap(item) || item.items.length !== 1) return;
       const value = getValue(item, 'template');
@@ -145,6 +161,7 @@ class SceneBuilder {
         d.message = `unused template (Solstice does not read it): ${d.message}`;
       }
     });
+    this.unused = false;
     this.pivots = pivots;
   }
 
@@ -166,6 +183,34 @@ class SceneBuilder {
         d.message = `unused spectrum (Solstice does not read it): ${d.message}`;
       }
       this.diagnostics.push(d);
+    }
+  }
+
+  /**
+   * spec: solstice-format.md#top-level, #pivots — exactly one sun. A pivot's
+   * `sun` target is parsed as a sun (`parse_sun`): it must be the very node
+   * of the top-level sun, i.e. an alias to it; any other node is a second
+   * sun. An inline target with no top-level sun is that sun.
+   */
+  private checkSuns(): void {
+    const distinct = new Map<unknown, unknown>();
+    for (const s of this.suns) if (!distinct.has(s.node)) distinct.set(s.node, s.at);
+    const ordered = [...distinct].sort(
+      ([a], [b]) => (nodeRange(a)?.[0] ?? 0) - (nodeRange(b)?.[0] ?? 0),
+    );
+    if (ordered.length === 0) {
+      this.diagnostics.push({
+        severity: 'error',
+        message: 'no sun definition (exactly one `sun` is required)',
+        spec: 'top-level',
+      });
+    }
+    for (const [, at] of ordered.slice(1)) {
+      this.error(
+        'a sun is already defined (exactly one sun: a pivot `sun` target must be an alias to it)',
+        at,
+        'top-level',
+      );
     }
   }
 
@@ -235,10 +280,8 @@ class SceneBuilder {
       }
       const sun = getValue(item, 'sun');
       if (sun !== undefined) {
-        if (++suns > 1) {
-          this.error('a sun is already defined (exactly one `sun` is allowed)', item, 'top-level');
-        }
-        if (suns === 1) this.diagnostics.push(...readSun(this.doc, sun));
+        if (++suns === 1) this.diagnostics.push(...readSun(this.doc, sun));
+        this.suns.push({ node: deref(this.doc, sun).node ?? sun, at: item });
       }
       const material = getValue(item, 'material');
       if (material !== undefined) {
@@ -253,13 +296,6 @@ class SceneBuilder {
         );
       }
     });
-    if (suns === 0) {
-      this.diagnostics.push({
-        severity: 'error',
-        message: 'no sun definition (exactly one `sun` is required)',
-        spec: 'top-level',
-      });
-    }
   }
 
   private error(message: string, node: unknown, spec: string): void {
@@ -310,6 +346,11 @@ class SceneBuilder {
         out.pivot = pivot;
         this.pivots++;
         this.diagnostics.push(...readPivot(this.doc, pivot, value, `entity ${name}`));
+        const target = deref(this.doc, getValue(asMapOrEmpty(this.doc, value), 'target')).node;
+        const sun = isMap(target) ? getValue(target, 'sun') : undefined;
+        if (sun !== undefined && !this.unused) {
+          this.suns.push({ node: deref(this.doc, sun).node ?? sun, at: sun });
+        }
         // TODO(verify): Q8 — only a direct child of a pivot is reported.
         if (parentPivot) {
           this.error(
@@ -461,6 +502,12 @@ class SceneBuilder {
     const k = kindOf(node);
     return [k, k];
   }
+}
+
+/** The mapping a value stands for, or an empty one. */
+function asMapOrEmpty(doc: Document, raw: unknown): YAMLMap {
+  const { node } = deref(doc, raw);
+  return isMap(node) ? node : new YAMLMap();
 }
 
 /** spec: solstice-format.md#top-level */
