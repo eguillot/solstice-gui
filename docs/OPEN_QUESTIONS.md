@@ -25,12 +25,6 @@ validation). Is the intended use "the image focal point of a hyperbol defined
 in the same entity"? Confirm with the beam-down example (`yaml/beam_down.yaml`
 upstream).
 
-### Q8 — Pivot nesting rule
-"A pivot cannot be the child of another pivot": direct child only, or any
-descendant? Check `solparser.c` / [ANIM]. The tool reports a pivot whose
-parent entity holds a pivot (true under both readings) and nothing deeper
-(`model/scene.ts`, `TODO(verify): Q8`).
-
 ### Q10 — STL binary support
 [MAN5] says ASCII. Does Star-STL also accept binary? The viewer can load both
 anyway; the validator should warn on binary if Solstice rejects it.
@@ -42,15 +36,6 @@ read only the first document? The tool loads the first document and warns.
 ### Q12 — YAML merge keys and tags
 Does Solstice resolve `<<:` merge keys or explicit tags (`!!float`)? libyaml
 does not implement merge keys; likely rejected as an unknown key.
-
-### Q16 — Empty spectrum list
-`spectrum: []` (or an `<mtl-data>` written `[]`) passes the parser:
-`parse_spectrum` (`solparser_spectrum.c`) has no minimum count. Then
-`solstice_spectrum.c` / `solstice_sun.c` call `ssol_spectrum_setup(…, nwlens
-= 0, …)`: does Star-Sol reject 0 wavelengths, or crash? Check
-`ssol_spectrum.c` upstream, or run Solstice on a scene with `spectrum: []`.
-Meanwhile the tool warns on an empty list (`readSpectrumList`,
-`TODO(verify): Q16`) and its form keeps at least one point (review #37).
 
 ## To report upstream (Méso-Star)
 
@@ -79,6 +64,12 @@ diverges where noted in [format: divergences](solstice-format.md#divergences-bet
   unchecked, so release builds read `data` uninitialised (undefined
   behaviour), while debug builds stop on `ASSERT(radius > 0)`. The tool
   reports an error in that case.
+- **D15 — pivot nesting check defeated by build order**: [ANIM]
+  `sanim_node_add_child` refuses a pivot under any pivot ancestor
+  (`is_after_pivot`), but Solstice attaches each subtree before its parent is
+  attached (`solstice_entity.c` l.417-432), so a pivot two levels under a pivot
+  is accepted. Either the man page should say "direct child", or Solstice
+  should check once the tree is complete.
 
 ## Resolved
 
@@ -143,3 +134,19 @@ diverges where noted in [format: divergences](solstice-format.md#divergences-bet
   text is empty ("virtual materials can have a null scalar value only"). Only
   `virtual:` and `virtual: ""` pass; `{}`, `~` and `null` (libyaml does not
   type them) are errors, in the tool too (`readMaterial`).
+- **Q8 — Pivot nesting rule** — direct child only, in practice. [ANIM]
+  `solstice-anim` `073ae90`: `sanim_node_add_child` (l.891) refuses a pivot
+  child when `is_after_pivot(father)`, which walks every ancestor (l.48-55),
+  so the library's intent is "any descendant". But `create_node`
+  (`solstice` `bad949d`, `solstice_entity.c`) creates the pivot node first
+  (l.329) and attaches each child's subtree only once it is built
+  (l.417-432): a pivot sees only its direct parent, and a subtree root that
+  is not a pivot passes. See [format: D15](solstice-format.md#divergences-between-man5-and-the-code).
+  Tests: `tests/structure-diagnostics.test.ts`.
+- **Q16 — Empty spectrum list** — an error. The parser accepts `[]`, but
+  every parsed spectrum goes through `solstice_create_scaled_ssol_spectrum`
+  (`solstice` `bad949d`, `solstice_spectrum.c` l.73), and
+  `ssol_spectrum_setup` starts with
+  `if(!spectrum || !nwlens || !get) { res = RES_BAD_ARG; … }`
+  (`solstice-solver` `fb1b04c`, `ssol_spectrum.c` l.179). Test:
+  `tests/contents-diagnostics.test.ts`.

@@ -109,11 +109,18 @@ describe('entities (spec: solstice-format.md#entity)', () => {
     expect(scene('- entity: {name: a, children: [{name: a}]}\n')).toEqual([]);
   });
 
-  it('forbids a pivot directly under a pivot (Q8)', () => {
+  it('forbids a pivot directly under a pivot (D15)', () => {
     const p = 'x_pivot: {target: {direction: [0, 0, 1]}}';
     expect(scene(`- entity: {name: a, ${p}, children: [{name: b, ${p}}]}\n`)).toEqual([
       'entity b: a pivot cannot be the child of another pivot',
     ]);
+  });
+
+  it('accepts a pivot deeper under a pivot, as Solstice does (D15)', () => {
+    const p = 'x_pivot: {target: {direction: [0, 0, 1]}}';
+    expect(
+      scene(`- entity: {name: a, ${p}, children: [{name: m, children: [{name: c, ${p}}]}]}\n`),
+    ).toEqual([]);
   });
 
   it('expects mappings and lists where the grammar has them', () => {
