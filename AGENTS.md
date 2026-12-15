@@ -72,3 +72,16 @@ npm run format      # Prettier write
 | `add-shape`       | adding or completing a shape (schema → mesher → tests → scene → form → fixture)            |
 | `yaml-roundtrip`  | any change in `src/yaml/` or `src/edit/`, or anything that writes YAML                     |
 | `verify-geometry` | checking a mesher or transform against Solstice or analytic references                     |
+| `review`          | reviewing a pull request for the owner (`PrN`, `check`)                                    |
+
+## Working here
+
+- One branch and one PR per topic, body from
+  `.github/pull_request_template.md`. The owner reviews and merges: never
+  merge, push to `main` or force-push. Merge `main` into a PR branch that
+  is behind. Stacked PRs name their base and the merge order.
+- Reviews are PR comments by the owner: do the small asks and answer on
+  the PR naming the commits. A nit or an optional point does not start a
+  push on its own; it rides along with the next one.
+- The owner may write in French: answer in their language; the repository
+  (code, docs, commits, PR text) stays in English.
