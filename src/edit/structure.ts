@@ -250,6 +250,13 @@ function sideDescriptor(map: YAMLMap, side: string): { inner: YAMLMap; pair: Pai
   return { inner, pair: pairs[0] };
 }
 
+/** JSON replacer writing mappings with sorted keys, so that key order does not count. */
+function sortedKeys(_: string, value: unknown): unknown {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
+  const entries = Object.entries(value as Record<string, unknown>);
+  return Object.fromEntries(entries.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+}
+
 /** Whether the material at `path` is single- or double-sided. */
 export function readSides(base: YAMLMap, path: readonly string[], shared?: Document): Sides {
   const s = readMap(base, path, shared);
@@ -257,10 +264,12 @@ export function readSides(base: YAMLMap, path: readonly string[], shared?: Docum
   const keys = s.map.items.filter(isPair).map((p) => (isScalar(p.key) ? String(p.key.value) : ''));
   const present = (['front', 'back'] as const).filter((k) => keys.includes(k));
   if (present.length === 0) return keys.length === 1 ? { kind: 'single' } : { kind: 'other' };
-  // Compared as data, for the choice offered only: nothing is written from it.
+  // Another key next to the sides is an error already: left to the YAML tab (review #50).
+  if (keys.some((k) => k !== 'front' && k !== 'back')) return { kind: 'other' };
+  // Compared as data, key order aside, for the choice offered only: nothing is written from it.
   const data = present.map((side) => {
     const value = getValue(s.map, side);
-    return isMap(value) ? JSON.stringify(value.toJSON()) : undefined;
+    return isMap(value) ? JSON.stringify(value.toJSON(), sortedKeys) : undefined;
   });
   const same = present.length === 2 && data[0] !== undefined && data[0] === data[1];
   return { kind: 'double', same, present: [...present] };
@@ -299,9 +308,10 @@ export function toDoubleSided(
 
 /**
  * Patches making the double-sided material at `path` single-sided with the
- * descriptor of `keep`; the other side goes. Refused when the side that
+ * descriptor of `keep`; the other side goes. Refused when a pair that
  * goes declares an anchor, or when the kept side is an alias or carries one
- * on its own mapping.
+ * on its own mapping. A comment on the kept side's key line (`front: # …`)
+ * goes with that line; Undo restores it.
  */
 export function toSingleSided(
   text: string,
@@ -314,10 +324,12 @@ export function toSingleSided(
   if (!map) throw new Error('not a mapping');
   const { inner, pair } = sideDescriptor(map, keep);
   if (inner.anchor) throw new Error(`\`${keep}\` declares the anchor &${inner.anchor}`);
-  const other = keep === 'front' ? 'back' : 'front';
-  const dropped = pairOf(map, other);
-  if (dropped) checkNoAnchor(dropped.value, other);
   const pairs = map.items.filter(isPair);
+  // Every pair but the kept side goes: the other side, and any stray key (review #50).
+  for (const p of pairs) {
+    const key = isScalar(p.key) ? String(p.key.value) : '';
+    if (key !== keep) checkNoAnchor(p.value, key);
+  }
   const first = pairs[0];
   const last = pairs[pairs.length - 1];
   if (!first || !last) return [];

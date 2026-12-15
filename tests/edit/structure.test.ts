@@ -183,6 +183,15 @@ describe('material sides', () => {
     expect(
       readSides(base('- material: {front: {virtual: ""}, back: {virtual: ""}}\n'), []),
     ).toEqual({ kind: 'double', same: true, present: ['front', 'back'] });
+    // Key order does not count (review #50).
+    expect(
+      readSides(
+        base(
+          '- material: {front: {mirror: {reflectivity: 1, slope_error: 0}}, back: {mirror: {slope_error: 0, reflectivity: 1}}}\n',
+        ),
+        [],
+      ),
+    ).toEqual({ kind: 'double', same: true, present: ['front', 'back'] });
     expect(
       readSides(base('- material: {front: {virtual: ""}, back: {matte: {reflectivity: 1}}}\n'), [])
         .kind === 'double',
@@ -245,5 +254,9 @@ describe('material sides', () => {
     expect(() => toSingleSided(alias, base(alias), [], 'front')).toThrow('*f');
     const side = '- material: {front: &f {virtual: ""}, back: {virtual: ""}}\n';
     expect(() => toSingleSided(side, base(side), [], 'front')).toThrow('&f');
+    // A key other than the sides goes too: its anchor is checked (review #50).
+    const stray = '- material: {front: {virtual: ""}, back: {virtual: ""}, x: &a 1}\n- y: *a\n';
+    expect(() => toSingleSided(stray, base(stray), [], 'front')).toThrow('&a');
+    expect(readSides(base(stray), [])).toEqual({ kind: 'other' });
   });
 });
