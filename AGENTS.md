@@ -45,7 +45,7 @@ npm run format      # Prettier write
 6. TypeScript strict; no `any` without a justifying comment.
 7. Coordinates are Solstice's: right-handed, **Z up**.
 8. Tick the matching box in `docs/ROADMAP.md` when a feature lands.
-9. Conventional Commits (`feat:`, `fix:`, `docs:`, `test:`, `chore:`, `refactor:`).
+9. Conventional Commits (`feat:`, `fix:`, `docs:`, `test:`, `chore:`, `refactor:`, `ci:`).
 10. Never commit user scenes: put them in `local/` (git-ignored).
 
 ## Definition of done
