@@ -27,11 +27,28 @@ describe('spectrum data lists (spec: solstice-format.md#spectrum)', () => {
       'sun spectrum[0]: missing required parameter `data`',
     ]);
     expect(errors('- sun: {dni: 1, spectrum: [{wavelength: -1, data: 1}]}\n')).toEqual([
-      'sun spectrum[0]: `wavelength` = -1 is out of [0, INF)',
+      'sun spectrum[0]: `wavelength` = -1 is out of ]0, INF)',
     ]);
     expect(errors('- sun: {dni: 1, spectrum: [{wavelength: 1, data: 1, unit: nm}]}\n')).toEqual([
       'sun spectrum[0]: unknown parameter `unit`',
     ]);
+  });
+
+  it('needs a wavelength in ]0, INF) (D14: the man page says [0, INF))', () => {
+    expect(errors('- sun: {dni: 1, spectrum: [{wavelength: 0, data: 1}]}\n')).toEqual([
+      'sun spectrum[0]: `wavelength` = 0 is out of ]0, INF)',
+    ]);
+  });
+
+  it('takes the items in any order, but each wavelength once', () => {
+    expect(
+      errors('- sun: {dni: 1, spectrum: [{wavelength: 2, data: 1}, {wavelength: 1, data: 1}]}\n'),
+    ).toEqual([]);
+    expect(
+      errors(
+        '- sun: {dni: 1, spectrum: [{wavelength: 1, data: 1}, {wavelength: 2, data: 1}, {wavelength: 1.0, data: 2}]}\n',
+      ),
+    ).toEqual(['sun spectrum[2]: duplicated wavelength 1 (also at [0])']);
   });
 
   it('is a list of mappings', () => {

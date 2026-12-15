@@ -182,7 +182,8 @@ export function readParams(
 /** One `<spectrum-data-list>` item; `data` takes the bounds of its use. */
 function itemSchema(min?: Bound, max?: Bound): ParamSchema {
   return {
-    wavelength: { type: 'real', required: true, min: { value: 0 }, spec: 'spectrum' },
+    // D14: ]0, INF) in the parser (`nextafter(0, DBL_MAX)`), [0, INF) in the man page.
+    wavelength: { type: 'real', required: true, min: { value: 0, open: true }, spec: 'spectrum' },
     data: {
       type: 'real',
       required: true,
@@ -196,7 +197,8 @@ function itemSchema(min?: Bound, max?: Bound): ParamSchema {
 /**
  * Validate a `<spectrum-data-list>`: a list of `{wavelength, data}`, both
  * in [0, INF), `data` further bounded by its use (a reflectivity is in
- * [0, 1]). TODO(verify): whether wavelengths must increase (spec: #spectrum).
+ * [0, 1]). Any order: the parser sorts the list by wavelength, and rejects a
+ * wavelength given twice (spec: #spectrum).
  */
 export function readSpectrumList(
   doc: Document,
@@ -218,10 +220,27 @@ export function readSpectrumList(
   }
   const schema = itemSchema(min, max);
   const out: Diagnostic[] = [];
+  const seen = new Map<number, number>();
   node.items.forEach((item, i) => {
     const m = asMap(doc, item, `${context}[${i}]`, 'spectrum');
     out.push(...m.diagnostics);
-    if (m.map) out.push(...readParams(doc, m.map, schema, `${context}[${i}]`).diagnostics);
+    if (!m.map) return;
+    const r = readParams(doc, m.map, schema, `${context}[${i}]`);
+    out.push(...r.diagnostics);
+    const w = r.values.wavelength;
+    if (typeof w !== 'number') return;
+    const first = seen.get(w);
+    if (first === undefined) seen.set(w, i);
+    else {
+      const d: Diagnostic = {
+        severity: 'error',
+        message: `${context}[${i}]: duplicated wavelength ${w} (also at [${first}])`,
+        spec: 'spectrum',
+      };
+      const range = nodeRange(getValue(m.map, 'wavelength'));
+      if (range) d.range = range;
+      out.push(d);
+    }
   });
   return out;
 }

@@ -55,6 +55,10 @@ diverges where noted in [format: divergences](solstice-format.md#divergences-bet
 - **D13 — gaussian sun `std_dev` bound**: the parser enforces `]0, 90]`
   (`solparser_sun.c`, `parse_real(…, nextafter(0, 1), 90, …)`) while the man
   page documents `]0, INF)`. One of the two should change.
+- **D14 — spectrum `wavelength` bound**: the parser enforces `]0, INF)`
+  (`solparser_spectrum.c`, `parse_real(…, nextafter(0, DBL_MAX), DBL_MAX, …)`)
+  while the man page grammar says `[0, INF)`. A zero wavelength is
+  meaningless, so the man page is the likely fix.
 - **D11 — non-mapping polyclip accepted**: `parse_polyclip` returns `RES_OK`
   on its "expect a mapping" error path (`res = RES_OK; goto error;`).
 - **Hemisphere disc: ignored return code** — `build_triangulated_disk`

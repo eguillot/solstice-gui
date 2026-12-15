@@ -486,9 +486,15 @@ applied after the first reflector.
 ## Spectrum
 ```
 <spectrum>           ::= spectrum: <spectrum-data-list>
-<spectrum-data-list> ::= - {wavelength: REAL, data: REAL} [ ... ]   # both [0, INF)
+<spectrum-data-list> ::= - {wavelength: REAL, data: REAL} [ ... ]   # [MAN5]: both [0, INF)
 ```
-**TODO(verify)**: whether wavelengths must be strictly increasing.
+- `wavelength` is in **]0, INF)** in [PARSER] (`parse_real(…, nextafter(0,
+  DBL_MAX), DBL_MAX, …)` in `solparser_spectrum.c`): D14. `data` is in
+  [0, INF) for a spectrum, and takes the bounds of its use for an
+  `<mtl-data>` list (a reflectivity in [0, 1]).
+- **Any order**: the parser sorts the items by wavelength (`qsort`), then
+  rejects a wavelength given twice ("duplicated spectrum entry for the
+  wavelength %g"). [PARSER `solparser_spectrum.c`]
 
 ## Front side and winding (for the viewer)
 
@@ -525,3 +531,4 @@ counter-clockwise order appears tinted from outside.
 | D11 | Polyclip that is not a mapping | — | [PARSER] `parse_polyclip` logs an error but returns success | error |
 | D12 | Clip coordinate range | — | [SCPR] accepts up to ±2⁴⁰ | the tool clips up to ±2³³ (clipper2-ts uses JS numbers, safe to 2⁵³ once scaled by 2²⁰); beyond, it warns and does not draw |
 | D13 | Gaussian sun `std_dev` | `]0, INF)` | [PARSER] `solparser_sun.c` reads it with `parse_real(…, nextafter(0, 1), 90, …)`: `]0, 90]` | follow the parser: `]0, 90]` |
+| D14 | Spectrum `wavelength` | `[0, INF)` | [PARSER] `solparser_spectrum.c` reads it with `parse_real(…, nextafter(0, DBL_MAX), DBL_MAX, …)`: `]0, INF)` | follow the parser: `]0, INF)` |

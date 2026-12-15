@@ -48,7 +48,13 @@ Tick a box in the same PR that delivers it.
       and on objects (`front`/`back` sections), `reflectivity`,
       `slope_error`, `microfacet` (a list), `thickness`; a spectrum where a
       real may stand stays read-only; shared materials follow the alias policy
-- [ ] Forms for structured parameters: clips, spectra, media, normal maps,
+- [ ] Spectrum form (review #36): a wavelength/data table; paste from a
+      spreadsheet (tab, `;` or `,` separators, decimal comma, header row) and
+      import a CSV/TXT/DAT file, as one undo step; a read-only SVG preview
+      with the use's bounds; checks at import (bounds, wavelength > 0, no
+      duplicate, a µm/nm hint); one `- {wavelength, data}` line per point in
+      the local style; alias policy for shared spectra; copy as TSV
+- [ ] Forms for the other structured parameters: clips, media, normal maps,
       pivots, anchors, names; switching a material between single- and
       double-sided
 - [x] Switching a sun shape (or none) or a material descriptor, keeping the
