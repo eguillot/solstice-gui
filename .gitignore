@@ -32,3 +32,6 @@ Thumbs.db
 
 # Private user scenes (never committed)
 local/
+
+# Throw-away review probes (skill pr-review)
+tests/_tmp/
