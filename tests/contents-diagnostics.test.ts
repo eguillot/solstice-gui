@@ -40,11 +40,11 @@ describe('spectrum data lists (spec: solstice-format.md#spectrum)', () => {
     ]);
   });
 
-  // TODO(verify): Q16 — a warning until Star-Sol's behaviour is known.
-  it('warns on an empty list, which the parser accepts', () => {
+  // Q16: the parser accepts `[]`, ssol_spectrum_setup rejects it (RES_BAD_ARG).
+  it('rejects an empty list, which the parser accepts but Star-Sol does not', () => {
     const d = diags('- sun: {dni: 1, spectrum: []}\n');
     expect(d.map((x) => [x.severity, x.message])).toEqual([
-      ['warning', 'sun: `spectrum`: an empty spectrum (Solstice may reject 0 wavelengths)'],
+      ['error', 'sun: `spectrum`: an empty spectrum (Solstice rejects 0 wavelengths)'],
     ]);
   });
 

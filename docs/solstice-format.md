@@ -11,9 +11,9 @@ section of this file** (e.g. `spec: solstice-format.md#cylinder`).
 | **[MAN5]** | `solstice-input(5)` man page — `doc/solstice-input.5` in <https://gitlab.com/meso-star/solstice> | commit `bad949dd`, 2026-09-07 |
 | **[MAN1]** | `solstice(1)` man page — `doc/solstice.1.in`, same repository | same commit |
 | **[PARSER]** | Reference parser — `src/parser/solparser*.c`, same repository | same commit |
-| **[ANIM]** | Entity transforms and pivots — `src/sanim_node.c` in <https://gitlab.com/meso-star/solstice-anim> | `master`, 2026-12 |
+| **[ANIM]** | Entity transforms and pivots — `src/sanim_node.c` in <https://gitlab.com/meso-star/solstice-anim> | commit `073ae90`, 2026-09-07 |
 | **[S3DUT]** | Mesh generators for cuboid, cylinder, sphere — `src/s3dut_*.c` in <https://gitlab.com/meso-star/star-3dut> | `master`, 2026-12 |
-| **[SSOL]** | Quadric meshing and clipping — `src/ssol_shape.c` in <https://gitlab.com/meso-star/solstice-solver> | commit `fb1b04c`, 2026-09-07 |
+| **[SSOL]** | Quadric meshing and clipping — `src/ssol_shape.c`; spectra — `src/ssol_spectrum.c` in <https://gitlab.com/meso-star/solstice-solver> | commit `fb1b04c`, 2026-09-07 |
 | **[SCPR]** | Polygon clipping of meshes (wraps Clipper2) — `src/scpr_mesh.c`, `src/scpr_device.c` in <https://gitlab.com/meso-star/star-cpr> | commit `8f201ed`, 2024-09-11 |
 | **[RSYS]** | Matrix helpers — `src/real33.h`; number parsing — `src/cstr.h` (`cstr_to_double`, `cstr_to_long`) in <https://gitlab.com/vaplv/rsys> (column-major storage) | `master`, 2026-12 |
 
@@ -352,8 +352,15 @@ Rules [MAN5 ENTITY, PARSER `solparser_entity.c`]:
 - Entity identifiers are dotted paths: `level0.level1.level2`.
 - Only entities instantiate geometry into the plant.
 - Child transforms are relative to the parent. Default transform = identity.
-- A pivot cannot be a child of another pivot. **TODO(verify)** whether this
-  means direct child only or any descendant.
+- A pivot cannot be the **direct** child of another pivot; deeper is
+  accepted (D15). [ANIM] `sanim_node_add_child` refuses a pivot child when
+  `is_after_pivot(father)` (l.891), which walks every ancestor (l.48-55).
+  But Solstice builds the tree bottom-up: `create_node` creates the pivot
+  node first (`solstice_entity.c` l.329), then builds each child's subtree
+  and attaches it (l.417-432). When a pivot is attached, only its direct
+  parent is linked, so only that parent is seen. When the subtree is later
+  attached under a pivot, its root is not a pivot, so the check does not
+  fire.
 
 ### Template
 A top-level entity that does not exist in the plant. It is instantiated by
@@ -495,11 +502,15 @@ applied after the first reflector.
 - **Any order**: the parser sorts the items by wavelength (`qsort`), then
   rejects a wavelength given twice ("duplicated spectrum entry for the
   wavelength %g"). [PARSER `solparser_spectrum.c`]
-- **Empty list `[]`**: the grammar's `[ ... ]` reads "one or more", but
-  `parse_spectrum` sets no minimum count; `solstice_spectrum.c` /
-  `solstice_sun.c` then call `ssol_spectrum_setup` with 0 wavelengths, which
-  Star-Sol may reject (Q16). The tool reports an empty list as a warning, and
-  its form never writes one.
+- **Empty list `[]`**: the grammar's `[ ... ]` reads "one or more".
+  `parse_spectrum` sets no minimum count, so the parser accepts `[]`, but the
+  run fails. Every parsed spectrum (sun `spectrum`, `<mtl-data>` of a
+  material or of the atmosphere) goes through
+  `solstice_create_scaled_ssol_spectrum` (`solstice_spectrum.c` l.73), whose
+  `ssol_spectrum_setup` starts with
+  `if(!spectrum || !nwlens || !get) { res = RES_BAD_ARG; … }`
+  ([SSOL] `ssol_spectrum.c` l.179). The tool reports an empty list as an
+  error, and its form never writes one (Q16, resolved).
 
 ## Front side and winding (for the viewer)
 
@@ -537,3 +548,4 @@ counter-clockwise order appears tinted from outside.
 | D12 | Clip coordinate range | — | [SCPR] accepts up to ±2⁴⁰ | the tool clips up to ±2³³ (clipper2-ts uses JS numbers, safe to 2⁵³ once scaled by 2²⁰); beyond, it warns and does not draw |
 | D13 | Gaussian sun `std_dev` | `]0, INF)` | [PARSER] `solparser_sun.c` reads it with `parse_real(…, nextafter(0, 1), 90, …)`: `]0, 90]` | follow the parser: `]0, 90]` |
 | D14 | Spectrum `wavelength` | `[0, INF)` | [PARSER] `solparser_spectrum.c` reads it with `parse_real(…, nextafter(0, DBL_MAX), DBL_MAX, …)`: `]0, INF)` | follow the parser: `]0, INF)` |
+| D15 | Pivot under a pivot | "a pivot cannot be the child of another pivot" | [ANIM] `is_after_pivot` checks every ancestor, but Solstice builds the tree bottom-up, so only a **direct** pivot child is refused (see [Entity](#entity)) | follow Solstice: report a direct pivot child only |

@@ -319,7 +319,7 @@ class SceneBuilder {
     );
   }
 
-  /** `parentPivot`: the parent entity holds a pivot (spec: #entity, Q8). */
+  /** `parentPivot`: the parent entity holds a pivot (spec: #entity, D15). */
   private entity(raw: unknown, id: string, parentPivot: boolean): SceneEntity | undefined {
     const { node } = deref(this.doc, raw);
     if (!isMap(node)) {
@@ -351,7 +351,7 @@ class SceneBuilder {
         if (sun !== undefined && !this.unused) {
           this.suns.push({ node: deref(this.doc, sun).node ?? sun, at: sun });
         }
-        // TODO(verify): Q8 — only a direct child of a pivot is reported.
+        // Only a direct child: Solstice accepts a pivot deeper under a pivot (D15, Q8 resolved).
         if (parentPivot) {
           this.error(
             `entity ${name}: a pivot cannot be the child of another pivot`,

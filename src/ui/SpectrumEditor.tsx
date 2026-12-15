@@ -189,7 +189,7 @@ export function SpectrumEditor({ owner, section, name, spec, state, locked, poli
                   </td>
                 ))}
                 <td>
-                  {/* The last point stays: an empty list may be rejected (Q16). */}
+                  {/* The last point stays: Solstice rejects an empty list (Q16). */}
                   {!reason && rows.length > 1 && (
                     <button
                       type="button"
