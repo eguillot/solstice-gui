@@ -5,12 +5,17 @@ name: Release
 # match the version in package.json. Hosts download the archive from the
 # release; nothing goes to the npm registry.
 #
-# If the run fails before the release is created, fix on main, then move the
-# tag to the fixed commit: `git tag -d v0.1.0 && git push origin :v0.1.0`,
-# then tag and push again. Once a release is published, never move its tag:
-# hosts pin its checksum. Fix forward with a new version instead.
+# A transient failure (network, flaky e2e) needs no new commit: use "Re-run
+# failed jobs" in the Actions tab. If the run fails before the release is
+# created, fix on main, then move the tag to the fixed commit:
+# `git tag -d v0.1.0 && git push origin :v0.1.0`, then tag and push again.
+# If the release was created without both assets and nobody downloaded it,
+# delete it first: `gh release delete v0.1.0 --cleanup-tag`. Once a release
+# is published with its assets, never move its tag: hosts pin its checksum.
+# Fix forward with a new version instead.
 #
-# Third-party actions are pinned to commit SHAs: this job can write releases.
+# Every workflow pins its actions to commit SHAs (Dependabot keeps them
+# current, .github/dependabot.yml): this job can write releases.
 on:
   push:
     tags: ['v*']
