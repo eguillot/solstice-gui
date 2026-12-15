@@ -5,7 +5,7 @@ description: Cut a version of solstice-gui — move the Unreleased CHANGELOG ent
 
 # Cutting a release
 
-Versions are SemVer. While the project is 0.x, a new feature, a change to
+Versions are SemVer, `X.Y.Z` only (no pre-release). While the project is 0.x, a new feature, a change to
 the embedding API (`docs/EMBEDDING.md`) or another visible behaviour bumps
 the minor version; a fix alone bumps the patch. Hosts pin a version and
 its checksum, so say in the notes what they must change.
@@ -29,10 +29,13 @@ Tags and releases are created by the **Release** workflow
 (`.github/workflows/release.yml`, _Actions → Release → Run workflow_,
 inputs `version` and `ref`), not by hand and not by an agent session, which
 may not be allowed to push tags or edit releases. Ask the owner to run it.
-It refuses an existing tag, a `package.json` version that differs from the
-input, and a missing CHANGELOG section. It adds the archive's commit and
-SHA-256 to the notes and publishes the release only once both files are
-attached. If a run fails, the workflow header says what to clean up.
+It refuses a version other than `X.Y.Z` (no pre-release), an existing tag,
+a `package.json` version that differs from the input, and a missing
+CHANGELOG section. A `build` job with a read-only token runs the checks and
+packs the archive; a `publish` job, which installs nothing, adds the
+archive's commit and SHA-256 to the notes and publishes the release once
+both files are attached, which creates the tag. If a run fails, the
+workflow header says what to clean up.
 
 Then check the release: download both files with the snippet of
 `docs/EMBEDDING.md` ("Releases") and run `sha256sum -c`; rebuilding from

@@ -116,11 +116,13 @@ library. ✅
 A version is cut in a pull request (skill `release`): its `CHANGELOG.md`
 section and `package.json`. Once merged, the owner runs
 `.github/workflows/release.yml` from the Actions tab (_Release → Run
-workflow_, with the version and the commit) ✅. The workflow checks the
-version and its section, runs lint, typecheck, unit tests and e2e, the host
-page test included, then tags `v<version>` and publishes the GitHub release
-`v<version> — <date>`. Its notes are the CHANGELOG section, followed by the
-archive's commit and SHA-256. It attaches two files:
+workflow_, with the version and the commit) ✅. A `build` job, with a
+read-only token, checks the version (`X.Y.Z`) and its section, runs lint,
+typecheck, unit tests and e2e, the host page test included, and packs the
+archive. A `publish` job, which installs nothing, then publishes the GitHub
+release `v<version> — <date>` on that commit, which creates the tag. Its
+notes are the CHANGELOG section, followed by the archive's commit and
+SHA-256. It attaches two files:
 
 - `solstice-gui-<version>.tar.gz`: a `solstice-gui/` folder with the library
   (`dist/lib`), `LICENSE`, `THIRD_PARTY_LICENSES.txt` and `BUILD.json`
@@ -145,15 +147,13 @@ The host may commit `vendor/solstice-gui/` (builds without network, about
 tagged commit.
 
 The release is created as a draft with both files, then published, so a
-published release always has its archive. If a run fails before the tag
-(checks, build), fix on `main` if needed and run it again; for a transient
-failure (a network error, a flaky e2e), "Re-run failed jobs" keeps the
-same inputs. If it fails after the tag, delete the draft release if one is
-left and the tag (`git push origin :v<version>`), then run it again. A
-published release is never re-tagged, since hosts pin its checksum: fix
-forward with a new version. Every workflow pins its actions to commit SHAs,
-as the release job holds `contents: write`; `.github/dependabot.yml`
-proposes the bumps.
+published release always has its archive and a tag always has its release.
+If a run fails, delete the draft release if one is left, fix on `main` if
+needed and run it again; for a transient failure (a network error, a flaky
+e2e), "Re-run failed jobs" keeps the same inputs. A published release is
+never re-tagged, since hosts pin its checksum: fix forward with a new
+version. Every workflow pins its actions to commit SHAs;
+`.github/dependabot.yml` proposes the bumps.
 
 ### Assets
 The editor asks for files by path, relative to the project root, once

@@ -16,10 +16,11 @@ release (`scripts/release-notes.sh`, skill `release`).
 ### Changed
 
 - Releases are cut from the Actions tab (_Release → Run workflow_, with the
-  version and the commit) instead of by pushing a tag. The workflow runs the
-  checks, builds the archive, tags `vX.Y.Z` and publishes the release as
-  `vX.Y.Z — YYYY-MM-DD`, with this file's section as its notes. The release
-  is created as a draft and published only once both files are attached.
+  version and the commit) instead of by pushing a tag. A `build` job with a
+  read-only token runs the checks and packs the archive; a `publish` job,
+  which installs nothing, publishes the release `vX.Y.Z — YYYY-MM-DD` with
+  this file's section as its notes, once both files are attached, and so
+  creates the tag. Versions are `X.Y.Z` only.
 
 ## [0.1.0] — 2026-12-15
 
