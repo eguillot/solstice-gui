@@ -140,6 +140,19 @@ The host may commit `vendor/solstice-gui/` (builds without network, about
 2 MB per update) or fetch it at build time. Its spec links point at the
 tagged commit.
 
+A transient failure (a network error, a flaky e2e) needs no new commit:
+"Re-run failed jobs" in the Actions tab reruns the same commit. A failed run
+that created no release is rerun from a fixed commit: fix on `main`, delete
+the tag locally and on GitHub
+(`git tag -d v<version> && git push origin :v<version>`), then tag the fixed
+commit and push the tag again. If the release was created but an asset is
+missing and nobody downloaded it, delete it first
+(`gh release delete v<version> --cleanup-tag`). A release published with
+its assets is never re-tagged, since hosts pin its checksum: fix forward
+with a new version. Every workflow pins its actions to commit SHAs, as the
+release job holds `contents: write`; `.github/dependabot.yml` proposes the
+bumps.
+
 ### Assets
 The editor asks for files by path, relative to the project root, once
 `runDir` and the YAML's references are resolved (`src/io/assets.ts`):
