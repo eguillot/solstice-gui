@@ -1,6 +1,6 @@
 ---
 name: pr-author
-description: Work as the author of a feature or fix for the owner — "go <topic>" from the roadmap to an open PR, then handling the owner's review on your own PR, and optional points. Triggers on "go", "go <topic>", and on "PrN", "check", "revérifie" when the PR is yours (section Which PR is yours). On anyone else's PR, those words mean reviewing it (skill pr-review). "suite" / "quelle suite ?" is not a trigger: answer with the next roadmap item and wait for "go".
+description: Work as the author of a feature or fix for the owner — "go <topic>" from the roadmap to an open PR, then handling the owner's review on your own PR, and optional points. Triggers on "go", "go <topic>", and on "PrN", "check", "revérifie" when the PR is yours. "suite" or "quelle suite ?" is a question, not a go: answer with the next item. On anyone else's PR, those words mean reviewing it (skill pr-review).
 ---
 
 # Authoring a change
@@ -8,6 +8,11 @@ description: Work as the author of a feature or fix for the owner — "go <topic
 The rules for branches and PRs are in `AGENTS.md` (_Working here_): one
 branch and one PR per topic, the owner merges, never push to `main` or
 force-push.
+
+## "suite", "quelle suite ?"
+
+A question, not a go: name the next item of `docs/ROADMAP.md` (and what
+waits on the owner: open PRs, questions), then wait for "go".
 
 ## "go <topic>" (or "go" alone)
 
@@ -26,14 +31,11 @@ force-push.
 
 GitHub can't tell: agents push with the owner's token, so every PR's author
 is the owner. A PR is yours if you opened it, or if its head branch is your
-session's development branch. Commits you add to a PR at the owner's request
-do not make it yours: asked to check it, review it (skill `pr-review`) and
-say which commits are your own. If in doubt, ask the owner.
-
-## "suite"
-
-"suite" or "quelle suite ?" is a question, not a go: name the next roadmap
-item (and anything waiting on the owner), then wait for "go".
+session's development branch. Commits you add to another PR at the owner's
+request do not make it yours: asked to check it, review it (skill
+`pr-review`) and say which commits are your own, so that someone else
+reviews them. Any other PR is someone else's: review it. If in doubt, ask
+the owner.
 
 ## "PrN", "check", "revérifie" on your own PR
 

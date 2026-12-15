@@ -37,8 +37,8 @@ npm run format      # Prettier write
    diagnostics and the 3D scene are derived. Never export via `doc.toJS()`
    or `doc.toString()`; edits are text patches (ADR 0002).
 2. **The Solstice spec decides.** Every rule cites `docs/solstice-format.md`.
-   Never invent a field or a default. When unsure, add an entry to
-   `docs/OPEN_QUESTIONS.md` and write `TODO(verify): <question id>` in the code.
+   Never invent or relabel a field, a quantity or a default. When unsure,
+   add an entry to `docs/OPEN_QUESTIONS.md` and a `TODO(verify): <id>` in the code.
 3. **Meshers are pure**: params in, typed arrays out, no React/three scene objects.
 4. **One test per spec rule** (bounds, required fields, defaults).
 5. **No new dependency without an ADR** in `docs/decisions/`.

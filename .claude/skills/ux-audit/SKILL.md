@@ -30,7 +30,7 @@ and the publishing steps of the skill `audit`; read that skill first.
 ## Walk through the tasks
 
 Drive the app with Playwright on `npm run preview`, from a throwaway
-script outside `src/` and `tests/` (or in `tests/_tmp/`), deleted
+script outside `src/` and `tests/` (Vitest would run it there), deleted
 afterwards and never committed. Take screenshots at 1440×900 and in a
 compact layout (375×812). Use `deviceScaleFactor: 2` for those that go in
 the report. Count the steps, note each hesitation, wrong turn or unclear
