@@ -153,7 +153,8 @@ See [`EMBEDDING.md`](EMBEDDING.md).
 - [x] Host page e2e test: two instances, foreign stylesheet (`e2e/host.spec.ts`,
       library build served under a sub-path)
 - [x] Releases: version tag → GitHub release with the library archive and its
-      SHA-256 (`.github/workflows/release.yml`, `scripts/pack-lib.sh`)
+      SHA-256 (`.github/workflows/release.yml`, `scripts/pack-lib.sh`); cut
+      from the Actions tab, notes from `CHANGELOG.md` (skill `release`)
 
 ## Carried over
 

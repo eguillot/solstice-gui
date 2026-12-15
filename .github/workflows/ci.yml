@@ -23,6 +23,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
+      # The CHANGELOG has a section for package.json's version (skill `release`).
+      - run: scripts/release-notes.sh "$(node -p "require('./package.json').version")" > /dev/null
       - run: npm run typecheck
       - run: npm test
       - run: npm run build

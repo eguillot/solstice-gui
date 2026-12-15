@@ -51,9 +51,8 @@ npm run format      # Prettier write
 ## Definition of done
 
 - `npm run lint && npm run typecheck && npm test && npm run build` all green.
-- Docs updated (spec section, architecture, roadmap box, open questions).
-- New feature → a fixture or example exercising it.
-- Round-trip test still passes for every fixture.
+- Docs updated (spec section, architecture, roadmap box, open questions, `CHANGELOG.md`).
+- New feature → a fixture or example; the round trip passes for every fixture.
 
 ## Skills (`.claude/skills/`)
 
@@ -67,6 +66,7 @@ npm run format      # Prettier write
 | `pr-review`       | reviewing someone else's pull request for the owner (`PrN`, `check`, `revérifie`)          |
 | `audit`           | auditing code, spec fidelity, docs and state of the work                                   |
 | `ux-audit`        | auditing ergonomics, vocabulary, consistency and user documentation                        |
+| `release`         | cutting a version: CHANGELOG section, `package.json`, the Release workflow                 |
 
 ## Working here
 
