@@ -140,6 +140,13 @@ The host may commit `vendor/solstice-gui/` (builds without network, about
 2 MB per update) or fetch it at build time. Its spec links point at the
 tagged commit.
 
+A failed run that created no release is rerun from a fixed commit: fix on
+`main`, delete the tag locally and on GitHub
+(`git tag -d v<version> && git push origin :v<version>`), then tag the fixed
+commit and push the tag again. A published release is never re-tagged, since
+hosts pin its checksum: fix forward with a new version. The release job pins
+its actions to commit SHAs, because it holds `contents: write`.
+
 ### Assets
 The editor asks for files by path, relative to the project root, once
 `runDir` and the YAML's references are resolved (`src/io/assets.ts`):
