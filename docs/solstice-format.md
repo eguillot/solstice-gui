@@ -417,9 +417,14 @@ click on a surface selects an anchor behind it when the ray crosses one.
   the reflecting normal is local **+Y**. [MAN5 Pivot]
 - `ref_point` is expressed in the frame of the pivot's children.
 - `position` and `direction` are in **world** coordinates.
-- `sun` target: the value is a full sun descriptor, in practice an alias to
-  the top-level sun: `target: {sun: *sun}` (the parser re-parses it; there is
-  only one sun per file). [PARSER `solparser_pivot.c`, `test_ko_0.yaml`]
+- `sun` target: `parse_target` calls `parse_sun` on the value, which accepts
+  only the node already registered as the sun ("a sun is already defined"
+  otherwise). So it must be an alias to the top-level sun:
+  `target: {sun: *sun}`. An inline sun descriptor next to a top-level sun is a
+  second sun; with no top-level sun, it *is* the sun (no "no sun definition").
+  The tool counts the suns that way: distinct nodes among top-level `sun`
+  values and the `sun` targets of read entities (not of unused templates).
+  [PARSER `solparser_pivot.c`, `solparser_sun.c`, `test_ko_0.yaml`]
 - Code: `pivot = Rx(angleX)·[0, spacing, 0]` composed with `Rz(angleZ)` on the
   left, i.e. `Pzx = Rz · Tspacing·Rx`. [ANIM `get_ZXpivot_transform`]
 

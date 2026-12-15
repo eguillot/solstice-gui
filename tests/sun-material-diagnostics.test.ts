@@ -26,8 +26,8 @@ describe('sun diagnostics (spec: solstice-format.md#sun)', () => {
       'no sun definition (exactly one `sun` is required)',
     ]);
     expect(errors(`${SUN}${SUN}${SUN}`)).toEqual([
-      'a sun is already defined (exactly one `sun` is allowed)',
-      'a sun is already defined (exactly one `sun` is allowed)',
+      'a sun is already defined (exactly one sun: a pivot `sun` target must be an alias to it)',
+      'a sun is already defined (exactly one sun: a pivot `sun` target must be an alias to it)',
     ]);
   });
 
