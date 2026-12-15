@@ -48,7 +48,13 @@ Tick a box in the same PR that delivers it.
       and on objects (`front`/`back` sections), `reflectivity`,
       `slope_error`, `microfacet` (a list), `thickness`; a spectrum where a
       real may stand stays read-only; shared materials follow the alias policy
-- [ ] Forms for structured parameters: clips, spectra, media, normal maps,
+- [ ] Spectrum form (review #36): a wavelength/data table; paste from a
+      spreadsheet (tab, `;` or `,` separators, decimal comma, header row) and
+      import a CSV/TXT/DAT file, as one undo step; a read-only SVG preview
+      with the use's bounds; checks at import (bounds, wavelength > 0, no
+      duplicate, a µm/nm hint); one `- {wavelength, data}` line per point in
+      the local style; alias policy for shared spectra; copy as TSV
+- [ ] Forms for the other structured parameters: clips, media, normal maps,
       pivots, anchors, names; switching a material between single- and
       double-sided
 - [x] Switching a sun shape (or none) or a material descriptor, keeping the
@@ -78,19 +84,22 @@ Tick a box in the same PR that delivers it.
       it, as in `children: [*tpl]`, is rewritten in block style when safe,
       otherwise the copy is refused with the reason, as it is when an alias
       inside the copy would name an anchor redefined in between)
-- [ ] Full diagnostics with source positions and spec links
+- [x] Full diagnostics with source positions and spec links
   - [x] Structure: top-level items (single key, known kind, one sun, at most
         one atmosphere); entities (keys with D4 hints, name rules, unique
         sibling names, one payload, `primary` iff geometry, pivot under a
         pivot); pivots (target, `spacing`, `ref_point`); objects (one shape,
         material, transform, no other key); top-level geometries; unused
         templates as warnings; each problem reported once
-  - [ ] Contents: spectra, media, atmosphere, `<mtl-data>` lists, anchor
-        identifiers of pivot targets
+  - [x] Contents: spectrum lists (`{wavelength, data}`, data bounded by
+        their use), `<mtl-data>` lists, media, the atmosphere, top-level
+        media and unused top-level spectra (warnings). Anchor identifiers of
+        pivot targets are resolved with the pivot solver (M4)
 
 ## M4 — Sun and pivots
 - [ ] Azimuth/elevation control (`solstice -D` convention)
 - [ ] `x_pivot` / `zx_pivot` solver for anchor, position, direction, sun targets
+      (with a diagnostic for an anchor identifier that resolves to nothing)
 - [ ] Normals, targets and reflected rays visualisation
 
 ## M5 — Comfort

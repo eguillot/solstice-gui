@@ -1,6 +1,7 @@
 import { isScalar, type Document, type YAMLMap } from 'yaml';
 import { deref, getValue, keysOf, nodeRange, scalarText } from '../yaml/nodes';
 import type { Diagnostic } from '../yaml/types';
+import { readMedium } from './medium';
 import { asMap, readParams, type ParamSchema } from './params';
 
 /**
@@ -94,7 +95,7 @@ export function readMaterial(
   const { map, diagnostics } = asMap(doc, raw, ctx, 'material');
   if (!map) return diagnostics;
   const keys = keysOf(map);
-  if (!keys.includes('front') && !keys.includes('back')) return descriptor(doc, map, ctx);
+  if (!keys.includes('front') && !keys.includes('back')) return descriptor(doc, map, ctx, seen);
   // spec: solstice-format.md#material — `<double-sided-mtl>` is `front` and `back`, both required.
   const out: Diagnostic[] = [];
   for (const key of keys) {
@@ -115,7 +116,7 @@ export function readMaterial(
     const sideCtx = d.alias ? `material *${d.alias}` : `${ctx} ${side}`;
     const m = asMap(doc, value, sideCtx, 'material');
     out.push(...m.diagnostics);
-    if (m.map) out.push(...descriptor(doc, m.map, sideCtx));
+    if (m.map) out.push(...descriptor(doc, m.map, sideCtx, seen));
   }
   return out;
 }
@@ -128,7 +129,7 @@ function error(message: string, node: unknown): Diagnostic {
 }
 
 /** A single-key mapping `<descriptor>: <params>`. */
-function descriptor(doc: Document, map: YAMLMap, ctx: string): Diagnostic[] {
+function descriptor(doc: Document, map: YAMLMap, ctx: string, seen: Set<unknown>): Diagnostic[] {
   const keys = keysOf(map);
   const kind = keys[0];
   if (kind === undefined || keys.length !== 1) {
@@ -152,5 +153,10 @@ function descriptor(doc: Document, map: YAMLMap, ctx: string): Diagnostic[] {
   }
   const { map: params, diagnostics } = asMap(doc, value, `${ctx} ${kind}`, 'material');
   if (!params) return diagnostics;
-  return readParams(doc, params, DESCRIPTOR_KEYS[kind], `${ctx} ${kind}`).diagnostics;
+  const out = readParams(doc, params, DESCRIPTOR_KEYS[kind], `${ctx} ${kind}`).diagnostics;
+  for (const side of ['medium_i', 'medium_t']) {
+    const medium = getValue(params, side);
+    if (medium !== undefined) out.push(...readMedium(doc, medium, `${ctx} ${kind} ${side}`, seen));
+  }
+  return out;
 }

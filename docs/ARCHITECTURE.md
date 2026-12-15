@@ -129,8 +129,12 @@ Phase 0: YAML syntax errors/warnings only. M3: every schema rule, each linked
 to a section of `solstice-format.md`. `model/scene.ts` collects them while it
 builds the scene: the top-level items, each instantiated entity
 (`readEntity`, `readPivot`, sibling names), its transforms, anchors and
-objects, every top-level geometry, the sun (`readSun`) and every top-level
-or object material (`readMaterial`). A template no alias refers to is
+objects, every top-level geometry, the sun (`readSun`), every top-level
+or object material (`readMaterial`) and medium (`readMedium`), and the
+atmosphere. `<mtl-data>` written as a list is read by `readParams` itself
+(`readSpectrumList`), its data taking the bounds of the parameter; a
+top-level spectrum is checked only when unused, as warnings, since its
+bounds depend on where it is used. A template no alias refers to is
 walked too, its errors turned into warnings (Solstice never parses it).
 Objects and materials shared through aliases are checked once, and the
 final list holds each diagnostic once.
