@@ -108,7 +108,8 @@ solstice-solver, rsys), never from memory:
   behaviour goes after that PR. Two PRs that tick the same
   `docs/ROADMAP.md` section conflict there.
 - **`AGENTS.md` rules**: an ADR for each new dependency, the ROADMAP box,
-  a fixture or example, Conventional Commits.
+  a `CHANGELOG.md` _Unreleased_ entry for what users or hosts see, a
+  fixture or example, Conventional Commits.
 
 ## Comment template
 

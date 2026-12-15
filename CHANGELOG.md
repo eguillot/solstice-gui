@@ -1,0 +1,71 @@
+# Changelog
+
+All notable changes to this project. Format:
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
+[SemVer](https://semver.org/). Each section is the notes of its GitHub
+release (`scripts/release-notes.sh`, skill `release`).
+
+## [Unreleased]
+
+### Added
+
+- `CHANGELOG.md`: each pull request adds its notable changes under
+  _Unreleased_; a release moves them under its version.
+- Agent skills `pr-author`, `audit` and `ux-audit` (#41), and `release`.
+
+### Changed
+
+- Releases are cut from the Actions tab (_Release → Run workflow_, with the
+  version and the commit) instead of by pushing a tag. The workflow runs the
+  checks, builds the archive, tags `vX.Y.Z` and publishes the release as
+  `vX.Y.Z — YYYY-MM-DD`, with this file's section as its notes. The release
+  is created as a draft and published only once both files are attached.
+
+## [0.1.0] — 2026-12-15
+
+First release of the library build for host pages, such as solstice-web
+(`docs/EMBEDDING.md`).
+
+### Added
+
+- Open a Solstice YAML file (picker, drag and drop, built-in examples),
+  parsed as YAML 1.1. Export is byte for byte identical when nothing was
+  edited; an edit changes only its span (text patches, ADR 0002).
+- Outline tree of the sun, atmosphere, entities, templates, geometries,
+  materials, media and spectra, with aliases flagged; a raw properties
+  panel; selection shared by the tree, the 3D view and the YAML editor.
+- 3D view (Z up), built from the model: cuboid, cylinder and sphere (ports
+  of Star-3DUT), STL files (ASCII and binary, paths resolved from a run
+  folder), plane, parabol, parabolic-cylinder, hyperbol and hemisphere
+  clipped and meshed as the solver does (ADR 0005); entity hierarchy,
+  object transforms, template instances, anchors; colours by material,
+  tinted back faces.
+- Editing:
+  - validated forms for transforms, shapes, the sun, materials and
+    spectra (table, paste from a spreadsheet, CSV import, preview);
+  - switching a sun shape or a material descriptor, removing an optional
+    key;
+  - a synchronised YAML editor (CodeMirror 6, ADR 0007) with one undo and
+    redo history;
+  - a shared alias policy: _Edit all usages_ or _Copy here_.
+- Numbers read from the scalar text as Solstice does (`strtod`, `strtol`).
+- Diagnostics with source positions and links to the spec: structure of
+  the file, entities, pivots, objects, sun, materials, spectra, media and
+  the atmosphere.
+- Phones and tablets: focus mode (text or 3D), compact overlays, touch-sized
+  controls.
+- Embedding: `mount(element, options) → handle`, one store per instance,
+  CSS scoped under `.solstice-gui` and themed through `--sg-*`, `specUrl`,
+  `guardUnsaved`, `panes`; library build (ES module, `.d.ts`, lazy 3D
+  chunk) with its spec links pinned to the build's commit.
+- Releases: a reproducible archive of the library build and its SHA-256
+  on each GitHub release (`scripts/pack-lib.sh`); every workflow pins its
+  actions to commit SHAs, kept current by Dependabot.
+- Third-party licence notices of the bundled packages.
+- GitHub Pages deployment of the standalone app after a green CI on `main`.
+- Documentation: format reference verified against the Solstice sources,
+  architecture, ADRs, open questions, roadmap, embedding guide, agent guide
+  and skills.
+
+[Unreleased]: https://github.com/eguillot/solstice-gui/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/eguillot/solstice-gui/releases/tag/v0.1.0
