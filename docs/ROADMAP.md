@@ -49,8 +49,13 @@ Tick a box in the same PR that delivers it.
       `slope_error`, `microfacet` (a list), `thickness`; a spectrum where a
       real may stand stays read-only; shared materials follow the alias policy
 - [ ] Forms for structured parameters: clips, spectra, media, normal maps,
-      pivots, anchors, names; switching a sun shape or a material descriptor;
-      removing an optional key (back to its default)
+      pivots, anchors, names; switching a material between single- and
+      double-sided
+- [x] Switching a sun shape (or none) or a material descriptor, keeping the
+      parameters both kinds define; removing an optional key (back to its
+      default). Nothing is invented: a new kind starts empty and its required
+      parameters are reported until filled in; text holding an anchor is
+      never dropped
 - [x] Validate sun and material parameters in the diagnostics: exactly one
       `sun`, its `dni`, at most one shape and its bound; one descriptor or
       `front` and `back`, each with its parameters, media and keys; a

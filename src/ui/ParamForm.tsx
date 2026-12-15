@@ -2,8 +2,9 @@ import { useState } from 'react';
 import type { Alias, Document, YAMLMap, YAMLSeq } from 'yaml';
 import { useAppStore, useAppStoreApi } from '../app/storeContext';
 import { readField, setField, type FieldState } from '../edit/params';
+import { readMap, removeKey, switchKind } from '../edit/structure';
 import { arity, checkField } from '../schema/fields';
-import type { FormSection } from '../schema/forms';
+import type { FormSection, KindChoice } from '../schema/forms';
 import type { ParamSpec } from '../schema/params';
 import { historyKey } from './keys';
 import { useSpecLink } from './spec';
@@ -52,6 +53,7 @@ function Field({ owner, section, name, spec, locked, policy }: FieldProps) {
   const n = arity(spec);
   const source = state.kind === 'value' ? state.texts : [];
   const [drafts, setDrafts] = useState<string[] | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
   const shown = Array.from({ length: n }, (_, c) => drafts?.[c] ?? source[c] ?? '');
   // Absent key: blank components take the parser's default, if constant.
   const fill = (texts: string[]) =>
@@ -87,7 +89,23 @@ function Field({ owner, section, name, spec, locked, policy }: FieldProps) {
     }
   };
 
-  const error = errors.find((e) => e !== undefined);
+  // An optional key that is set can go: Solstice then applies its default.
+  const removable =
+    !spec.required && (state.kind === 'value' || state.kind === 'invalid') && reason === undefined;
+  const remove = () => {
+    const { file } = store.getState();
+    if (!file) return;
+    setDrafts(null);
+    try {
+      const patches = removeKey(file.yaml.text, section.base, path, policy.shared);
+      if (patches.length > 0) store.getState().edit(patches, { label: `Remove ${name}` });
+      setFailure(null);
+    } catch (e) {
+      setFailure(`${e instanceof Error ? e.message : String(e)}: edit it in the YAML tab`);
+    }
+  };
+
+  const error = errors.find((e) => e !== undefined) ?? failure ?? undefined;
   return (
     <div
       className="sg-field"
@@ -156,6 +174,17 @@ function Field({ owner, section, name, spec, locked, policy }: FieldProps) {
           ))
         )}
       </div>
+      {removable && (
+        <button
+          type="button"
+          className="sg-field__reset"
+          aria-label={`Remove ${name} (use the default)`}
+          title="Remove the key: Solstice applies its default"
+          onClick={remove}
+        >
+          default
+        </button>
+      )}
       {structured && !locked && (
         <p className="sg-field__note">
           {structured[0]?.toUpperCase()}
@@ -188,6 +217,107 @@ function Field({ owner, section, name, spec, locked, policy }: FieldProps) {
   );
 }
 
+/**
+ * The kind of a section's node (sun shape, material descriptor). A switch
+ * keeps the parameters both kinds share and drops the others; the new
+ * kind's required parameters are then reported until filled in.
+ */
+function KindSelect({
+  owner,
+  section,
+  choice,
+  locked,
+  policy,
+}: {
+  owner: string;
+  section: FormSection;
+  choice: KindChoice;
+  locked?: string;
+  policy: AliasPolicy;
+}) {
+  const store = useAppStoreApi();
+  const [failure, setFailure] = useState<string | null>(null);
+  const state = readMap(section.base, choice.path, policy.shared);
+  const reason =
+    locked ??
+    (state.kind === 'alias'
+      ? `shared through *${state.alias}`
+      : state.kind === 'map'
+        ? undefined
+        : 'not a mapping: edit it in the YAML tab');
+  const id = `sg-kind-${owner}-${[...choice.path, choice.label].join('-')}`.replace(/[^\w-]/g, '_');
+
+  const change = (value: string) => {
+    const { file } = store.getState();
+    if (!file) return;
+    const from = choice.current;
+    const to = value === '' ? undefined : value;
+    try {
+      const patches = switchKind(
+        file.yaml.text,
+        section.base,
+        {
+          path: choice.path,
+          ...(from !== undefined ? { from } : {}),
+          ...(to !== undefined ? { to } : {}),
+          carry: from !== undefined && to !== undefined ? choice.carry(from, to) : [],
+          empty: to !== undefined ? choice.empty(to) : '',
+        },
+        policy.shared,
+      );
+      if (patches.length > 0) {
+        store.getState().edit(patches, {
+          label: to ? `Switch ${choice.label} to ${to}` : `Remove ${choice.label}`,
+        });
+      }
+      setFailure(null);
+    } catch (e) {
+      setFailure(`${e instanceof Error ? e.message : String(e)}: edit it in the YAML tab`);
+    }
+  };
+
+  return (
+    <div className="sg-field">
+      <label className="sg-field__label" htmlFor={id}>
+        {choice.label}
+      </label>
+      <div className="sg-field__inputs">
+        <select
+          id={id}
+          className="sg-input"
+          value={choice.current ?? ''}
+          disabled={reason !== undefined}
+          title={reason}
+          onChange={(e) => change(e.target.value)}
+        >
+          {choice.none !== undefined && <option value="">{choice.none}</option>}
+          {choice.options.map((o) => (
+            <option key={o} value={o}>
+              {o}
+            </option>
+          ))}
+        </select>
+      </div>
+      {state.kind === 'alias' && !locked && (
+        <p className="sg-field__note sg-shared">
+          Shared through <code>*{state.alias}</code>.{' '}
+          <button type="button" onClick={policy.onEditAll}>
+            Edit all usages
+          </button>{' '}
+          <button type="button" onClick={() => policy.onCopy(state.node, state.parent)}>
+            Copy here
+          </button>
+        </p>
+      )}
+      {failure && (
+        <p className="sg-field__error" role="alert">
+          {failure}
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** Generated form of the selected node (entity transform, object shape and transform). */
 export function ParamForm({
   owner,
@@ -206,13 +336,22 @@ export function ParamForm({
   return (
     <form className="sg-form" onSubmit={(e) => e.preventDefault()} aria-label="Parameters">
       {sections.map((section) => (
-        <fieldset key={section.prefix.join('.')} className="sg-form__section">
+        <fieldset key={`${section.title}:${section.prefix.join('.')}`} className="sg-form__section">
           <legend>
             {section.title}{' '}
             <a href={specLink(section.spec)} target="_blank" rel="noreferrer">
               spec
             </a>
           </legend>
+          {section.choice && (
+            <KindSelect
+              owner={owner}
+              section={section}
+              choice={section.choice}
+              policy={policy}
+              {...(locked ? { locked } : {})}
+            />
+          )}
           {Object.entries(section.schema).map(([name, spec]) => (
             <Field
               key={name}

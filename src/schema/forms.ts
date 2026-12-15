@@ -2,7 +2,7 @@ import { isMap, type Document, type YAMLMap } from 'yaml';
 import type { OutlineKind } from '../model/outline';
 import { SHAPE_KEYS } from '../model/outline';
 import { deref, getValue, keysOf } from '../yaml/nodes';
-import { isMaterialKind, MATERIAL_SCHEMAS } from './material';
+import { carriedKeys, emptyDescriptor, isMaterialKind, MATERIAL_SCHEMAS } from './material';
 import type { ParamSchema } from './params';
 import { FOCALS, isSupportedShape, SHAPE_SCHEMAS } from './shapes';
 import { isSunShape, SUN, SUN_SHAPES } from './sun';
@@ -22,6 +22,27 @@ export interface FormSection {
   prefix: string[];
   /** Parameters edited here (structured ones such as clips are left out). */
   schema: ParamSchema;
+  /** The kind of the section's node, when the form can switch it. */
+  choice?: KindChoice;
+}
+
+/**
+ * A kind key that the form can switch (sun shape, material descriptor): the
+ * key of a mapping at `path` under the section's base. spec: the section's.
+ */
+export interface KindChoice {
+  /** Name shown on the selector, e.g. `shape`. */
+  label: string;
+  path: string[];
+  /** Current kind; undefined when an optional kind is not set. */
+  current?: string;
+  options: readonly string[];
+  /** Label of "no kind", when the kind is optional (e.g. a point-source sun). */
+  none?: string;
+  /** Keys of the old value kept by a switch. */
+  carry: (from: string, to: string) => string[];
+  /** Value of a new kind. */
+  empty: (kind: string) => string;
 }
 
 function editable(schema: ParamSchema): ParamSchema {
@@ -51,14 +72,22 @@ function materialSections(
     if (!isMap(at)) continue;
     const kind = keysOf(at)[0];
     if (kind === undefined || !isMaterialKind(kind)) continue;
-    const schema = MATERIAL_SCHEMAS[kind];
-    if (Object.keys(schema).length === 0) continue; // virtual, dielectric: nothing scalar
+    const path = [...prefix, ...(side ? [side] : [])];
     out.push({
       title: side ? `${side}: ${kind}` : kind,
       spec: 'material',
       base,
-      prefix: [...prefix, ...(side ? [side] : []), kind],
-      schema,
+      prefix: [...path, kind],
+      // virtual and dielectric have no scalar parameter: only the selector.
+      schema: MATERIAL_SCHEMAS[kind],
+      choice: {
+        label: side ? `${side} descriptor` : 'descriptor',
+        path,
+        current: kind,
+        options: Object.keys(MATERIAL_SCHEMAS),
+        carry: carriedKeys,
+        empty: emptyDescriptor,
+      },
     });
   }
   return out;
@@ -70,19 +99,29 @@ export function formSections(kind: OutlineKind, node: unknown, doc: Document): F
   if (kind === 'sun') {
     // spec: solstice-format.md#sun — the shape present, if any, gets its own section.
     const shape = keysOf(node).find(isSunShape);
-    const sections: FormSection[] = [
+    const choice: KindChoice = {
+      label: 'shape',
+      path: [],
+      ...(shape ? { current: shape } : {}),
+      options: Object.keys(SUN_SHAPES),
+      none: 'none (point source)',
+      // Each shape has its own parameter: nothing is kept.
+      carry: () => [],
+      empty: () => '{}',
+    };
+    return [
       { title: 'sun', spec: 'sun', base: node, prefix: [], schema: SUN },
+      shape
+        ? {
+            title: `sun ${shape}`,
+            spec: 'sun',
+            base: node,
+            prefix: [shape],
+            schema: SUN_SHAPES[shape],
+            choice,
+          }
+        : { title: 'sun shape', spec: 'sun', base: node, prefix: ['(shape)'], schema: {}, choice },
     ];
-    if (shape) {
-      sections.push({
-        title: `sun ${shape}`,
-        spec: 'sun',
-        base: node,
-        prefix: [shape],
-        schema: SUN_SHAPES[shape],
-      });
-    }
-    return sections;
   }
   if (kind === 'material') return materialSections(doc, node, [], node);
   const transform: FormSection = {

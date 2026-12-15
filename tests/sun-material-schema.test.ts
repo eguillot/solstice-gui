@@ -4,7 +4,7 @@ import { readField } from '../src/edit/params';
 import { locate } from '../src/model/locate';
 import { checkComponent } from '../src/schema/fields';
 import { formSections } from '../src/schema/forms';
-import { MATERIAL_SCHEMAS } from '../src/schema/material';
+import { carriedKeys, MATERIAL_SCHEMAS } from '../src/schema/material';
 import { readParams, type ParamSchema, type ParamSpec } from '../src/schema/params';
 import { SUN, SUN_SHAPES } from '../src/schema/sun';
 import { PARSE_OPTIONS } from '../src/yaml/load';
@@ -101,11 +101,36 @@ const SCENE = `- sun: {dni: 1000, buie: {csr: 0.1}}
       cuboid: {size: [1, 1, 1]}
 `;
 
+describe('carriedKeys (spec: solstice-format.md#material)', () => {
+  it('keeps the parameters both descriptors define', () => {
+    expect(carriedKeys('mirror', 'matte')).toEqual(['reflectivity', 'normal_map']);
+    expect(carriedKeys('matte', 'mirror')).toEqual(['reflectivity', 'normal_map']);
+    expect(carriedKeys('thin_dielectric', 'dielectric')).toEqual([
+      'medium_i',
+      'medium_t',
+      'normal_map',
+    ]);
+    expect(carriedKeys('mirror', 'thin_dielectric')).toEqual(['normal_map']);
+  });
+  it('keeps nothing to or from `virtual`', () => {
+    expect(carriedKeys('mirror', 'virtual')).toEqual([]);
+    expect(carriedKeys('virtual', 'matte')).toEqual([]);
+  });
+});
+
 describe('formSections for sun and materials', () => {
   const doc = parseDocument(SCENE, PARSE_OPTIONS);
   const titles = (kind: 'sun' | 'material' | 'object', id: string) =>
     formSections(kind, locate(doc, id)?.node, doc).map((s) => [s.title, s.prefix.join('.')]);
 
+  it('gives a point-source sun a shape selector', () => {
+    const d = parseDocument('- sun: {dni: 1}\n', PARSE_OPTIONS);
+    const s = formSections('sun', locate(d, '0/sun')?.node, d);
+    expect(s.map((x) => [x.title, x.choice?.current, x.choice?.none])).toEqual([
+      ['sun', undefined, undefined],
+      ['sun shape', undefined, 'none (point source)'],
+    ]);
+  });
   it('gives the sun its dni and its shape', () => {
     expect(titles('sun', '0/sun')).toEqual([
       ['sun', ''],
@@ -114,8 +139,11 @@ describe('formSections for sun and materials', () => {
   });
   it('gives a material its descriptor, or each side of a double-sided one', () => {
     expect(titles('material', '1/material')).toEqual([['mirror', 'mirror']]);
-    // `virtual` has no parameter: no section.
-    expect(titles('material', '2/material')).toEqual([['front: matte', 'front.matte']]);
+    // `virtual` has no parameter: its section only holds the descriptor selector.
+    expect(titles('material', '2/material')).toEqual([
+      ['front: matte', 'front.matte'],
+      ['back: virtual', 'back.virtual'],
+    ]);
   });
   it('adds the material of an object, keeping the path through its alias', () => {
     expect(titles('object', '3/geometry/0')).toEqual([
