@@ -138,10 +138,15 @@ describe('formSections for sun and materials', () => {
     ]);
   });
   it('gives a material its descriptor, or each side of a double-sided one', () => {
-    expect(titles('material', '1/material')).toEqual([['mirror', 'mirror']]);
+    // spec: #normal-map — each descriptor but `virtual` has its optional normal map.
+    expect(titles('material', '1/material')).toEqual([
+      ['mirror', 'mirror'],
+      ['normal_map', 'mirror.normal_map'],
+    ]);
     // `virtual` has no parameter: its section only holds the descriptor selector.
     expect(titles('material', '2/material')).toEqual([
       ['front: matte', 'front.matte'],
+      ['front: normal_map', 'front.matte.normal_map'],
       ['back: virtual', 'back.virtual'],
     ]);
   });
@@ -149,6 +154,7 @@ describe('formSections for sun and materials', () => {
     expect(titles('object', '3/geometry/0')).toEqual([
       ['plane', 'plane'],
       ['mirror', 'material.mirror'],
+      ['normal_map', 'material.mirror.normal_map'],
       ['Object transform', 'transform'],
     ]);
     const base = locate(doc, '3/geometry/0')?.node;
@@ -165,7 +171,9 @@ describe('formSections for sun and materials', () => {
     expect(titles('object', '3/geometry/1')).toEqual([
       ['cuboid', 'cuboid'],
       ['front: thin_dielectric', 'material.front.thin_dielectric'],
+      ['front: normal_map', 'material.front.thin_dielectric.normal_map'],
       ['back: mirror', 'material.back.mirror'],
+      ['back: normal_map', 'material.back.mirror.normal_map'],
       ['Object transform', 'transform'],
     ]);
   });

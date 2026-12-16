@@ -19,6 +19,7 @@ import type { FormSection, KindChoice } from '../schema/forms';
 import type { ParamSpec } from '../schema/params';
 import { historyKey } from './keys';
 import { SpectrumEditor } from './SpectrumEditor';
+import { getValue } from '../yaml/nodes';
 import { useSpecLink } from './spec';
 import { VerticesTable } from './VerticesTable';
 
@@ -787,6 +788,62 @@ function Polyclip({
   );
 }
 
+/**
+ * An optional structured key (e.g. `normal_map`): absent, a note says that
+ * typing adds it; present, a button removes it whole, so that Solstice runs
+ * without it.
+ */
+function OptionalKey({
+  section,
+  path,
+  locked,
+  policy,
+}: {
+  section: FormSection;
+  path: string[];
+  locked?: string;
+  policy: AliasPolicy;
+}) {
+  const store = useAppStoreApi();
+  const [failure, setFailure] = useState<string | null>(null);
+  const key = path[path.length - 1] ?? '';
+  const state = readMap(section.base, path.slice(0, -1), policy.shared);
+  if (state.kind !== 'map') return null;
+  const present = getValue(state.map, key) !== undefined;
+  if (!present) {
+    return (
+      <p className="sg-field__note sg-optional">
+        No <code>{key}</code>: type a value to add one.
+      </p>
+    );
+  }
+  if (locked) return null;
+  const remove = () => {
+    const { file } = store.getState();
+    if (!file) return;
+    try {
+      const patches = removeKey(file.yaml.text, section.base, path, policy.shared);
+      if (patches.length > 0) store.getState().edit(patches, { label: `Remove ${key}` });
+      setFailure(null);
+    } catch (e) {
+      setFailure(`${e instanceof Error ? e.message : String(e)}: edit it in the YAML tab`);
+    }
+  };
+  return (
+    <p className="sg-field__note sg-optional">
+      <button type="button" onClick={remove}>
+        Remove {key}
+      </button>
+      {failure && (
+        <span className="sg-field__error" role="alert">
+          {' '}
+          {failure}
+        </span>
+      )}
+    </p>
+  );
+}
+
 /** Generated form of the selected node (entity transform, object shape and transform). */
 export function ParamForm({
   owner,
@@ -841,6 +898,14 @@ export function ParamForm({
               {...(locked ? { locked } : {})}
             />
           ))}
+          {section.optional && (
+            <OptionalKey
+              section={section}
+              path={section.optional}
+              policy={policy}
+              {...(locked ? { locked } : {})}
+            />
+          )}
           {section.clip && (
             <ClipList
               owner={owner}

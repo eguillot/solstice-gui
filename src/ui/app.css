@@ -696,3 +696,13 @@
   flex-wrap: wrap;
   gap: 0.3rem;
 }
+
+/* An optional structured key (e.g. `normal_map`): its note or Remove button, under its fields. */
+.sg-form__section > .sg-optional {
+  grid-column: 1 / -1;
+}
+
+.sg-optional button {
+  padding: 0 0.4rem;
+  font-size: 0.85em;
+}

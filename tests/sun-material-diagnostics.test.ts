@@ -179,3 +179,65 @@ describe('material diagnostics (spec: solstice-format.md#material)', () => {
     expect(e).toContain('material &m matte: `reflectivity` = 1.5 is out of [0, 1]');
   });
 });
+
+describe('normal map diagnostics (spec: solstice-format.md#normal-map)', () => {
+  const all = (text: string) =>
+    buildSceneModel(loadYaml(text).doc).diagnostics.map((d) => `${d.severity}: ${d.message}`);
+  const object = (shape: string, mtl: string) =>
+    all(`${SUN}- entity: {name: e, primary: 0, geometry: [{${shape}, material: ${mtl}}]}\n`);
+  const PLANE = 'plane: {clip: [{operation: AND, circle: {radius: 1}}]}';
+
+  it('accepts `{path: PATH}` on every descriptor but virtual', () => {
+    for (const d of [
+      'mirror: {reflectivity: 1, slope_error: 0, normal_map: {path: n.ppm}}',
+      'matte: {reflectivity: 1, normal_map: {path: n.ppm}}',
+    ]) {
+      expect(object(PLANE, `{${d}}`), d).toEqual([]);
+    }
+  });
+
+  it('requires a mapping with `path` and nothing else (parse_image)', () => {
+    const matte = (nm: string) => object(PLANE, `{matte: {reflectivity: 1, normal_map: ${nm}}}`);
+    expect(matte('n.ppm')).toEqual(['error: e material matte normal_map: expected a mapping']);
+    expect(matte('{}')).toEqual([
+      'error: e material matte normal_map: missing required parameter `path`',
+    ]);
+    expect(matte('{path: n.ppm, scale: 2}')).toEqual([
+      'error: e material matte normal_map: unknown parameter `scale`',
+    ]);
+  });
+
+  it('reports a normal map shared through an alias once', () => {
+    expect(
+      all(
+        `${SUN}- entity: {name: e, primary: 0, geometry: [` +
+          `{${PLANE}, material: {matte: {reflectivity: 1, normal_map: &n {}}}}, ` +
+          `{${PLANE}, material: {mirror: {reflectivity: 1, slope_error: 0, normal_map: *n}}}]}\n`,
+      ),
+    ).toEqual(['error: e material matte normal_map: missing required parameter `path`']);
+  });
+
+  it('warns about a normal map on a mesh shape, on either side', () => {
+    expect(
+      object('cuboid: {size: [1, 1, 1]}', '{matte: {reflectivity: 1, normal_map: {path: n.ppm}}}'),
+    ).toEqual([
+      'warning: e cuboid: a normal map is only defined on quadric shapes (hemisphere, hyperbol, parabol, plane, parabolic-cylinder)',
+    ]);
+    expect(
+      object(
+        'sphere: {radius: 1}',
+        '{front: {matte: {reflectivity: 1}}, back: {matte: {reflectivity: 1, normal_map: {path: n.ppm}}}}',
+      ),
+    ).toHaveLength(1);
+    expect(object(PLANE, '{matte: {reflectivity: 1, normal_map: {path: n.ppm}}}')).toEqual([]);
+  });
+});
+
+describe('normal-maps.yaml fixture', () => {
+  it('has the cuboid warning only', () => {
+    const d = buildSceneModel(loadYaml(readFixture('normal-maps.yaml')).doc).diagnostics;
+    expect(d.map((x) => `${x.severity}: ${x.message}`)).toEqual([
+      'warning: block cuboid: a normal map is only defined on quadric shapes (hemisphere, hyperbol, parabol, plane, parabolic-cylinder)',
+    ]);
+  });
+});

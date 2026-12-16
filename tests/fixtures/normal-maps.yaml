@@ -1,0 +1,37 @@
+# Normal maps (docs/solstice-format.md#normal-map): on a quadric, on each
+# side of a double-sided material, and shared through an alias. One
+# warning only: the normal map on the cuboid (a mesh shape).
+
+- sun: {dni: 1000}
+
+- entity:
+    name: dish
+    primary: 1
+    geometry:
+    - material:
+        mirror:
+          reflectivity: 0.94
+          slope_error: 0
+          normal_map: &bumps {path: maps/bumps.ppm}   # tangent-space normals
+      parabol:
+        focal: 4
+        clip: [{operation: AND, circle: {radius: 1}}]
+
+- entity:
+    name: panel
+    primary: 1
+    transform: {translation: [4, 0, 0]}
+    geometry:
+    - material:
+        front: {matte: {reflectivity: 0.6, normal_map: *bumps}}
+        back: {matte: {reflectivity: 0.2, normal_map: {path: maps/back.ppm}}}
+      plane:
+        clip: [{operation: AND, vertices: [[-1, -1], [1, -1], [1, 1], [-1, 1]]}]
+
+- entity:
+    name: block
+    primary: 0
+    transform: {translation: [8, 0, 0.5]}
+    geometry:
+    - material: {matte: {reflectivity: 0.3, normal_map: {path: maps/back.ppm}}}
+      cuboid: {size: [1, 1, 1]}

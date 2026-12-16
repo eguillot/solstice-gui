@@ -1,4 +1,4 @@
-import { isScalar, type Document, type YAMLMap } from 'yaml';
+import { isMap, isScalar, type Document, type YAMLMap } from 'yaml';
 import { deref, getValue, keysOf, nodeRange, scalarText } from '../yaml/nodes';
 import type { Diagnostic } from '../yaml/types';
 import { readMedium } from './medium';
@@ -45,8 +45,16 @@ export const MATERIAL_SCHEMAS = {
 export type MaterialKind = keyof typeof MATERIAL_SCHEMAS;
 export const isMaterialKind = (k: string): k is MaterialKind => k in MATERIAL_SCHEMAS;
 
-/** Structured keys, checked for presence here and read by their own editors. */
+/** Structured keys, checked for presence here and read by their own readers. */
 const NORMAL_MAP = { type: 'external', spec: 'normal-map' } as const;
+
+/**
+ * spec: solstice-format.md#normal-map — `normal_map: {path: PATH}`, `path`
+ * required and the only key (`parse_image`, [PARSER] `solparser_image.c`).
+ */
+export const NORMAL_MAP_PARAMS: ParamSchema = {
+  path: { type: 'string', required: true, spec: 'normal-map' },
+};
 const MEDIUM = { type: 'external', required: true, spec: 'medium' } as const;
 
 /** Every key a descriptor accepts: the scalar ones plus the structured ones. */
@@ -71,6 +79,26 @@ export function carriedKeys(from: string, to: string): string[] {
     return [];
   const target = DESCRIPTOR_KEYS[to];
   return Object.keys(DESCRIPTOR_KEYS[from]).filter((k) => k in target);
+}
+
+/**
+ * Whether a descriptor of the material `raw` (either side) has a
+ * `normal_map`. spec: solstice-format.md#normal-map
+ */
+export function hasNormalMap(doc: Document, raw: unknown): boolean {
+  const { node } = deref(doc, raw);
+  if (!isMap(node)) return false;
+  const keys = keysOf(node);
+  const descriptors =
+    keys.includes('front') || keys.includes('back')
+      ? [getValue(node, 'front'), getValue(node, 'back')]
+      : [node];
+  return descriptors.some((d) => {
+    const m = deref(doc, d).node;
+    const kind = isMap(m) ? keysOf(m)[0] : undefined;
+    const params = isMap(m) && kind !== undefined ? deref(doc, getValue(m, kind)).node : undefined;
+    return isMap(params) && getValue(params, 'normal_map') !== undefined;
+  });
 }
 
 /** Value written for a new descriptor: `virtual` takes an empty scalar (Q15). */
@@ -154,6 +182,15 @@ function descriptor(doc: Document, map: YAMLMap, ctx: string, seen: Set<unknown>
   const { map: params, diagnostics } = asMap(doc, value, `${ctx} ${kind}`, 'material');
   if (!params) return diagnostics;
   const out = readParams(doc, params, DESCRIPTOR_KEYS[kind], `${ctx} ${kind}`).diagnostics;
+  const image = getValue(params, 'normal_map');
+  const shared = deref(doc, image).node;
+  if (image !== undefined && !(shared !== undefined && seen.has(shared))) {
+    if (shared !== undefined) seen.add(shared);
+    const where = `${ctx} ${kind} normal_map`;
+    const m = asMap(doc, image, where, 'normal-map');
+    out.push(...m.diagnostics);
+    if (m.map) out.push(...readParams(doc, m.map, NORMAL_MAP_PARAMS, where).diagnostics);
+  }
   for (const side of ['medium_i', 'medium_t']) {
     const medium = getValue(params, side);
     if (medium !== undefined) out.push(...readMedium(doc, medium, `${ctx} ${kind} ${side}`, seen));

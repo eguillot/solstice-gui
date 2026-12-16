@@ -75,8 +75,11 @@ Tick a box in the same PR that delivers it.
       `AND` or `SUB` polyclip, move it up or down, remove it (the only one
       stays where `clip` is required; a hemisphere's clip can go). A new
       polyclip or contour starts empty and is reported until filled in
-- [ ] Forms for the other structured parameters: normal maps (media and the
-      atmosphere have theirs since the spectrum form)
+- [x] Normal map form: each descriptor but `virtual` gets an optional
+      `normal_map` section; typing a path adds `normal_map: {path: …}`, a
+      button removes it whole. The validator now checks its content (a
+      mapping with `path` only) and warns on a mesh shape (media and the
+      atmosphere have their forms since the spectrum form)
 - [x] Switching a sun shape (or none) or a material descriptor, keeping the
       parameters both kinds define; removing an optional key (back to its
       default). Nothing is invented: a new kind starts empty and its required
