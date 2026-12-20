@@ -32,6 +32,16 @@ release (`scripts/release-notes.sh`, skill `release`).
 - Sun direction of the run: azimuth and elevation in the 3D view options,
   as `solstice -D` takes them (degrees, its bounds), with an arrow along
   the sunlight and the option to pass to Solstice. The file is not changed.
+- Pivots: the 3D view turns every `x_pivot` and `zx_pivot` for the sun
+  direction, as Solstice solves them (sun, direction, position and anchor
+  targets). Diagnostics report an anchor identifier that resolves to
+  nothing (with Solstice's rules: entities above the pivot, `self.` for the
+  enclosing one), an anchor that moves with a pivot, a zero target
+  direction, and a pivot Solstice cannot orient, at load or for the chosen
+  direction.
+- Host page: `mount`'s `sun` option, `setSun` and `getSun`, and
+  `onSunChange`, so a host that runs Solstice sets the direction the editor
+  shows.
 
 ### Changed
 
@@ -41,6 +51,11 @@ release (`scripts/release-notes.sh`, skill `release`).
   which installs nothing, publishes the release `vX.Y.Z — YYYY-MM-DD` with
   this file's section as its notes, once both files are attached, and so
   creates the tag. Versions are `X.Y.Z` only.
+
+### Fixed
+
+- Sun direction control: emptying one angle says that both are needed and
+  stops showing the last `-D` option.
 
 ## [0.1.0] — 2026-12-15
 

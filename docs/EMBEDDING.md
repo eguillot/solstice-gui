@@ -34,7 +34,9 @@ const editor = mount(element, {
   guardUnsaved: false,                     // no window.confirm / beforeunload
   onChange({ path, text, patches }) {},    // after every edit, undo, redo (not setYaml)
   onSelect({ id, kind, name }) {},         // outline / 3D / YAML selection; id: usage path
-  onDiagnostics(diagnostics) {},           // parse, schema, STL and mesh diagnostics, on change
+  onDiagnostics(diagnostics) {},           // parse, schema, STL, mesh and pivot diagnostics, on change
+  sun: { azimuth: 225, elevation: 35 },    // solstice -D225,35: see "Sun direction"
+  onSunChange(sun) {},                     // the sun control or setSun changed it (null: unset)
 });
 
 await editor.ready;                        // the `yaml` above is shown, its STLs read
@@ -42,6 +44,8 @@ await editor.setYaml({ path, text }, assets?); // another file: edits and histor
 await editor.setAssets(assets);            // STL/PPM changed: text, history, selection kept
 editor.getText();                          // current YAML text (null when none)
 editor.select(id);                         // reveal a node by usage path, e.g. from a solver error
+editor.setSun({ azimuth, elevation });     // or null; RangeError out of the -D bounds
+editor.getSun();                           // the direction shown, null when unset
 editor.markSaved();                        // the host saved: clears the unsaved mark
 editor.unmount();                          // frees React, WebGL and caches
 ```
@@ -60,6 +64,18 @@ undo and redo only, so an edit made while STL files are still loading is
 reported too. After `unmount()` the handle does nothing, but `ready` and a
 pending `setYaml` or `setAssets` still settle. The standalone app is
 `mount(document.getElementById('root'), { toolbar: ALL_BUTTONS })` (`src/main.tsx`).
+
+### Sun direction
+The sun direction is not in the scene file: Solstice takes it on its command
+line, `solstice -D azimuth,elevation` (degrees; spec: _Sun_). The editor
+orients the pivots for it (spec: _Pivots_, "Solving") and draws it as an
+arrow; until it is set, pivots are drawn at rest. A host that runs Solstice
+(solstice-web) passes the direction it will run with as `sun`, sets it with
+`setSun` when its own field changes, and follows the editor's sun control
+with `onSunChange`, which also reports `setSun` calls. Angles are checked as
+`solstice_args.c` checks `-D`: azimuth in [0, 360[, elevation in [0, 90];
+`sun` and `setSun` throw a `RangeError` otherwise. The direction is kept
+across `setYaml`. ✅
 
 ### Spec links
 Diagnostics and forms link to `docs/solstice-format.md` at `specUrl#anchor`.

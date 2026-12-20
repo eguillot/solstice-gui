@@ -52,6 +52,26 @@ describe('sun direction control', () => {
     expect(store.getState().sun).toBeNull();
   });
 
+  it('asks for both angles when one is emptied, and stops showing the option', () => {
+    const store = setup();
+    fireEvent.change(screen.getByLabelText('azimuth'), { target: { value: '10' } });
+    fireEvent.change(screen.getByLabelText('elevation'), { target: { value: '20' } });
+    fireEvent.change(screen.getByLabelText('azimuth'), { target: { value: '' } });
+    expect(screen.getByRole('alert').textContent).toBe('both angles are needed');
+    expect(screen.queryByText('solstice -D10,20')).toBeNull();
+    expect(store.getState().sun).toEqual({ azimuth: 10, elevation: 20 });
+  });
+
+  it('orients the pivots of the open scene for the direction', async () => {
+    const store = setup();
+    const text =
+      '- sun: {dni: 1}\n- entity: {name: h, zx_pivot: {target: {direction: [0, 0, 1]}}}\n';
+    await store.getState().openFiles([{ path: 's.yaml', blob: new Blob([text]) }]);
+    expect(store.getState().file?.pivots.poses.size).toBe(0);
+    store.getState().setSun({ azimuth: 0, elevation: 30 });
+    expect(store.getState().file?.pivots.poses.get('1/entity')).toBeDefined();
+  });
+
   it('keeps the direction when another scene is opened', async () => {
     const store = setup();
     store.getState().setSun({ azimuth: 180, elevation: 45 });

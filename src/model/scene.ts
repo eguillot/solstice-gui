@@ -6,7 +6,7 @@ import { hasNormalMap, readMaterial } from '../schema/material';
 import { readAtmosphere, readMedium } from '../schema/medium';
 import { asMap, readParams, readSpectrumList, type ParamValues } from '../schema/params';
 import { isSupportedShape, readShapeParams, type SupportedShape } from '../schema/shapes';
-import { readPivot } from '../schema/pivot';
+import { readPivot, type PivotValues } from '../schema/pivot';
 import { readSun } from '../schema/sun';
 import { TRANSFORM } from '../schema/transform';
 import { aliasUsage } from '../yaml/aliases';
@@ -60,12 +60,28 @@ export interface SceneAnchor {
   position: Vec3;
 }
 
+/** A pivot's target, an anchor resolved to the outline id of one anchor instance. */
+export type ScenePivotTarget =
+  | { type: 'anchor'; anchorId: string }
+  | { type: 'direction'; direction: Vec3 }
+  | { type: 'position'; position: Vec3 }
+  | { type: 'sun' };
+
+/** A valid pivot whose target resolves. spec: solstice-format.md#pivots */
+export type ScenePivot = Omit<PivotValues, 'target'> & {
+  target: ScenePivotTarget;
+  /** `entity <name> <kind>`, to prefix solving diagnostics. */
+  label: string;
+};
+
 export interface SceneEntity {
   id: string;
   name: string;
   /** Entity transform, relative to its parent. */
   transform: Mat34;
   pivot?: 'x_pivot' | 'zx_pivot';
+  /** Set when the pivot is valid and its target resolves: what solving needs. */
+  pivotSpec?: ScenePivot;
   primary: boolean;
   objects: SceneObject[];
   anchors: SceneAnchor[];
@@ -80,7 +96,6 @@ export interface SceneModel {
 class SceneBuilder {
   readonly diagnostics: Diagnostic[] = [];
   private readonly unsupported = new Map<string, number>();
-  private pivots = 0;
   private readonly stack = new Set<unknown>();
   /** Anchor lists already reported: template instances share them. */
   private readonly reportedAnchors = new Set<unknown>();
@@ -95,6 +110,15 @@ class SceneBuilder {
   private unused = false;
   /** Objects already validated: shared geometries are reported once. */
   private readonly checkedObjects = new Set<unknown>();
+  /** The top-level entity being read: index in the document and name (`self`). */
+  private top: { index: number; name: string } | null = null;
+  /** Pivots aiming at an anchor, resolved once every entity is read. */
+  private readonly anchorTargets: {
+    entity: SceneEntity;
+    pivot: PivotValues & { target: { type: 'anchor' } };
+    top: { index: number; name: string };
+    label: string;
+  }[] = [];
 
   constructor(private readonly doc: Document) {}
 
@@ -109,9 +133,15 @@ class SceneBuilder {
         const value = getValue(item, 'entity');
         if (value === undefined) return;
         this.sibling(names, value, 'at the top level');
+        this.top = {
+          index: i,
+          name: getText(this.doc, asMapOrEmpty(this.doc, value), 'name') ?? '',
+        };
         const e = this.entity(value, `${i}/entity`, false);
+        this.top = null;
         if (e) roots.push(e);
       });
+      this.resolveAnchorTargets(roots);
       this.unusedTemplates(root.items);
       this.checkSuns();
     } else if ((root === null || root === undefined) && this.doc.errors.length === 0) {
@@ -136,14 +166,90 @@ class SceneBuilder {
         message: `Not rendered yet: ${list}.`,
       });
     }
-    if (this.pivots > 0) {
-      this.diagnostics.push({
-        severity: 'info',
-        message: `${this.pivots} pivot(s) shown in their rest orientation: pivot solving needs the sun direction (M4).`,
-        spec: 'pivots',
-      });
-    }
     return { roots, diagnostics: once(this.diagnostics) };
+  }
+
+  /**
+   * spec: solstice-format.md#pivots — resolve `target: {anchor: …}`.
+   * [PARSER] `solparser_find_anchor`: the identifier is split on `.`, the
+   * last part names the anchor, the others a path of entity names from a
+   * top-level entity. Without `self.`, it is resolved when the pivot is read
+   * (`parse_anchor_alias`), when only the top-level entities above it are
+   * registered (`entity_register_name` runs once an entity is read). With
+   * `self.`, it is resolved once the enclosing top-level entity is read
+   * (`flush_deferred_target_aliases`), `self` standing for its name.
+   * [ANIM] `pivot_solve_*_point`: an anchor that moves with a pivot
+   * (`is_after_pivot`) cannot be aimed at, and Solstice fails to place the
+   * entities.
+   */
+  private resolveAnchorTargets(roots: readonly SceneEntity[]): void {
+    const anchors = new Map<SceneAnchor, { entity: SceneEntity; pivot?: SceneEntity }>();
+    const index = (e: SceneEntity, pivot: SceneEntity | undefined) => {
+      const p = e.pivot ? e : pivot;
+      e.anchors.forEach((a) => anchors.set(a, p ? { entity: e, pivot: p } : { entity: e }));
+      e.children.forEach((c) => index(c, p));
+    };
+    roots.forEach((r) => index(r, undefined));
+    const topIndex = (e: SceneEntity) => Number(e.id.slice(0, e.id.indexOf('/')));
+    const find = (identifier: string, among: readonly SceneEntity[]) => {
+      const dot = identifier.lastIndexOf('.');
+      if (dot < 0) return undefined;
+      const path = identifier
+        .slice(0, dot)
+        .split('.')
+        .filter((t) => t !== ''); // strtok
+      const anchorName = identifier.slice(dot + 1);
+      let list = among;
+      let entity: SceneEntity | undefined;
+      for (const name of path) {
+        entity = list.find((e) => e.name === name);
+        if (!entity) return undefined;
+        list = entity.children;
+      }
+      return entity?.anchors.find((a) => a.name === anchorName);
+    };
+    for (const { entity, pivot, top, label } of this.anchorTargets) {
+      const written = pivot.target.identifier;
+      const self = written.startsWith('self.');
+      const identifier = self ? `${top.name}${written.slice(4)}` : written;
+      const visible = roots.filter((r) =>
+        self ? topIndex(r) <= top.index : topIndex(r) < top.index,
+      );
+      const anchor = find(identifier, visible);
+      const report = (severity: 'error' | 'warning', message: string) => {
+        const d: Diagnostic = { severity, message: `${label} target: ${message}`, spec: 'pivots' };
+        const range = pivot.target.range ?? pivot.range;
+        if (range) d.range = range;
+        this.diagnostics.push(d);
+      };
+      if (!anchor) {
+        const later = !self && find(identifier, roots);
+        report(
+          'error',
+          `undefined anchor \`${written}\`` +
+            (later
+              ? ' (Solstice resolves an identifier without `self.` when it reads the pivot: the entity must come earlier in the file; inside the same top-level entity, write `self.…`)'
+              : ''),
+        );
+        continue;
+      }
+      const where = anchors.get(anchor);
+      if (where?.pivot) {
+        report(
+          'error',
+          `the anchor \`${written}\` moves with the pivot of entity ${where.pivot.name}: Solstice cannot aim at it`,
+        );
+        continue;
+      }
+      if (self && pivot.kind === 'zx_pivot') {
+        // D16: flush_deferred_target_aliases writes the anchor into x_pivots. TODO(verify): Q17
+        report(
+          'warning',
+          `Solstice does not resolve a \`self.\` anchor for a zx_pivot (D16); shown aiming at \`${written}\``,
+        );
+      }
+      entity.pivotSpec = { ...pivot, target: { type: 'anchor', anchorId: anchor.id }, label };
+    }
   }
 
   /**
@@ -154,7 +260,6 @@ class SceneBuilder {
    */
   private unusedTemplates(items: readonly unknown[]): void {
     const usage = aliasUsage(this.doc);
-    const pivots = this.pivots;
     this.unused = true;
     items.forEach((item, i) => {
       if (!isMap(item) || item.items.length !== 1) return;
@@ -171,7 +276,6 @@ class SceneBuilder {
       }
     });
     this.unused = false;
-    this.pivots = pivots;
   }
 
   /**
@@ -353,8 +457,19 @@ class SceneBuilder {
         const value = getValue(node, pivot);
         if (value === undefined) continue;
         out.pivot = pivot;
-        this.pivots++;
-        this.diagnostics.push(...readPivot(this.doc, pivot, value, `entity ${name}`));
+        const r = readPivot(this.doc, pivot, value, `entity ${name}`);
+        this.diagnostics.push(...r.diagnostics);
+        const label = `entity ${name} ${pivot}`;
+        if (r.pivot && r.pivot.target.type !== 'anchor') {
+          out.pivotSpec = { ...r.pivot, target: r.pivot.target, label };
+        } else if (r.pivot?.target.type === 'anchor' && this.top && !this.unused) {
+          this.anchorTargets.push({
+            entity: out,
+            pivot: { ...r.pivot, target: r.pivot.target },
+            top: this.top,
+            label,
+          });
+        }
         const target = deref(this.doc, getValue(asMapOrEmpty(this.doc, value), 'target')).node;
         const sun = isMap(target) ? getValue(target, 'sun') : undefined;
         if (sun !== undefined && !this.unused) {

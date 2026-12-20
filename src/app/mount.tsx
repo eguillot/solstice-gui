@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { diffPatch, type Patch } from '../edit/patch';
+import { azimuthError, elevationError, type SunAngles } from '../geometry/sun';
 import type { OutlineKind, OutlineNode } from '../model/outline';
 import { App } from '../ui/App';
 import type { Diagnostic } from '../yaml/types';
@@ -51,8 +52,16 @@ export interface MountOptions extends EditorOptionsInput {
   onChange?: ((change: ChangeEvent) => void) | undefined;
   /** When the selection changes (outline, 3D view, YAML pane or `select`). */
   onSelect?: ((selection: SelectEvent) => void) | undefined;
-  /** When the list of diagnostics (parse, schema, STL, meshes) changes. */
+  /** When the list of diagnostics (parse, schema, STL, meshes, pivots) changes. */
   onDiagnostics?: ((diagnostics: readonly Diagnostic[]) => void) | undefined;
+  /**
+   * Sun direction of the run, `solstice -D azimuth,elevation` (degrees): the
+   * pivots are oriented for it. Not in the file. Default: unset (pivots at
+   * rest). Throws a `RangeError` like `setSun` when out of bounds.
+   */
+  sun?: SunAngles | null | undefined;
+  /** When the sun direction changes (the editor's sun control or `setSun`). */
+  onSunChange?: ((sun: SunAngles | null) => void) | undefined;
 }
 
 export interface EditorHandle {
@@ -69,6 +78,13 @@ export interface EditorHandle {
   getText(): string | null;
   /** Select a node by usage path and bring it into view (e.g. from a solver error). */
   select(id: string | null): void;
+  /**
+   * Set the sun direction (null: unset), as `solstice -D` takes it: azimuth
+   * in [0, 360[, elevation in [0, 90] degrees, else a `RangeError`.
+   */
+  setSun(sun: SunAngles | null): void;
+  /** The sun direction shown, null when unset. */
+  getSun(): SunAngles | null;
   /** The host saved the text: it becomes the baseline of the unsaved-edits guard. */
   markSaved(): void;
   /** Remove the editor: frees React, WebGL and caches. The handle does nothing afterwards. */
@@ -94,6 +110,14 @@ function findNode(nodes: readonly OutlineNode[], id: string): OutlineNode | unde
   return undefined;
 }
 
+/** `sun`, checked as `solstice_args.c` checks `-D` (spec: solstice-format.md#sun). */
+function checkSun(sun: SunAngles | null): SunAngles | null {
+  if (sun === null) return null;
+  const error = azimuthError(sun.azimuth) ?? elevationError(sun.elevation);
+  if (error) throw new RangeError(`sun: ${error}`);
+  return { azimuth: sun.azimuth, elevation: sun.elevation };
+}
+
 const diagnosticsKey = (list: readonly Diagnostic[]) =>
   JSON.stringify(list.map((d) => [d.severity, d.message, d.line, d.col, d.spec]));
 
@@ -104,6 +128,7 @@ const diagnosticsKey = (list: readonly Diagnostic[]) =>
  */
 export function mount(element: HTMLElement, options: MountOptions = {}): EditorHandle {
   const store = createAppStore();
+  if (options.sun) store.getState().setSun(checkSun(options.sun));
   let assets = inputFiles(options.assets);
   let mounted = true;
   let lastDiagnostics = diagnosticsKey([]);
@@ -122,6 +147,7 @@ export function mount(element: HTMLElement, options: MountOptions = {}): EditorH
         node ? { id: node.id, kind: node.kind, name: node.label } : { id: s.selection },
       );
     }
+    if (options.onSunChange && s.sun !== prev.sun) options.onSunChange(s.sun);
     if (options.onDiagnostics && file !== before) {
       const list = file ? allDiagnostics(file) : [];
       const key = diagnosticsKey(list);
@@ -166,6 +192,11 @@ export function mount(element: HTMLElement, options: MountOptions = {}): EditorH
       if (id === null) store.getState().select(null);
       else store.getState().reveal(id);
     },
+    setSun: (sun) => {
+      const checked = checkSun(sun);
+      if (mounted) store.getState().setSun(checked);
+    },
+    getSun: () => store.getState().sun,
     markSaved: () => {
       if (mounted) store.getState().markSaved();
     },

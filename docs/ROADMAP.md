@@ -117,15 +117,18 @@ Tick a box in the same PR that delivers it.
   - [x] Contents: spectrum lists (`{wavelength, data}`, data bounded by
         their use), `<mtl-data>` lists, media, the atmosphere, top-level
         media and unused top-level spectra (warnings). Anchor identifiers of
-        pivot targets are resolved with the pivot solver (M4)
+        pivot targets are resolved with the pivot solver (M4) ✅
 
 ## M4 — Sun and pivots
 - [x] Azimuth/elevation control (`solstice -D` convention): in the 3D view
       options, typed or slid, bounded as `solstice -D` bounds them; an
       arrow shows the direction of propagation; the option to pass is
       shown, since the file does not hold it
-- [ ] `x_pivot` / `zx_pivot` solver for anchor, position, direction, sun targets
-      (with a diagnostic for an anchor identifier that resolves to nothing)
+- [x] `x_pivot` / `zx_pivot` solver for anchor, position, direction, sun targets
+      (with a diagnostic for an anchor identifier that resolves to nothing):
+      a port of solstice-anim's solver; anchors resolved as the parser does
+      (`self.`, entities above), the load-time and `-D` failures reported;
+      the host page sets the direction (`sun`, `setSun`, `onSunChange`)
 - [ ] Normals, targets and reflected rays visualisation
 
 ## M5 — Comfort

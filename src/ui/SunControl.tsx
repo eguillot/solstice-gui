@@ -39,7 +39,11 @@ export function SunControl() {
     setSun({ azimuth, elevation });
   };
 
+  const blank = FIELDS.filter((f) => shown(f.key).trim() === '').length;
+  // One angle typed, the other emptied: the store keeps the last direction until both are set.
+  const incomplete = blank === 1;
   const errors = FIELDS.map((f) => errorOf(f.key, shown(f.key))).filter(Boolean);
+  if (incomplete) errors.push('both angles are needed');
   return (
     <fieldset
       className="sg-sun"
@@ -85,7 +89,7 @@ export function SunControl() {
         </p>
       )}
       <p className="sg-sun__note">
-        {sun ? (
+        {sun && !incomplete ? (
           <>
             Not in the file: <code>solstice {sunOption(sun)}</code>
           </>

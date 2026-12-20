@@ -1,6 +1,7 @@
 import { isAlias, type Document } from 'yaml';
 import { getValue, keysOf, nodeRange } from '../yaml/nodes';
-import type { Diagnostic } from '../yaml/types';
+import type { Diagnostic, Range } from '../yaml/types';
+import type { Vec3 } from '../geometry/transform';
 import { asMap, readParams, type ParamSchema } from './params';
 import { readSun } from './sun';
 
@@ -31,23 +32,46 @@ export const TARGET: ParamSchema = {
   sun: { type: 'external', spec: 'pivots' },
 };
 
-/** Validate a pivot value. The anchor identifier itself is not resolved here. */
+/** A pivot's target as written: `anchor` is the identifier, not resolved yet. */
+export type PivotTarget =
+  | { type: 'anchor'; identifier: string; range?: Range }
+  | { type: 'direction'; direction: Vec3 }
+  | { type: 'position'; position: Vec3 }
+  | { type: 'sun' };
+
+/** A valid pivot. spec: solstice-format.md#pivots */
+export interface PivotValues {
+  kind: PivotKind;
+  refPoint: Vec3;
+  /** 0 for `x_pivot`. */
+  spacing: number;
+  target: PivotTarget;
+  /** The pivot's value in the source, to report solving problems on. */
+  range?: Range;
+}
+
+/**
+ * Validate a pivot value; `pivot` is set when it has no error. The anchor
+ * identifier itself is not resolved here.
+ */
 export function readPivot(
   doc: Document,
   kind: PivotKind,
   raw: unknown,
   context: string,
-): Diagnostic[] {
+): { diagnostics: Diagnostic[]; pivot?: PivotValues } {
   const ctx = `${context} ${kind}`;
   const { map, diagnostics } = asMap(doc, raw, ctx, 'pivots');
-  if (!map) return diagnostics;
-  const out = readParams(doc, map, PIVOT_SCHEMAS[kind], ctx).diagnostics;
+  if (!map) return { diagnostics };
+  const p = readParams(doc, map, PIVOT_SCHEMAS[kind], ctx);
+  const out = p.diagnostics;
   const rawTarget = getValue(map, 'target');
-  if (rawTarget === undefined) return out;
+  if (rawTarget === undefined) return { diagnostics: out };
   const t = asMap(doc, rawTarget, `${ctx} target`, 'pivots');
   out.push(...t.diagnostics);
-  if (!t.map) return out;
-  out.push(...readParams(doc, t.map, TARGET, `${ctx} target`).diagnostics);
+  if (!t.map) return { diagnostics: out };
+  const tv = readParams(doc, t.map, TARGET, `${ctx} target`);
+  out.push(...tv.diagnostics);
   const set = keysOf(t.map).filter((k) => k in TARGET);
   if (set.length !== 1) {
     const d: Diagnostic = {
@@ -65,5 +89,55 @@ export function readPivot(
   // A sun target is re-parsed as a full sun; an alias to the top-level sun is checked there.
   const sun = getValue(t.map, 'sun');
   if (sun !== undefined && !isAlias(sun)) out.push(...readSun(doc, sun));
-  return out;
+  const [key] = set;
+  if (out.some((d) => d.severity === 'error') || set.length !== 1 || !key) {
+    return { diagnostics: out };
+  }
+  const target = targetOf(key, tv.values, getValue(t.map, 'anchor'));
+  if (!target) return { diagnostics: out };
+  // [ANIM] copy_and_normalise_pivot_data: a zero direction does not normalise,
+  // and Solstice cannot create the pivot node.
+  if (target.type === 'direction' && target.direction.every((v) => v === 0)) {
+    const d: Diagnostic = {
+      severity: 'error',
+      message: `${ctx} target: \`direction\` must not be [0, 0, 0]`,
+      spec: 'pivots',
+    };
+    const range = nodeRange(getValue(t.map, 'direction'));
+    if (range) d.range = range;
+    out.push(d);
+    return { diagnostics: out };
+  }
+  const pivot: PivotValues = {
+    kind,
+    refPoint: (p.values.ref_point as Vec3 | undefined) ?? [0, 0, 0],
+    spacing: (p.values.spacing as number | undefined) ?? 0,
+    target,
+  };
+  const range = nodeRange(map);
+  if (range) pivot.range = range;
+  return { diagnostics: out, pivot };
+}
+
+function targetOf(
+  key: string,
+  values: Record<string, unknown>,
+  anchorNode: unknown,
+): PivotTarget | undefined {
+  switch (key) {
+    case 'anchor': {
+      const identifier = values.anchor;
+      if (typeof identifier !== 'string') return undefined;
+      const target: PivotTarget = { type: 'anchor', identifier };
+      const range = nodeRange(anchorNode);
+      if (range) target.range = range;
+      return target;
+    }
+    case 'direction':
+      return { type: 'direction', direction: values.direction as Vec3 };
+    case 'position':
+      return { type: 'position', position: values.position as Vec3 };
+    default:
+      return { type: 'sun' };
+  }
 }

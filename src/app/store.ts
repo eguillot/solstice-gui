@@ -16,6 +16,7 @@ import { diffPatch, type Patch } from '../edit/patch';
 import { mapSelection } from '../edit/selection';
 import { readTextFile } from '../io/files';
 import { buildOutline, type OutlineNode } from '../model/outline';
+import { orientPivots, type PivotPoses } from '../model/pivots';
 import { buildSceneModel, stlPaths, type SceneModel } from '../model/scene';
 import { loadYaml, type LoadedYaml } from '../yaml/load';
 import type { Diagnostic } from '../yaml/types';
@@ -33,6 +34,8 @@ export interface OpenFile {
   yaml: LoadedYaml;
   outline: OutlineNode[];
   scene: SceneModel;
+  /** Pivot orientations for the current sun direction, and their diagnostics. */
+  pivots: PivotPoses;
   assets: AssetFiles;
   /**
    * Folder standing for Solstice's working directory (Q5); `''` = selection
@@ -185,6 +188,7 @@ export function createAppStore(): AppStore {
         yaml,
         outline: buildOutline(yaml.doc),
         scene,
+        pivots: orientPivots(scene, get().sun),
         assets,
         runDir,
         stl,
@@ -256,7 +260,10 @@ export function createAppStore(): AppStore {
       runDirPinned: false,
       selection: null,
       sun: null,
-      setSun: (sun) => set({ sun }),
+      setSun: (sun) => {
+        const file = get().file;
+        set({ sun, file: file && { ...file, pivots: orientPivots(file.scene, sun) } });
+      },
       revealTick: 0,
       history: EMPTY_HISTORY,
       editCount: 0,
@@ -420,6 +427,7 @@ export function allDiagnostics(file: OpenFile): Diagnostic[] {
   return [
     ...file.yaml.diagnostics,
     ...file.scene.diagnostics,
+    ...file.pivots.diagnostics,
     ...stlDiagnostics(file),
     ...meshDiagnostics(file),
   ];
