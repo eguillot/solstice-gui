@@ -78,3 +78,20 @@ test('selects an anchor hidden inside geometry (markers are drawn on top)', asyn
     })
     .toContain('name: aim');
 });
+
+test('sets the sun direction of the run without editing the file', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Load example' }).click();
+  await page.getByLabel('azimuth', { exact: true }).fill('225');
+  await page.getByLabel('elevation', { exact: true }).fill('35');
+  await expect(page.getByText('solstice -D225,35')).toBeVisible();
+  await page.getByLabel('elevation', { exact: true }).fill('95');
+  await expect(page.getByRole('alert')).toContainText('elevation must be in [0, 90] degrees');
+  // The direction is a command-line option: the YAML is untouched.
+  await expect(page.locator('.sg-toolbar__edited')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

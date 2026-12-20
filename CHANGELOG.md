@@ -29,6 +29,9 @@ release (`scripts/release-notes.sh`, skill `release`).
 - Normal map form: add a descriptor's `normal_map` by typing its path,
   edit it, or remove it. Diagnostics now check a normal map's content
   (`path` required, no other key) and warn about one on a mesh shape.
+- Sun direction of the run: azimuth and elevation in the 3D view options,
+  as `solstice -D` takes them (degrees, its bounds), with an arrow along
+  the sunlight and the option to pass to Solstice. The file is not changed.
 
 ### Changed
 

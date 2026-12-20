@@ -706,3 +706,48 @@
   padding: 0 0.4rem;
   font-size: 0.85em;
 }
+
+/* Sun direction of the run (spec: #sun), in the view options. */
+.sg-sun {
+  border: 0;
+  border-top: 1px solid var(--sg-border);
+  margin: 0.3rem 0 0;
+  padding: 0.3rem 0 0;
+  display: grid;
+  gap: 0.25rem;
+}
+
+.sg-sun > legend {
+  padding: 0;
+  font-weight: 600;
+}
+
+.sg-sun__row {
+  display: grid;
+  grid-template-columns: 4.5rem 4rem 0.8rem 1fr;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.sg-sun__row input[type='range'] {
+  min-width: 5rem;
+}
+
+.sg-sun__unit {
+  color: var(--sg-muted);
+}
+
+.sg-sun__note,
+.sg-sun__error {
+  margin: 0;
+  font-size: 0.85em;
+  max-width: 16rem;
+}
+
+.sg-sun__note {
+  color: var(--sg-muted);
+}
+
+.sg-sun__error {
+  color: var(--sg-error);
+}
