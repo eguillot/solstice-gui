@@ -177,6 +177,26 @@ See [`EMBEDDING.md`](EMBEDDING.md).
       SHA-256 (`.github/workflows/release.yml`, `scripts/pack-lib.sh`); cut
       from the Actions tab, notes from `CHANGELOG.md` (skill `release`)
 
+## UX audit 2026-12-16 (cross-cutting)
+A user's notes (the owner's), in
+[`audits/2026-12-16-ux-audit.md`](audits/2026-12-16-ux-audit.md).
+- [ ] AUD-01 (#55): units next to values (W/m², °, µm); "scene unit
+      (usually m)" for lengths
+- [ ] AUD-02 (#56): a missing or invalid required parameter marked on its
+      field, with its diagnostic's message
+- [ ] AUD-05 (#57): names and anchors first in the tree, the kind as a detail
+- [ ] AUD-03 (#58): help text per parameter from the manual pages,
+      starting with `slope_error`; the "spectrum" button of `<mtl-data>`
+      renamed "per wavelength"
+- [ ] AUD-04 (#59): stepping numeric fields (keys, wheel, touch), coarse
+      and fine
+- [ ] AUD-06 (#60): "Group by kind" option for the tree (default: YAML order)
+- [ ] AUD-07 (#61): expand / collapse all, and the instances (collapsed
+      by default)
+- [ ] AUD-08 (#62): double-click an alias to select its definition
+- [ ] AUD-09 (#63): examples by PROMES-CNRS (MicroSol'R first), from
+      labex-solstice.fr
+
 ## Carried over
 
 Optional review points waiting for the next change to a file. Each names
@@ -191,6 +211,10 @@ _Optional points_).
 - `.claude/skills/audit/SKILL.md` (#41): _Publishing_ step 1, "before
   creating anything else on GitHub (milestone, issues)", since the report
   PR itself is opened first.
+- `src/ui/ParamForm.tsx` (#54): `OptionalKey` shows "No `normal_map`: type
+  a value to add one" even when the section is locked (an alias, YAML
+  syntax errors), where typing is disabled: check `locked` first, or say
+  "No `normal_map`" alone then.
 - `.github/workflows/release.yml` (#47): make `publish` idempotent: delete
   a draft release `vX.Y.Z` left by a failed run before `gh release
   create`, so "Re-run failed jobs" needs no manual cleanup.
@@ -201,3 +225,10 @@ _Optional points_).
 - [ ] Compare with `solstice -g` OBJ dumps
 - [ ] Display simulation outputs (`solstice-output(5)`)
 - [ ] Installable PWA
+- [ ] Display metadata in coded YAML comments (colours of objects and
+      faces, notes or versions, selection groups of instances): uses and
+      syntax to refine, then an ADR (UX audit 2026-12-16, _Ideas_)
+- [ ] For solstice-web (or a module embedded there): a piloting simulator,
+      heliostats selected by group or one by one to point at the sun or
+      not, sliders to move and orient objects (UX audit 2026-12-16,
+      _Ideas_)

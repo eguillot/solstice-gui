@@ -18,8 +18,8 @@ IDs belong to this repository (solstice-web has its own series) and
 continue from one audit to the next, whatever its kind, so that an ID
 names one finding for good. The first audit starts at `AUD-01`. A later
 audit reviews the open findings of the earlier ones rather than
-renumbering them.
+renumbering them. The next audit starts at `AUD-10`.
 
 | Audit | Revision | Findings |
 | --- | --- | --- |
-| (none yet) | | |
+| [UX audit 2026-12-16](2026-12-16-ux-audit.md) (a user's notes) | `50618dc` | AUD-01 to AUD-09 |
