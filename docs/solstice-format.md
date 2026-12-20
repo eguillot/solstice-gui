@@ -490,6 +490,9 @@ the man page's `Rx·Ry·Rz·(T + p)` does not match Solstice's output.
   the **direction of propagation** of sunlight:
   `d = −(cos el·cos az, cos el·sin az, sin el)`.
   Checks: `-D0,0 → (−1,0,0)`, `-D90,0 → (0,−1,0)`, `-Daz,90 → (0,0,−1)`.
+  Bounds: azimuth in **[0, 360[**, elevation in **[0, 90]**, refused
+  otherwise ([MAN1]; `solstice_args.c` l.175, l.182); the vector is
+  computed in `solstice.c` l.323–325. The tool's control follows both.
 - `dni` can be overridden on the command line.
 
 ## Atmosphere

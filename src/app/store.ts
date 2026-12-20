@@ -1,6 +1,7 @@
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { Mesh } from '../geometry/mesh';
 import { parseStl } from '../geometry/stl';
+import type { SunAngles } from '../geometry/sun';
 import { defaultRunDir, folders, resolveAsset, type AssetFiles } from '../io/assets';
 import {
   EMPTY_HISTORY,
@@ -58,6 +59,13 @@ export interface AppState {
   /** True once the user chose "Run from": kept when switching scenes. */
   runDirPinned: boolean;
   selection: string | null;
+  /**
+   * Sun direction of the run (spec: solstice-format.md#sun): not in the
+   * file, `solstice -D azimuth,elevation`. Unset until chosen; kept when
+   * another scene is opened.
+   */
+  sun: SunAngles | null;
+  setSun: (sun: SunAngles | null) => void;
   /**
    * Open a set of files; the YAML shown is `prefer` or the first one found.
    * `runDir`, when given, is pinned (a host's project root); otherwise the
@@ -247,6 +255,8 @@ export function createAppStore(): AppStore {
       folders: [],
       runDirPinned: false,
       selection: null,
+      sun: null,
+      setSun: (sun) => set({ sun }),
       revealTick: 0,
       history: EMPTY_HISTORY,
       editCount: 0,

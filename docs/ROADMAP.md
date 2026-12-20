@@ -120,7 +120,10 @@ Tick a box in the same PR that delivers it.
         pivot targets are resolved with the pivot solver (M4)
 
 ## M4 — Sun and pivots
-- [ ] Azimuth/elevation control (`solstice -D` convention)
+- [x] Azimuth/elevation control (`solstice -D` convention): in the 3D view
+      options, typed or slid, bounded as `solstice -D` bounds them; an
+      arrow shows the direction of propagation; the option to pass is
+      shown, since the file does not hold it
 - [ ] `x_pivot` / `zx_pivot` solver for anchor, position, direction, sun targets
       (with a diagnostic for an anchor identifier that resolves to nothing)
 - [ ] Normals, targets and reflected rays visualisation
