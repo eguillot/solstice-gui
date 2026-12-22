@@ -447,6 +447,56 @@ click on a surface selects an anchor behind it when the ray crosses one.
 - Code: `pivot = Rx(angleX)·[0, spacing, 0]` composed with `Rz(angleZ)` on the
   left, i.e. `Pzx = Rz · Tspacing·Rx`. [ANIM `get_ZXpivot_transform`]
 
+#### Anchor targets
+`target: {anchor: …}` names an anchor by its identifier
+([PARSER] `solparser_find_anchor`): split on `.`, empty parts skipped
+(`strtok`); the last part is the anchor's name, the others a path of entity
+names from a top-level entity. An identifier that resolves to nothing is an
+error, "undefined anchor".
+- **Without `self.`**, it is resolved when the pivot is read
+  (`parse_anchor_alias`, [PARSER] `solparser_pivot.c`). An entity is
+  registered once it is read (`entity_register_name` at the end of
+  `parse_entity`), so only the top-level entities **above** the pivot's
+  top-level entity are found: not one below, nor the enclosing one.
+- **With `self.`**, it is resolved once the enclosing top-level entity is
+  read (`flush_deferred_target_aliases`, [PARSER] `solparser.c`), `self`
+  standing for that entity's name: each instance of a template finds its own
+  anchors.
+- The anchor must not move with a pivot: [ANIM] `pivot_solve_*_point`
+  return `RES_BAD_ARG` when the target is under a pivot (`is_after_pivot`:
+  the anchor's entity or one of its ancestors holds a pivot), and Solstice
+  stops ("Could not setup the initial position of the entities").
+- `self.` on a `zx_pivot`: see D16.
+
+#### Solving
+Solstice orients every pivot from the sun direction, parents first
+([ANIM] `visit_tree`): once when it loads the scene, with a sun at the zenith
+(`dummy_sun_dir = (0, 0, −1)`, `solstice_entity.c` l.457, 497), and for each
+`-D` direction (`solstice.c` l.823). A pivot it cannot orient stops the run.
+Everything is expressed in the pivot's frame before its own rotation
+(`node_get_transform(node, 0)`): `in` is the sunlight's direction, the
+target a direction, or a point (`position`, the anchor's world position).
+[ANIM] `sanim_node.c` at solstice-anim 073ae90:
+
+| | `x_pivot` (normal +Z, about X: solved in the YZ plane) | `zx_pivot` (normal +Y) |
+| --- | --- | --- |
+| `sun` | normal = −`in` | normal = −`in` |
+| `direction` | normal = bisector of `out` and −`in` | same, in 3D |
+| `position`, `anchor` | normal = bisector of (target − rotated `ref_point`) and −`in`, by a damped fixed point (≤ 11 steps, stop below 1e-7 rad) | same, `ref_point` + (0, `spacing`, 0) rotated |
+| angles | `atan2(ref × n, ref · n)` about X | `angleX = asin(n.z)`, `angleZ = atan2(−n.x, n.y)` |
+
+Failures (`RES_BAD_ARG`): for an `x_pivot`, `in`, the target direction, or
+target − `ref_point`, projecting on YZ with a length below 0.05
+(`MIN_2D_PROJ`); a target point no farther than `ref_point` from the centre
+of rotation (in the YZ plane for an `x_pivot`); a bisector shorter than 1e-4
+("tangent rays": the target straight along the sunlight). A `direction` of
+`[0, 0, 0]` does not normalise: the pivot node is not created
+(`copy_and_normalise_pivot_data`).
+
+The tool draws the pivots oriented for the sun direction set in the 3D view
+(or by the host page, [EMBEDDING](EMBEDDING.md)), at rest until it is set,
+and reports the failures of both solves.
+
 ## Transform
 
 ```
@@ -564,3 +614,4 @@ counter-clockwise order appears tinted from outside.
 | D13 | Gaussian sun `std_dev` | `]0, INF)` | [PARSER] `solparser_sun.c` reads it with `parse_real(…, nextafter(0, 1), 90, …)`: `]0, 90]` | follow the parser: `]0, 90]` |
 | D14 | Spectrum `wavelength` | `[0, INF)` | [PARSER] `solparser_spectrum.c` reads it with `parse_real(…, nextafter(0, DBL_MAX), DBL_MAX, …)`: `]0, INF)` | follow the parser: `]0, INF)` |
 | D15 | Pivot under a pivot | "a pivot cannot be the child of another pivot" | [ANIM] `is_after_pivot` checks every ancestor, but Solstice builds the tree bottom-up, so only a **direct** pivot child is refused (see [Entity](#entity)) | follow Solstice: report a direct pivot child only |
+| D16 | `self.` anchor target on a `zx_pivot` | — | [PARSER] `flush_deferred_target_aliases` stores every deferred `self.` target into `x_pivots[i]`, `i` being the pivot's index among the `zx_pivot`s: the `zx_pivot`'s own target is never set, and an `x_pivot`'s target is overwritten (or memory past the list written). Solstice then looks up an anchor that does not exist (`get_anchor_node`) and aims at an unattached node | **warn**, and draw the pivot aiming at the written anchor. TODO(verify): Q17 |

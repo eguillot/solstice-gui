@@ -37,6 +37,15 @@ read only the first document? The tool loads the first document and warns.
 Does Solstice resolve `<<:` merge keys or explicit tags (`!!float`)? libyaml
 does not implement merge keys; likely rejected as an unknown key.
 
+### Q17 — `self.` anchor target on a `zx_pivot` (D16)
+Read in the code only: `flush_deferred_target_aliases` ([PARSER]
+`solparser.c` l.95-99) writes the resolved anchor into
+`x_pivots[tgt->pivot.i]` whatever the pivot kind, so a `zx_pivot` keeps an
+unset target and an `x_pivot` gets a wrong one. What does a run do: aim at
+the origin, at a wrong anchor, or crash? Close with a Solstice run
+(`-g format=obj`) of a `zx_pivot` with `target: {anchor: self.…}`. The tool
+warns (`src/model/scene.ts`, `TODO(verify): Q17`).
+
 ## To report upstream (Méso-Star)
 
 Behaviours of Solstice that look like bugs, found while porting. The tool
@@ -70,6 +79,10 @@ diverges where noted in [format: divergences](solstice-format.md#divergences-bet
   attached (`solstice_entity.c` l.417-432), so a pivot two levels under a pivot
   is accepted. Either the man page should say "direct child", or Solstice
   should check once the tree is complete.
+- **D16 — `self.` anchor targets of a `zx_pivot` are lost**:
+  `flush_deferred_target_aliases` (`solparser.c`) stores every deferred
+  target into `x_pivots`, using an index among the `zx_pivot`s (Q17). The
+  deferred alias should record the pivot's kind.
 
 ## Resolved
 

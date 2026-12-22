@@ -57,13 +57,19 @@ describe('buildSceneModel — heliostat example', () => {
     expect(applyToPoint(tower.objects[0]!.transform, [0, 0, -20])).toEqual([0, 0, 0]);
   });
 
-  it('reports pivots as info', () => {
-    expect(m.diagnostics.map((d) => [d.severity, d.message])).toEqual([
-      [
-        'info',
-        '2 pivot(s) shown in their rest orientation: pivot solving needs the sun direction (M4).',
-      ],
-    ]);
+  it('reports nothing: pivots are oriented later (model/pivots)', () => {
+    expect(m.diagnostics).toEqual([]);
+  });
+
+  it('resolves the pivots and their anchor target', () => {
+    const pivot = m.roots[1]!.children[0]!;
+    expect(pivot.pivotSpec).toMatchObject({
+      kind: 'zx_pivot',
+      refPoint: [0, 0, 0],
+      spacing: 0,
+      target: { type: 'anchor', anchorId: '4/entity/children/0/anchors/0' },
+      label: 'entity pivot zx_pivot',
+    });
   });
 });
 

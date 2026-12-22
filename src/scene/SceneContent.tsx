@@ -11,7 +11,7 @@ import {
 } from 'three';
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import { useAppStore } from '../app/storeContext';
-import { toMatrix4Array, type Mat34 } from '../geometry/transform';
+import { multiply, toMatrix4Array, type Mat34 } from '../geometry/transform';
 import type { SceneAnchor, SceneEntity, SceneObject } from '../model/scene';
 import { meshOf, toBufferGeometry } from './buffers';
 import { clickTarget } from './pick';
@@ -130,10 +130,17 @@ interface GroupProps {
   entity: SceneEntity;
   showBack: boolean;
   showAnchors: boolean;
+  /** Pivot transforms by entity id (spec: solstice-format.md#pivots). */
+  poses: ReadonlyMap<string, Mat34>;
 }
 
-function EntityGroup({ entity, showBack, showAnchors }: GroupProps) {
-  const matrix = useMemo(() => toMatrix(entity.transform), [entity.transform]);
+function EntityGroup({ entity, showBack, showAnchors, poses }: GroupProps) {
+  const pose = poses.get(entity.id);
+  // The pivot turns the entity's content after its own transform ([ANIM] compose_node_transform_R).
+  const matrix = useMemo(
+    () => toMatrix(pose ? multiply(entity.transform, pose) : entity.transform),
+    [entity.transform, pose],
+  );
   return (
     <group matrix={matrix} matrixAutoUpdate={false} userData={{ nodeId: entity.id }}>
       {entity.objects.map((o) => (
@@ -141,19 +148,32 @@ function EntityGroup({ entity, showBack, showAnchors }: GroupProps) {
       ))}
       {showAnchors && entity.anchors.map((a) => <AnchorMarker key={a.id} anchor={a} />)}
       {entity.children.map((c) => (
-        <EntityGroup key={c.id} entity={c} showBack={showBack} showAnchors={showAnchors} />
+        <EntityGroup
+          key={c.id}
+          entity={c}
+          showBack={showBack}
+          showAnchors={showAnchors}
+          poses={poses}
+        />
       ))}
     </group>
   );
 }
 
-export function SceneContent({ showBack, showAnchors }: Omit<GroupProps, 'entity'>) {
+export function SceneContent({ showBack, showAnchors }: Omit<GroupProps, 'entity' | 'poses'>) {
   const roots = useAppStore((s) => s.file?.scene.roots);
-  if (!roots) return null;
+  const poses = useAppStore((s) => s.file?.pivots.poses);
+  if (!roots || !poses) return null;
   return (
     <>
       {roots.map((e) => (
-        <EntityGroup key={e.id} entity={e} showBack={showBack} showAnchors={showAnchors} />
+        <EntityGroup
+          key={e.id}
+          entity={e}
+          showBack={showBack}
+          showAnchors={showAnchors}
+          poses={poses}
+        />
       ))}
     </>
   );

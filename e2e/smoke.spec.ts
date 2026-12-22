@@ -86,9 +86,13 @@ test('sets the sun direction of the run without editing the file', async ({ page
 
   await page.goto('/');
   await page.getByRole('button', { name: 'Load example' }).click();
+  // spec: solstice-format.md#pivots — pivots rest until the direction is set.
+  const rest = page.getByText('2 pivot(s) shown in their rest orientation', { exact: false });
+  await expect(rest).toHaveCount(1);
   await page.getByLabel('azimuth', { exact: true }).fill('225');
   await page.getByLabel('elevation', { exact: true }).fill('35');
   await expect(page.getByText('solstice -D225,35')).toBeVisible();
+  await expect(rest).toHaveCount(0);
   await page.getByLabel('elevation', { exact: true }).fill('95');
   await expect(page.getByRole('alert')).toContainText('elevation must be in [0, 90] degrees');
   // The direction is a command-line option: the YAML is untouched.

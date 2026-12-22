@@ -135,11 +135,22 @@ describe('pivots (spec: solstice-format.md#pivots)', () => {
   const pivot = (kind: string, body: string) => scene(`- entity: {name: p, ${kind}: ${body}}\n`);
 
   it('accepts each target kind', () => {
+    const a = '- entity: {name: a, anchors: [{name: b, position: [0, 0, 9]}]}\n';
     for (const t of ['{anchor: a.b}', '{direction: [0, 0, 1]}', '{position: [1, 2, 3]}']) {
-      expect(pivot('zx_pivot', `{target: ${t}, spacing: 0.1, ref_point: [0, 0, 1]}`), t).toEqual(
-        [],
-      );
+      expect(
+        scene(
+          `${a}- entity: {name: p, zx_pivot: {target: ${t}, spacing: 0.1, ref_point: [0, 0, 1]}}\n`,
+        ),
+        t,
+      ).toEqual([]);
     }
+  });
+
+  // [ANIM] copy_and_normalise_pivot_data: a zero direction does not normalise.
+  it('refuses a zero target direction', () => {
+    expect(pivot('x_pivot', '{target: {direction: [0, 0, 0]}}')).toEqual([
+      'entity p x_pivot target: `direction` must not be [0, 0, 0]',
+    ]);
   });
 
   it('requires a target with exactly one kind', () => {

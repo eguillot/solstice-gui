@@ -198,6 +198,34 @@ describe('mount', () => {
     expect(view.querySelector('.sg-app')?.className).toContain('sg-app--focus-3d');
   });
 
+  // spec: solstice-format.md#sun — the host sets `solstice -D` (solstice-web).
+  it('takes the sun direction from the host and reports changes', async () => {
+    const onSunChange = vi.fn();
+    const onDiagnostics = vi.fn();
+    const text =
+      '- sun: {dni: 1}\n- entity: {name: h, x_pivot: {target: {direction: [0, 1, 1]}}}\n';
+    // The sun control is in the 3D view (mocked here): see the e2e tests.
+    const h = await open(host(), {
+      yaml: { path: 'p.yaml', text },
+      sun: { azimuth: 90, elevation: 45 },
+      onSunChange,
+      onDiagnostics,
+    });
+    expect(h.getSun()).toEqual({ azimuth: 90, elevation: 45 });
+    act(() => h.setSun({ azimuth: 0, elevation: 10 }));
+    expect(onSunChange).toHaveBeenLastCalledWith({ azimuth: 0, elevation: 10 });
+    act(() => h.setSun(null));
+    expect(onSunChange).toHaveBeenLastCalledWith(null);
+    expect(onDiagnostics.mock.lastCall?.[0].map((d: { message: string }) => d.message)).toContain(
+      '1 pivot(s) shown in their rest orientation: set the sun direction to orient them.',
+    );
+    expect(() => h.setSun({ azimuth: 360, elevation: 10 })).toThrow(
+      new RangeError('sun: azimuth must be in [0, 360[ degrees'),
+    );
+    expect(() => mount(host(), { sun: { azimuth: 0, elevation: -1 } })).toThrow(RangeError);
+    expect(h.getSun()).toBeNull();
+  });
+
   it('keeps two editors independent and leaves nothing on unmount', async () => {
     const a = host();
     const b = host();

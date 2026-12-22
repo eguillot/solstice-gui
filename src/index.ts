@@ -17,5 +17,6 @@ export type {
 export { ALL_BUTTONS, DEFAULT_OPTIONS } from './app/options';
 export type { EditorOptions, EditorOptionsInput, ToolbarButtons } from './app/options';
 export type { Patch } from './edit/patch';
+export type { SunAngles } from './geometry/sun';
 export type { OutlineKind } from './model/outline';
 export type { Diagnostic } from './yaml/types';

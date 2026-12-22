@@ -57,9 +57,9 @@ anchored text, then patch the copy).
 |---|---|---|
 | `src/io/` | Open file(s)/folder (picker, drag & drop, File System Access API when available, `webkitdirectory` fallback); resolve relative STL/PPM paths against a run folder standing for Solstice's CWD | — |
 | `src/yaml/` | Parse (YAML 1.1), node lookup by path/offset, alias index, numbers read from scalar text as Solstice does (`numbers.ts`), export | `yaml` |
-| `src/model/` | Read-only views over the Document: `outline.ts` (tree of every item, with source ranges and alias info), `locate.ts` (outline id → Document node, aliases and shared anchors on the way) and `scene.ts` (instantiated entities with local transforms and validated shape params and anchors). Both use the same ids | `yaml/`, `schema/`, `geometry/transform` |
+| `src/model/` | Read-only views over the Document: `outline.ts` (tree of every item, with source ranges and alias info), `locate.ts` (outline id → Document node, aliases and shared anchors on the way) and `scene.ts` (instantiated entities with local transforms and validated shape params, anchors and pivots, anchor targets resolved). Both use the same ids. `pivots.ts` orients the pivots of a scene for a sun direction | `yaml/`, `schema/`, `geometry/transform`, `geometry/pivot`, `geometry/sun` |
 | `src/schema/` | Declarative parameter definitions (type, bounds, default, spec anchor) → validation + generated forms (`shapes.ts`, `transform.ts`, `sun.ts`, `material.ts`, `medium.ts`; `forms.ts`: sections per selected node, with the names a field may not take (siblings), the pivot targets naming it, an optional key the section stands for (`normal_map`) and a shape's polyclip list; `fields.ts`: typed-text checks; `spectrumTable.ts`: pasted/imported tables → rows, row checks, nm → µm, TSV) | `model/` |
-| `src/geometry/` | Pure meshers per shape (params → positions/indices), 2D clip engine (`clip/`: polyclips, carved sheets on clipper2-ts, ADR 0005; D10 check on the solver grid when the display cap applies), transforms, the sun direction of `solstice -D` (`sun.ts`), pivot solver. **No React, no three.js scene objects** (typed arrays only) | — |
+| `src/geometry/` | Pure meshers per shape (params → positions/indices), 2D clip engine (`clip/`: polyclips, carved sheets on clipper2-ts, ADR 0005; D10 check on the solver grid when the display cap applies), transforms, the sun direction of `solstice -D` (`sun.ts`), pivot solver (`pivot.ts`, a port of solstice-anim: angles and pivot matrix). **No React, no three.js scene objects** (typed arrays only) | — |
 | `src/scene/` | Build the three.js graph from the model, material colours, selection highlight, anchors; quadric meshes cached by parameters (template instances share one; keys hold only mesh inputs; least-recently-used, bounded by vertex count); meshing diagnostics (D10 holes, display cap, with the clip's source range) reported back to the store in batches, dropped on unmount | `three`, `geometry/` |
 | `src/edit/` | Text patches (`patch.ts`: apply, invert, minimal diff, offset mapping) and the undo/redo history (`history.ts`, merged typing steps) shared by every edit source (ADR 0007); form fields → patches (`params.ts`: changed scalars only, missing keys inserted in the local style; `shared` edits the anchored text for all usages); alias policy, local copy of an alias (`alias.ts`); structural edits (`structure.ts`: remove an optional key, switch a kind key keeping the shared pairs' text and the value's style, refusing to drop an anchor; a material's sides: one descriptor written as `front` and `back`, or one side kept); spectrum lists (`spectrum.ts`: one cell, or the whole list rewritten one `{wavelength, data}` item per point in the local style); polyclip lists (`clips.ts`: add, remove, swap polyclips in the list's style, refusing to move or drop an anchor; a `vertices` cell, or the whole list rewritten) | `yaml/` |
 | `src/ui/` | React components: outline tree, properties (`ParamForm.tsx`; `SpectrumEditor.tsx`: table, paste/import, SVG preview; `VerticesTable.tsx`: a polyclip's x/y vertices), YAML pane (`YamlEditor.tsx`, CodeMirror 6 in a lazy chunk, a view of the store's text; `yamlSync.ts` maps its changes to patches and its cursor to a node, ADR 0007), sun direction control (`SunControl.tsx`, in the 3D view options; the arrow is drawn by `Viewport.tsx`), toolbar, diagnostics. Layout by the app's **own container size** (`layout.ts`: compact / medium / wide, focus text / both / 3D), not the window, so the GUI also fits when embedded in a host page. Styles scoped to `.solstice-gui` with `sg-` classes and `--sg-*` theme properties (`app.css`); page rules only in `standalone.css` (ADR 0006) | everything above |
@@ -76,6 +76,7 @@ leaf so meshers stay unit-testable in Node.
     path, name,                    // YAML path among the opened files
     yaml: { text, doc, diagnostics },
     outline, scene,                // derived once per load
+    pivots: { poses, diagnostics }, // model/pivots.ts: pivot transforms for `sun`, recomputed by setSun
     assets: Map<path, Blob>,       // files opened with the scene (folder or multi-select)
     stl: Map<ref, StlEntry>,       // parsed asynchronously after load
   } | null,
@@ -91,7 +92,9 @@ leaf so meshers stay unit-testable in Node.
 `src/scene/SceneContent.tsx` walks `scene.roots`: one `<group>` per entity and
 per object with `matrixAutoUpdate = false` and the matrix from
 `geometry/transform.ts`, so the three.js hierarchy reproduces
-`world = parent · entity · object`. Meshes come from the pure meshers
+`world = parent · entity · pivot · object`, the pivot transform coming from
+`file.pivots.poses` (`model/pivots.ts` solves every pivot, parents first, for
+the store's `sun`; none until it is set). Meshes come from the pure meshers
 (`geometry/shapes/*`, `geometry/stl.ts`), converted once to flat-shaded
 `BufferGeometry`. Each object is drawn twice (front and back materials)
 because Solstice's front side is three.js's `BackSide`
