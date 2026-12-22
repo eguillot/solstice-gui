@@ -15,18 +15,33 @@ const SPEC = 'clip';
 /** spec: solstice-format.md#clip — `circle` contour. */
 export const CIRCLE: ParamSchema = {
   radius: {
+    help: 'Radius of the circle.',
     type: 'real',
     unit: 'length',
     required: true,
     min: { value: 0, open: true },
     spec: SPEC,
   },
-  center: { type: 'real2', unit: 'length', default: [0, 0], spec: SPEC },
-  segments: { type: 'int', min: { value: 3 }, max: { value: 4096 }, default: 64, spec: SPEC },
+  center: {
+    help: "Centre of the circle, in the shape's {X, Y} plane.",
+    type: 'real2',
+    unit: 'length',
+    default: [0, 0],
+    spec: SPEC,
+  },
+  segments: {
+    help: 'Number of segments that approximate the circle.',
+    type: 'int',
+    min: { value: 3 },
+    max: { value: 4096 },
+    default: 64,
+    spec: SPEC,
+  },
 };
 
 /** spec: solstice-format.md#clip — `operation`, required. */
 export const OPERATION: ParamSpec = {
+  help: 'AND keeps the part of the surface inside the contour, SUB removes it.',
   type: 'enum',
   values: ['AND', 'SUB'],
   required: true,

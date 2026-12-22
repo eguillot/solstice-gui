@@ -7,15 +7,30 @@ const POSITIVE = { value: 0, open: true } as const;
 
 /** spec: solstice-format.md#sun — `dni` in ]0, INF), W/m². */
 export const SUN: ParamSchema = {
-  dni: { type: 'real', unit: 'W/m²', required: true, min: POSITIVE, spec: 'sun' },
+  dni: {
+    help: 'Direct normal irradiance: received at ground level on a plane perpendicular to the main sun direction. The solstice command can override it.',
+    steps: { normal: 10, coarse: 100, fine: 1 },
+    type: 'real',
+    unit: 'W/m²',
+    required: true,
+    min: POSITIVE,
+    spec: 'sun',
+  },
   // Default: the SMARTS spectrum (spec: #sun); data in [0, INF).
-  spectrum: { type: 'spectrum', defaultText: 'SMARTS 0.28–4 µm', spec: 'sun' },
+  spectrum: {
+    help: 'Distribution of the dni over the wavelengths; Solstice normalizes it. By default, a SMARTS spectrum between 0.28 and 4 µm.',
+    type: 'spectrum',
+    defaultText: 'SMARTS 0.28–4 µm',
+    spec: 'sun',
+  },
 };
 
 /** spec: solstice-format.md#sun — at most one sun shape; none = point source. */
 export const SUN_SHAPES = {
   pillbox: {
     half_angle: {
+      help: "Half-angle of the sun's disk, whose intensity is uniform. Typical value: 0.2664.",
+      steps: { normal: 0.01, coarse: 0.1, fine: 0.001 },
       type: 'real',
       unit: '°',
       required: true,
@@ -27,6 +42,8 @@ export const SUN_SHAPES = {
   // D13: the parser bounds it to ]0, 90] (the man page says ]0, INF)).
   gaussian: {
     std_dev: {
+      help: 'Standard deviation of the Gaussian distribution of the incoming directions. Typical values: around 0.2.',
+      steps: { normal: 0.01, coarse: 0.1, fine: 0.001 },
       type: 'real',
       unit: '°',
       required: true,
@@ -36,7 +53,14 @@ export const SUN_SHAPES = {
     },
   },
   buie: {
-    csr: { type: 'real', required: true, min: { value: 1e-6 }, max: { value: 0.849 }, spec: 'sun' },
+    csr: {
+      help: "Circumsolar ratio: circumsolar irradiance over the sum of the circumsolar and sun's disk irradiance.",
+      type: 'real',
+      required: true,
+      min: { value: 1e-6 },
+      max: { value: 0.849 },
+      spec: 'sun',
+    },
   },
 } as const satisfies Record<string, ParamSchema>;
 

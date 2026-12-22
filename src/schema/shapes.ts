@@ -14,22 +14,72 @@ const POSITIVE = { value: 0, open: true } as const;
 
 /** spec: solstice-format.md#cuboid */
 export const CUBOID: ParamSchema = {
-  size: { type: 'real3', unit: 'length', required: true, min: POSITIVE, spec: 'cuboid' },
+  size: {
+    help: 'Dimensions along the X, Y and Z axes; the cuboid is centred at the origin.',
+    type: 'real3',
+    unit: 'length',
+    required: true,
+    min: POSITIVE,
+    spec: 'cuboid',
+  },
 };
 
 /** spec: solstice-format.md#cylinder */
 export const CYLINDER: ParamSchema = {
-  height: { type: 'real', unit: 'length', required: true, min: POSITIVE, spec: 'cylinder' },
-  radius: { type: 'real', unit: 'length', required: true, min: POSITIVE, spec: 'cylinder' },
-  slices: { type: 'int', min: { value: 4 }, max: { value: 4096 }, default: 16, spec: 'cylinder' },
-  stacks: { type: 'int', min: { value: 1 }, max: { value: 4096 }, default: 1, spec: 'cylinder' },
+  height: {
+    help: 'Height along the Z axis; the cylinder is centred at the origin.',
+    type: 'real',
+    unit: 'length',
+    required: true,
+    min: POSITIVE,
+    spec: 'cylinder',
+  },
+  radius: {
+    help: 'Radius of the cylinder, capped at both ends.',
+    type: 'real',
+    unit: 'length',
+    required: true,
+    min: POSITIVE,
+    spec: 'cylinder',
+  },
+  slices: {
+    help: 'Number of divisions around the Z axis.',
+    type: 'int',
+    min: { value: 4 },
+    max: { value: 4096 },
+    default: 16,
+    spec: 'cylinder',
+  },
+  stacks: {
+    help: 'Number of divisions along the Z axis.',
+    type: 'int',
+    min: { value: 1 },
+    max: { value: 4096 },
+    default: 1,
+    spec: 'cylinder',
+  },
 };
 
 /** spec: solstice-format.md#sphere — `stacks` defaults to `slices / 2` (see readShapeParams). */
 export const SPHERE: ParamSchema = {
-  radius: { type: 'real', unit: 'length', required: true, min: POSITIVE, spec: 'sphere' },
-  slices: { type: 'int', min: { value: 4 }, max: { value: 4096 }, default: 16, spec: 'sphere' },
+  radius: {
+    help: 'Radius of the sphere, centred at the origin.',
+    type: 'real',
+    unit: 'length',
+    required: true,
+    min: POSITIVE,
+    spec: 'sphere',
+  },
+  slices: {
+    help: 'Number of divisions around the Z axis.',
+    type: 'int',
+    min: { value: 4 },
+    max: { value: 4096 },
+    default: 16,
+    spec: 'sphere',
+  },
   stacks: {
+    help: 'Number of divisions along the Z axis.',
     type: 'int',
     min: { value: 2 },
     max: { value: 4096 },
@@ -40,10 +90,16 @@ export const SPHERE: ParamSchema = {
 
 /** spec: solstice-format.md#stl */
 export const STL: ParamSchema = {
-  path: { type: 'string', required: true, spec: 'stl' },
+  path: {
+    help: 'Path to an ASCII STL file, relative to the folder Solstice runs from. A triangle shows its front when its vertices turn clockwise.',
+    type: 'string',
+    required: true,
+    spec: 'stl',
+  },
 };
 
 const QUADRIC_SLICES = {
+  help: 'Fineness of the mesh standing for the surface; the exact position and normal come from its equation. By default, Solstice computes it.',
   type: 'int',
   min: { value: 4 },
   max: { value: 4096 },
@@ -54,12 +110,26 @@ const CLIP = { type: 'external', required: true, spec: 'clip' } as const;
 /** spec: solstice-format.md#plane */
 export const PLANE: ParamSchema = {
   clip: CLIP,
-  slices: { type: 'int', min: { value: 1 }, max: { value: 4096 }, default: 1, spec: 'plane' },
+  slices: {
+    help: 'Fineness of the mesh of the clipped plane.',
+    type: 'int',
+    min: { value: 1 },
+    max: { value: 4096 },
+    default: 1,
+    spec: 'plane',
+  },
 };
 
 /** spec: solstice-format.md#parabol — `slices` unset = automatic (see quadric mesher). */
 export const PARABOL: ParamSchema = {
-  focal: { type: 'real', unit: 'length', required: true, min: POSITIVE, spec: 'parabol' },
+  focal: {
+    help: 'Focal length: the focal point is at (0, 0, focal).',
+    type: 'real',
+    unit: 'length',
+    required: true,
+    min: POSITIVE,
+    spec: 'parabol',
+  },
   clip: CLIP,
   slices: { ...QUADRIC_SLICES, spec: 'parabol' },
 };
@@ -67,6 +137,7 @@ export const PARABOL: ParamSchema = {
 /** spec: solstice-format.md#parabolic-cylinder */
 export const PARABOLIC_CYLINDER: ParamSchema = {
   focal: {
+    help: 'Focal length: the focal line is parallel to X, at z = focal.',
     type: 'real',
     unit: 'length',
     required: true,
@@ -86,15 +157,36 @@ export const HYPERBOL: ParamSchema = {
 
 /** spec: solstice-format.md#hemisphere — `clip` optional, `slices` unset = automatic. */
 export const HEMISPHERE: ParamSchema = {
-  radius: { type: 'real', unit: 'length', required: true, min: POSITIVE, spec: 'hemisphere' },
+  radius: {
+    help: 'Radius of the hemisphere, whose lowest point is at the origin.',
+    type: 'real',
+    unit: 'length',
+    required: true,
+    min: POSITIVE,
+    spec: 'hemisphere',
+  },
   clip: { type: 'external', spec: 'clip' },
   slices: { ...QUADRIC_SLICES, spec: 'hemisphere' },
 };
 
 /** spec: solstice-format.md#hyperbol — `focals` mapping. */
 export const FOCALS: ParamSchema = {
-  real: { type: 'real', unit: 'length', required: true, min: POSITIVE, spec: 'hyperbol' },
-  image: { type: 'real', unit: 'length', required: true, min: POSITIVE, spec: 'hyperbol' },
+  real: {
+    help: 'Distance from the origin to the real focal point.',
+    type: 'real',
+    unit: 'length',
+    required: true,
+    min: POSITIVE,
+    spec: 'hyperbol',
+  },
+  image: {
+    help: 'Distance from the origin to the image focal point, at (0, 0, image).',
+    type: 'real',
+    unit: 'length',
+    required: true,
+    min: POSITIVE,
+    spec: 'hyperbol',
+  },
 };
 
 /** Shapes the tool validates and draws. */

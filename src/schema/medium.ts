@@ -13,18 +13,27 @@ export { readSpectrumList } from './params';
 /** spec: solstice-format.md#medium — both required (grammar). */
 export const MEDIUM: ParamSchema = {
   refractive_index: {
+    help: 'Refractive index of the medium (vacuum: 1); may vary with wavelength.',
     type: 'real',
     required: true,
     min: { value: 0, open: true },
     spectrum: true,
     spec: 'medium',
   },
-  extinction: { type: 'real', required: true, min: { value: 0 }, spectrum: true, spec: 'medium' },
+  extinction: {
+    help: 'Extinction coefficient of the medium (vacuum: 0); may vary with wavelength.',
+    type: 'real',
+    required: true,
+    min: { value: 0 },
+    spectrum: true,
+    spec: 'medium',
+  },
 };
 
 /** spec: solstice-format.md#atmosphere — `[0, 1]` as the parser enforces (D6, Q4). */
 export const ATMOSPHERE: ParamSchema = {
   extinction: {
+    help: 'Extinction coefficient of the air, applied after the first reflector only: the sun includes the effects before it. May vary with wavelength.',
     type: 'real',
     required: true,
     min: { value: 0 },

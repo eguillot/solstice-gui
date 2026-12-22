@@ -16,8 +16,19 @@ import { FOCALS } from './shapes';
 /** `position` and `hyperboloid_image_focals` are the two position descriptors: exactly one. */
 export const ANCHOR: ParamSchema = {
   // `self` is not reserved for anchors: the parser checks entity names only.
-  name: { type: 'string', required: true, identifier: {}, spec: 'anchors' },
-  position: { type: 'real3', unit: 'length', spec: 'anchors' },
+  name: {
+    help: 'Unique among the anchors of its entity, without dot, space or tabulation.',
+    type: 'string',
+    required: true,
+    identifier: {},
+    spec: 'anchors',
+  },
+  position: {
+    help: 'Position of the anchor in the frame of its entity.',
+    type: 'real3',
+    unit: 'length',
+    spec: 'anchors',
+  },
   hyperboloid_image_focals: { type: 'external', spec: 'anchors' },
 };
 

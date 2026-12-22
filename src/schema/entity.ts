@@ -9,9 +9,21 @@ import { readParams, type ParamSchema } from './params';
  * Payloads, anchors, transform and children are read by their own readers.
  */
 export const ENTITY: ParamSchema = {
-  name: { type: 'string', required: true, identifier: { reserved: ['self'] }, spec: 'entity' },
+  name: {
+    help: "Unique among its siblings, without dot, space or tabulation. An identifier joins the ancestors' names with dots: tower.receiver.",
+    type: 'string',
+    required: true,
+    identifier: { reserved: ['self'] },
+    spec: 'entity',
+  },
   // D3: required with a geometry, forbidden otherwise (checked below).
-  primary: { type: 'int', min: { value: 0 }, max: { value: 1 }, spec: 'entity' },
+  primary: {
+    help: '1 for a geometry directly lit by the sun and used to concentrate it, such as a primary mirror; 0 otherwise. The right value makes simulations converge faster.',
+    type: 'int',
+    min: { value: 0 },
+    max: { value: 1 },
+    spec: 'entity',
+  },
   geometry: { type: 'external', spec: 'geometry' },
   x_pivot: { type: 'external', spec: 'pivots' },
   zx_pivot: { type: 'external', spec: 'pivots' },
