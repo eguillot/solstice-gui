@@ -191,6 +191,28 @@ describe('addEntity', () => {
     expect(() => add(text, '2/template', 'b')).toThrow('not a template defined before');
   });
 
+  // Review #73: the slot is then at the very end of the template's range.
+  it('never offers a block template to itself', () => {
+    const block = '- template: &t\n    name: p\n    children:\n    - name: c\n';
+    const offered = (text: string, id?: string) => templatesFor(text, parse(text), id);
+    for (const text of [block, `${block}- entity: {name: e}\n`]) {
+      expect(offered(text, '0/template')).toEqual([]);
+      expect(offered(text, '0/template/children/0')).toEqual([]);
+      expect(() => add(text, '0/template', 't')).toThrow('not a template defined before');
+    }
+    // As the last item, it is still offered to the top level.
+    expect(offered(block)).toEqual(['t']);
+    // Reached through an instance ("edit all usages"), the text is the template's.
+    expect(offered(`${block}- entity: {name: e, children: [*t]}\n`, '1/entity/children/0')).toEqual(
+      [],
+    );
+
+    const field = readExample('heliostat-field.yaml');
+    const id = buildOutline(parse(field)).find((n) => n.kind === 'template')?.id;
+    expect(offered(field, id)).toEqual([]);
+    expect(offered(field)).toEqual(['heliostat']);
+  });
+
   it('does not offer a template whose anchor was redefined', () => {
     const text = '- template: &t {name: x}\n- material: &t {virtual: }\n';
     expect(templatesFor(text, parse(text))).toEqual([]);

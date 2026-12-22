@@ -221,6 +221,8 @@ _Optional points_).
 - `.claude/skills/audit/SKILL.md` (#41): _Publishing_ step 1, "before
   creating anything else on GitHub (milestone, issues)", since the report
   PR itself is opened first.
+- `src/model/scene.ts` (#73): report an alias used inside its own anchor
+  (`&t … children: [*t]`); the cycle guards drop it silently today.
 - `.github/workflows/release.yml` (#47): make `publish` idempotent: delete
   a draft release `vX.Y.Z` left by a failed run before `gh release
   create`, so "Re-run failed jobs" needs no manual cleanup.

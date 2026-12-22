@@ -7,6 +7,7 @@ import {
   isSeq,
   visit,
   type Document,
+  type Node,
   type Pair,
   type YAMLMap,
   type YAMLSeq,
@@ -250,6 +251,8 @@ interface Slot {
   at: number;
   /** Outline id it gets. */
   id: string;
+  /** The mapping whose `children` it joins; absent at the top level. */
+  parent?: YAMLMap;
   /** Names of its siblings-to-be. */
   taken: Set<string>;
   write: (e: NewEntity) => Patch;
@@ -333,6 +336,7 @@ function slotFor(text: string, doc: Document, parentId?: string): Slot {
   if (isSeq(list)) {
     return {
       id: `${parentId}/children/${list.items.length}`,
+      parent,
       taken: namesIn(doc, list.items),
       ...appendTo(text, list, item, flowEntity),
     };
@@ -347,7 +351,7 @@ function slotFor(text: string, doc: Document, parentId?: string): Slot {
     const [start, end] = range;
     const pad = text[start - 1] === ':' ? ' ' : '';
     const write = (e: NewEntity) => ({ start, end, insert: `${pad}[${flowEntity(e)}]` });
-    return { id, taken: new Set(), at: start, write };
+    return { id, parent, taken: new Set(), at: start, write };
   }
   const { start: at } = insertPair(text, parent, 'children', '');
   const write = (e: NewEntity): Patch => {
@@ -360,11 +364,28 @@ function slotFor(text: string, doc: Document, parentId?: string): Slot {
     const lines = item(e).map((l) => eolOf(text) + pad + l);
     return { ...key, insert: key.insert.trimEnd() + lines.join('') };
   };
-  return { id, taken: new Set(), at, write };
+  return { id, parent, taken: new Set(), at, write };
 }
 
-/** Anchors of the templates an alias written at `at` can name: the last `&name` before it. */
-function templatesBefore(doc: Document, at: number): string[] {
+/** Whether `node` is `root` or inside it, as written (aliases not followed). */
+function holds(root: Node, node: unknown): boolean {
+  let found = false;
+  visit(root, {
+    Node(_, n) {
+      if (n !== node) return undefined;
+      found = true;
+      return visit.BREAK;
+    },
+  });
+  return found;
+}
+
+/**
+ * Anchors of the templates an alias written in `slot` can name: the last
+ * `&name` before it, except the template that holds the slot, which would
+ * contain itself.
+ */
+function templatesBefore(doc: Document, { at, parent }: Slot): string[] {
   const root = doc.contents;
   if (!isSeq(root)) return [];
   const inForce = new Map<string, unknown>();
@@ -378,8 +399,9 @@ function templatesBefore(doc: Document, at: number): string[] {
   const names: string[] = [];
   for (const item of root.items) {
     const t = isMap(item) ? getValue(item, 'template') : undefined;
-    // Not the template that is being edited: it would hold itself.
     if (!isMap(t) || !t.anchor || (nodeRange(t)?.[1] ?? Infinity) > at) continue;
+    // By node, not by range: a slot at the end of a block template is at the end of its range.
+    if (parent && holds(t, parent)) continue;
     if (inForce.get(t.anchor) === t) names.push(t.anchor);
   }
   return names;
@@ -391,7 +413,7 @@ function templatesBefore(doc: Document, at: number): string[] {
  */
 export function templatesFor(text: string, doc: Document, parentId?: string): string[] {
   try {
-    return templatesBefore(doc, slotFor(text, doc, parentId).at);
+    return templatesBefore(doc, slotFor(text, doc, parentId));
   } catch {
     return []; // `addEntity` says why
   }
@@ -410,7 +432,7 @@ export function addEntity(
   template?: string,
 ): { patches: Patch[]; id: string } {
   const slot = slotFor(text, doc, parentId);
-  if (template !== undefined && !templatesBefore(doc, slot.at).includes(template)) {
+  if (template !== undefined && !templatesBefore(doc, slot).includes(template)) {
     throw new Error(`Not added: &${template} is not a template defined before this place`);
   }
   // An anchor may hold a dot, a name may not.
