@@ -1,6 +1,7 @@
 import { execSync } from 'node:child_process';
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
+import { chunkSizes } from './scripts/chunk-sizes';
 import { thirdPartyLicenses } from './scripts/third-party-licenses';
 
 /** Commit being built, for the default spec links (EMBEDDING.md, "Spec links"); null outside git. */
@@ -26,7 +27,9 @@ export default defineConfig(({ command, mode }) => {
   const sha = command === 'build' ? commit() : null;
   return {
     base: './',
-    plugins: [react(), thirdPartyLicenses()],
+    // The largest chunk is the lazily loaded 3D view: three.js (ADR 0003) and
+    // clipper2-ts (ADR 0005), ~1 MB, more in the library, whose code is less minified.
+    plugins: [react(), thirdPartyLicenses(), chunkSizes(lib ? 1350 : 1100)],
     define: {
       // A build links to the spec of its own commit; dev and tests use `main`.
       ...(sha ? { __SOLSTICE_GUI_COMMIT__: JSON.stringify(sha) } : {}),
@@ -43,12 +46,8 @@ export default defineConfig(({ command, mode }) => {
             fileName: 'solstice-gui',
             cssFileName: 'style',
           },
-          chunkSizeWarningLimit: 1400,
         }
-      : // The largest lazy chunk is a CAD part of an example (MICROSOL-R, 1.3 MB).
-        // The lazily loaded 3D chunk is ~1 MB by nature: three.js (ADR 0003) and
-        // clipper2-ts (ADR 0005).
-        { chunkSizeWarningLimit: 1400 },
+      : {},
     test: {
       environment: 'node',
       include: ['tests/**/*.test.{ts,tsx}', 'src/**/*.test.{ts,tsx}'],

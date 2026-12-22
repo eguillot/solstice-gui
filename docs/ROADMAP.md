@@ -135,7 +135,8 @@ Tick a box in the same PR that delivers it.
 
 ## M5 — Comfort
 - [ ] Project folder (YAML + STL + PPM)
-- [ ] Add / remove / duplicate entities, instantiate templates
+- [x] Duplicate and delete entities, templates and instances
+- [ ] Add an entity, instantiate a template
 - [ ] Distance measurement, screenshots
 - [ ] Report the upstream findings to Méso-Star (D10, D11, hemisphere disc
       return code — see OPEN_QUESTIONS)

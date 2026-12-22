@@ -95,7 +95,7 @@ function lineEnd(text: string, at: number): number {
 }
 
 /** Patch removing `pair` from `map`; a mapping left empty becomes `{}`. */
-function removePair(text: string, map: YAMLMap, pair: Pair): Patch {
+export function removePair(text: string, map: YAMLMap, pair: Pair): Patch {
   const pairs = map.items.filter(isPair);
   const i = pairs.indexOf(pair);
   const [start, end] = span(text, pair);
