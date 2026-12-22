@@ -8,7 +8,7 @@ test('edits an entity transform from the form, with validation and undo', async 
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
 
   await page.goto('/');
-  await page.getByRole('button', { name: 'Load example' }).click();
+  await page.getByRole('combobox', { name: 'Load example' }).selectOption('heliostat-field');
   const tree = page.locator('.sg-tree');
   const room = tree.locator('.sg-tree__label', { hasText: 'control_room' });
   await room.click();
@@ -45,7 +45,7 @@ test('switches the sun shape from the form, nothing invented', async ({ page }) 
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
 
   await page.goto('/');
-  await page.getByRole('button', { name: 'Load example' }).click();
+  await page.getByRole('combobox', { name: 'Load example' }).selectOption('heliostat-field');
   await page
     .locator('.sg-tree__label')
     .filter({ hasText: /^\W*sun\b/ })
@@ -80,7 +80,7 @@ test('turns a reflectivity into a spectrum pasted from a spreadsheet', async ({ 
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
 
   await page.goto('/');
-  await page.getByRole('button', { name: 'Load example' }).click();
+  await page.getByRole('combobox', { name: 'Load example' }).selectOption('heliostat-field');
   await page
     .locator('.sg-tree__label')
     .filter({ hasText: /^\W*concrete/ })
@@ -117,7 +117,7 @@ test('makes a material double-sided and back, nothing else changed', async ({ pa
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
 
   await page.goto('/');
-  await page.getByRole('button', { name: 'Load example' }).click();
+  await page.getByRole('combobox', { name: 'Load example' }).selectOption('heliostat-field');
   await page
     .locator('.sg-tree__label')
     .filter({ hasText: /^\W*concrete/ })
@@ -144,7 +144,7 @@ test('renames an entity, warned about the pivot targets naming it', async ({ pag
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
 
   await page.goto('/');
-  await page.getByRole('button', { name: 'Load example' }).click();
+  await page.getByRole('combobox', { name: 'Load example' }).selectOption('heliostat-field');
   await page
     .locator('.sg-tree__label', { hasText: /^\W*tower\b/ })
     .first()
@@ -168,7 +168,7 @@ test("edits the heliostat pivot's spacing and target from the form", async ({ pa
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
 
   await page.goto('/');
-  await page.getByRole('button', { name: 'Load example' }).click();
+  await page.getByRole('combobox', { name: 'Load example' }).selectOption('heliostat-field');
   // The template's own pivot: the first zx_pivot of the tree.
   await page
     .locator('.sg-tree__label', { hasText: /^\W*zx_pivot/ })
@@ -194,7 +194,7 @@ test("edits the facet's polyclips from the form", async ({ page }) => {
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
 
   await page.goto('/');
-  await page.getByRole('button', { name: 'Load example' }).click();
+  await page.getByRole('combobox', { name: 'Load example' }).selectOption('heliostat-field');
   // The shared facet's plane, the first plane object of the tree.
   await page
     .locator('.sg-tree__label', { hasText: /^\W*plane/ })
@@ -223,7 +223,7 @@ test('adds and removes a normal map from the material form', async ({ page }) =>
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
 
   await page.goto('/');
-  await page.getByRole('button', { name: 'Load example' }).click();
+  await page.getByRole('combobox', { name: 'Load example' }).selectOption('heliostat-field');
   // The concrete material: a single matte descriptor.
   await page
     .locator('.sg-tree__label')

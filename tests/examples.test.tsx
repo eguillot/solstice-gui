@@ -1,0 +1,26 @@
+// @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { allDiagnostics, createAppStore } from '../src/app/store';
+import { EXAMPLES } from '../src/ui/examples';
+import { EXAMPLES as DIR } from './helpers';
+
+// AUD-09: every scene of the Load example menu opens as it is on disk, with
+// its STL files found and nothing to report.
+describe('Load example', () => {
+  it.each(EXAMPLES.map((x) => [x.id, x] as const))('%s', async (id, example) => {
+    const files = await example.load();
+    for (const f of files) {
+      const disk = readFileSync(join(DIR, '..', f.path));
+      expect(Buffer.from(await f.blob.arrayBuffer()).equals(disk), f.path).toBe(true);
+    }
+    const store = createAppStore();
+    await store.getState().openFiles(files);
+    // Without one, an info says that the pivots are at rest.
+    store.getState().setSun({ azimuth: 270, elevation: 40 });
+    const { file } = store.getState();
+    expect(file?.name).toContain(`${id}.yaml`);
+    expect(file && allDiagnostics(file)).toEqual([]);
+  });
+});

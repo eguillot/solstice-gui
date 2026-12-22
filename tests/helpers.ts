@@ -26,3 +26,15 @@ export function yamlFiles(): string[] {
       .map((f) => join(dir, f)),
   );
 }
+
+/**
+ * How many cases a property test runs on `text` when each one parses the
+ * whole file again: all of them, or a few for a large scene (the real
+ * installations of `examples/`), where all of them would take minutes.
+ */
+export function maxCases(text: string): number {
+  return text.length < 50_000 ? Infinity : Math.ceil(1_000_000 / text.length);
+}
+
+/** Timeout (ms) of the tests using `maxCases`: a parse of the largest scene takes 0.3 s, more on a busy machine. */
+export const LARGE_SCENE_TIMEOUT = 30_000;

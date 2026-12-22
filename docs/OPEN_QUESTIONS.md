@@ -24,6 +24,11 @@ Parser sets the anchor to `(0, 0, image)` and ignores `real` (beyond
 validation). Is the intended use "the image focal point of a hyperbol defined
 in the same entity"? Confirm with the beam-down example (`yaml/beam_down.yaml`
 upstream).
+The surface only depends on `g` and `|f − 1/2|` ([MAN5] hyperbol), so
+swapping `real` and `image` gives the same one, whose upper focus is at the
+smaller of the two distances. With `image > real` the anchor is therefore not
+on a focus of the surface. The parser does not order them: is that case meant
+to be allowed?
 
 ### Q10 — STL binary support
 [MAN5] says ASCII. Does Star-STL also accept binary? The viewer can load both

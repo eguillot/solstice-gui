@@ -20,7 +20,7 @@ test('loads the example by touch and gives the 3D view most of the screen', asyn
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto('/');
-  await page.getByRole('button', { name: 'Load example' }).tap();
+  await page.getByRole('combobox', { name: 'Load example' }).selectOption('heliostat-field');
   await expect(page.locator('.sg-tree__label', { hasText: 'control_room' })).toBeAttached();
 
   const viewport = size(page);
@@ -46,7 +46,7 @@ test('loads the example by touch and gives the 3D view most of the screen', asyn
 
 test('switches between the text panes and the 3D view', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Load example' }).tap();
+  await page.getByRole('combobox', { name: 'Load example' }).selectOption('heliostat-field');
   await page.getByRole('button', { name: 'Text' }).tap();
   await expect(page.locator('canvas')).toBeHidden();
   await page.locator('.sg-tree__label', { hasText: 'control_room' }).tap();
@@ -63,8 +63,12 @@ test('switches between the text panes and the 3D view', async ({ page }) => {
 
 test('controls are large enough for fingers', async ({ page }) => {
   await page.goto('/');
-  for (const name of ['Text', '3D', 'Load example']) {
-    const b = await box(page.getByRole('button', { name }));
+  for (const control of [
+    page.getByRole('button', { name: 'Text' }),
+    page.getByRole('button', { name: '3D' }),
+    page.getByRole('combobox', { name: 'Load example' }),
+  ]) {
+    const b = await box(control);
     expect(b.height).toBeGreaterThanOrEqual(44);
   }
 });

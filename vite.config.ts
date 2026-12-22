@@ -43,11 +43,12 @@ export default defineConfig(({ command, mode }) => {
             fileName: 'solstice-gui',
             cssFileName: 'style',
           },
-          chunkSizeWarningLimit: 1100,
+          chunkSizeWarningLimit: 1400,
         }
-      : // The lazily loaded 3D chunk is ~1 MB by nature: three.js (ADR 0003) and
+      : // The largest lazy chunk is a CAD part of an example (MICROSOL-R, 1.3 MB).
+        // The lazily loaded 3D chunk is ~1 MB by nature: three.js (ADR 0003) and
         // clipper2-ts (ADR 0005).
-        { chunkSizeWarningLimit: 1100 },
+        { chunkSizeWarningLimit: 1400 },
     test: {
       environment: 'node',
       include: ['tests/**/*.test.{ts,tsx}', 'src/**/*.test.{ts,tsx}'],

@@ -202,7 +202,7 @@ A user's notes (the owner's), in
 - [x] AUD-07 (#61): expand / collapse all, and the instances (collapsed
       by default)
 - [x] AUD-08 (#62): double-click an alias to select its definition
-- [ ] AUD-09 (#63): examples by PROMES-CNRS (MicroSol'R first), from
+- [x] AUD-09 (#63): examples by PROMES-CNRS (MicroSol'R first), from
       labex-solstice.fr
 
 ## Carried over

@@ -172,7 +172,7 @@ export const HEMISPHERE: ParamSchema = {
 /** spec: solstice-format.md#hyperbol — `focals` mapping. */
 export const FOCALS: ParamSchema = {
   real: {
-    help: 'Distance from the origin to the real focal point.',
+    help: 'Distance from the origin to the real focal point. Usually larger than image: swapping the two gives the same surface.',
     type: 'real',
     unit: 'length',
     required: true,
@@ -180,7 +180,7 @@ export const FOCALS: ParamSchema = {
     spec: 'hyperbol',
   },
   image: {
-    help: 'Distance from the origin to the image focal point, at (0, 0, image).',
+    help: 'Distance from the origin to the image focal point, at (0, 0, image) when image is smaller than real.',
     type: 'real',
     unit: 'length',
     required: true,

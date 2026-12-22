@@ -40,7 +40,7 @@ export type PivotKind = keyof typeof PIVOT_SCHEMAS;
 /** `<target>`: exactly one of these. */
 export const TARGET: ParamSchema = {
   anchor: {
-    help: 'Identifier of the anchor to aim at: the names of its entities and its own, joined by dots, e.g. tower.receiver.aim.',
+    help: 'Identifier of the anchor to aim at: the names of its entities and its own, joined by dots, e.g. tower.receiver.aim. In a template, self stands for the name of the instance: self.receiver.aim.',
     type: 'string',
     spec: 'pivots',
   },

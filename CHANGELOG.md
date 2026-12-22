@@ -64,6 +64,9 @@ release (`scripts/release-notes.sh`, skill `release`).
   (AUD-08, #62).
 - Tree: _Group by kind_ lists the items under headings; the order of the
   file stays the default (AUD-06, #60).
+- Examples of real installations by PROMES-CNRS, from the LABEX SOLSTICE
+  tutorials: the MICROSOL-R parabolic troughs, a linear Fresnel system and a
+  solar tower with 393 heliostats. _Load example_ is now a menu (AUD-09, #63).
 
 ### Changed
 

@@ -1,0 +1,3 @@
+# Keep the bytes of third-party files as published (no line-ending
+# conversion): the LABEX SOLSTICE meshes use CRLF.
+*.stl -text
