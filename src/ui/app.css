@@ -708,6 +708,23 @@
 }
 
 /* Sun direction of the run (spec: #sun), in the view options. */
+.sg-rays {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  margin: 2px 0 4px;
+  padding: 0;
+  list-style: none;
+  font-size: 0.75em;
+}
+
+.sg-rays span {
+  display: inline-block;
+  width: 12px;
+  height: 3px;
+  vertical-align: middle;
+}
+
 .sg-sun {
   border: 0;
   border-top: 1px solid var(--sg-border);

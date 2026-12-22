@@ -39,6 +39,9 @@ release (`scripts/release-notes.sh`, skill `release`).
   enclosing one), an anchor that moves with a pivot, a zero target
   direction, and a pivot Solstice cannot orient, at load or for the chosen
   direction.
+- Pivot rays: the 3D view draws, for each oriented pivot, the sunlight at its
+  `ref_point`, its normal, the reflected ray and the target point, with a
+  legend and a _Pivot rays_ option to hide them.
 - Host page: `mount`'s `sun` option, `setSun` and `getSun`, and
   `onSunChange`, so a host that runs Solstice sets the direction the editor
   shows.

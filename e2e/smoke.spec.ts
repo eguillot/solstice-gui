@@ -93,6 +93,10 @@ test('sets the sun direction of the run without editing the file', async ({ page
   await page.getByLabel('elevation', { exact: true }).fill('35');
   await expect(page.getByText('solstice -D225,35')).toBeVisible();
   await expect(rest).toHaveCount(0);
+  const legend = page.getByRole('list', { name: 'Pivot rays legend' });
+  await expect(legend).toContainText('reflected');
+  await page.getByLabel('Pivot rays', { exact: true }).uncheck();
+  await expect(legend).toHaveCount(0);
   await page.getByLabel('elevation', { exact: true }).fill('95');
   await expect(page.getByRole('alert')).toContainText('elevation must be in [0, 90] degrees');
   // The direction is a command-line option: the YAML is untouched.

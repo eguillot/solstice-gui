@@ -495,7 +495,13 @@ of rotation (in the YZ plane for an `x_pivot`); a bisector shorter than 1e-4
 
 The tool draws the pivots oriented for the sun direction set in the 3D view
 (or by the host page, [EMBEDDING](EMBEDDING.md)), at rest until it is set,
-and reports the failures of both solves.
+and reports the failures of both solves. For each oriented pivot it draws the
+sunlight reaching the turned `ref_point`, the reference normal, the specular
+reflection of that ray, and the target point if there is one. This is the
+solver's geometry, not a simulation: no shadow, blocking or slope error, and
+the children's own surfaces and materials are not looked at. The reflected ray
+is as long as the distance to the target point, so the ray of an `x_pivot`,
+solved in its YZ plane only, visibly misses a target off that plane.
 
 ## Transform
 
