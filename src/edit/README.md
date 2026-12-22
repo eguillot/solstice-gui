@@ -23,5 +23,10 @@ patches. See the yaml-roundtrip skill.
   empty or holding an instance of a template defined before; duplicate an entity (next free name) or a template (next free
   anchor), without its other anchors; delete one, or an instance. Refused when
   an alias would lose its anchor or name another one.
+- `geometry.ts`: add an object to a geometry (a shape without parameters),
+  duplicate it, delete it (the last one takes the geometry and `primary`
+  along), and write its material: `*alias` or a new descriptor.
+- `lists.ts`: what both share: the span of a list item, the place of a new
+  one, the anchors that an alias can name there or that a deletion would lose.
 
 The store (`src/app/store.ts`) applies them: `edit`, `replaceText`, `undo`, `redo`.

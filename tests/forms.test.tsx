@@ -110,6 +110,7 @@ describe('formSections', () => {
   it('gives an object its shape parameters and its transform', () => {
     expect(sections('object', '2/entity/geometry/0')).toEqual([
       ['cylinder', ['height', 'radius', 'slices', 'stacks']],
+      ['material', []],
       ['virtual', []],
       ['Object transform', ['translation', 'rotation']],
     ]);
@@ -118,6 +119,7 @@ describe('formSections', () => {
     expect(sections('object', '3/entity/geometry/0')).toEqual([
       ['hyperbol', ['slices']],
       ['hyperbol focals', ['real', 'image']],
+      ['material', []],
       ['virtual', []],
       ['Object transform', ['translation', 'rotation']],
     ]);

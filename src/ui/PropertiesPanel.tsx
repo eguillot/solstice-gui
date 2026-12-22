@@ -1,13 +1,14 @@
 import { useMemo, useState } from 'react';
-import type { Alias, Document, YAMLMap, YAMLSeq } from 'yaml';
+import { isMap, type Alias, type Document, type YAMLMap, type YAMLSeq } from 'yaml';
 import { useAppStore, useAppStoreApi } from '../app/storeContext';
 import { duplicateAlias } from '../edit/alias';
 import { duplicateEntity, entityItem, removeEntity } from '../edit/entities';
+import { duplicateObject, objectItem, removeGeometry, removeObject } from '../edit/geometry';
 import { locate } from '../model/locate';
 import { findNode } from '../model/outline';
 import { formSections } from '../schema/forms';
-import { sourceSnippet } from '../yaml/nodes';
-import { AddMenu } from './AddMenu';
+import { getValue, sourceSnippet } from '../yaml/nodes';
+import { AddEntityMenu, AddObjectMenu } from './AddMenu';
 import { ParamForm, type AliasPolicy } from './ParamForm';
 
 /** Selected node: what it is, its generated form (M3) and its YAML source. */
@@ -68,17 +69,31 @@ export function PropertiesPanel() {
   };
   const outer = via[0];
 
-  // Duplicate and delete act on the item of the list that holds the entity:
-  // for an instance, the alias itself, not the shared template (M5).
+  // Duplicate and delete act on the item of the list that holds the node: for
+  // an instance, the alias itself, not the shared template (M5).
+  const { doc: currentDoc } = file.yaml;
+  const entity = entityItem(currentDoc, node.id);
+  const object = entity ? undefined : objectItem(currentDoc, node.id);
+  /** The entity or top-level item holding the selected geometry. */
+  const owner = node.kind === 'geometry' ? node.id.replace(/\/geometry$/, '') : undefined;
   const item =
-    node.kind === 'entity' || node.kind === 'template'
-      ? entityItem(file.yaml.doc, node.id)
-      : undefined;
+    entity ??
+    object ??
+    (owner === undefined ? undefined : { via: locate(currentDoc, owner)?.viaAliases ?? [] });
   const itemLocked = syntaxErrors
     ? 'Fix the YAML syntax errors first'
     : item && item.via.length > 0 && !editAll
       ? `In a node shared through ${item.via.map((a) => `*${a}`).join(', ')}: choose below first`
       : undefined;
+  const addLocked =
+    locked && !syntaxErrors ? 'This text is shared: choose below first' : itemLocked;
+  // spec: solstice-format.md#entity — at most one of geometry, x_pivot, zx_pivot.
+  const bare =
+    (node.kind === 'entity' || node.kind === 'template') &&
+    isMap(located?.node) &&
+    ['geometry', 'x_pivot', 'zx_pivot'].every(
+      (k) => getValue(located.node as YAMLMap, k) === undefined,
+    );
   const act = (action: (text: string, doc: Document) => void) => {
     const current = store.getState().file;
     if (!current) return;
@@ -91,13 +106,18 @@ export function PropertiesPanel() {
   };
   const duplicate = () =>
     act((text, doc) => {
-      const copy = duplicateEntity(text, doc, node.id);
+      const copy = (entity ? duplicateEntity : duplicateObject)(text, doc, node.id);
       store.getState().edit(copy.patches, { label: `Duplicate ${node.label}` });
       store.getState().reveal(copy.id);
     });
   const remove = () =>
     act((text, doc) => {
-      store.getState().edit(removeEntity(text, doc, node.id), { label: `Delete ${node.label}` });
+      const patches = entity
+        ? removeEntity(text, doc, node.id)
+        : object
+          ? removeObject(text, doc, node.id)
+          : removeGeometry(text, doc, owner ?? '');
+      store.getState().edit(patches, { label: `Delete ${node.label}` });
     });
 
   return (
@@ -134,19 +154,20 @@ export function PropertiesPanel() {
       </dl>
       {item && (
         <div className="sg-props__actions" role="group" aria-label="Actions">
-          <button type="button" disabled={!!itemLocked} title={itemLocked} onClick={duplicate}>
-            Duplicate
-          </button>
+          {(entity || object) && (
+            <button type="button" disabled={!!itemLocked} title={itemLocked} onClick={duplicate}>
+              Duplicate
+            </button>
+          )}
           <button type="button" disabled={!!itemLocked} title={itemLocked} onClick={remove}>
             Delete
           </button>
-          <AddMenu
-            key={node.id}
-            parent={node.id}
-            locked={
-              locked && !syntaxErrors ? 'This text is shared: choose below first' : itemLocked
-            }
-          />
+          {(node.kind === 'entity' || node.kind === 'template') && (
+            <AddEntityMenu key={`${node.id} child`} parent={node.id} locked={addLocked} />
+          )}
+          {(owner !== undefined || bare) && (
+            <AddObjectMenu key={`${node.id} object`} owner={owner ?? node.id} locked={addLocked} />
+          )}
         </div>
       )}
       {actionError && (
@@ -154,7 +175,7 @@ export function PropertiesPanel() {
           {actionError}.
         </p>
       )}
-      {sections.length > 0 && (
+      {(sections.length > 0 || owner !== undefined) && (
         <>
           {syntaxErrors && <p className="sg-props__note">Read-only: {locked}.</p>}
           {!syntaxErrors && outer && !editAll && (
@@ -211,12 +232,14 @@ export function PropertiesPanel() {
               {copyError.message}: edit it in the YAML tab.
             </p>
           )}
-          <ParamForm
-            owner={node.id}
-            sections={sections}
-            policy={policy}
-            {...(locked ? { locked } : {})}
-          />
+          {sections.length > 0 && (
+            <ParamForm
+              owner={node.id}
+              sections={sections}
+              policy={policy}
+              {...(locked ? { locked } : {})}
+            />
+          )}
         </>
       )}
       <details className="sg-props__details" open={sections.length === 0}>

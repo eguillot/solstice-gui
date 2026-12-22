@@ -51,3 +51,24 @@ test('adds an instance of a template and an empty child', async ({ page }) => {
   await expect(selected).toContainText('entity_1');
   await expect(page.getByRole('combobox', { name: 'Add child' })).toHaveValue('');
 });
+
+test('builds an entity from nothing: shape, material, primary', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('combobox', { name: 'Load example' }).selectOption('heliostat-field');
+  const selected = page.locator('.sg-tree__label--selected');
+  const errors = page.locator('.sg-props .sg-field__error');
+  await page.getByRole('combobox', { name: 'Add entity' }).selectOption({ label: 'Empty entity' });
+  await page.getByRole('combobox', { name: 'Add object' }).selectOption('sphere');
+  await expect(selected).toContainText('sphere');
+  await expect(errors).toHaveCount(2); // radius and material
+  await page.getByRole('textbox', { name: 'radius' }).fill('3');
+  await page.getByRole('combobox', { name: 'material' }).selectOption('*concrete');
+  await expect(errors).toHaveCount(0);
+  await page.locator('.sg-tree__label', { hasText: 'entity_1' }).click();
+  await expect(errors).toHaveCount(1);
+  await page.getByRole('textbox', { name: 'primary' }).fill('0');
+  await expect(errors).toHaveCount(0);
+  await expect(page.getByText(/^▾?\s*1 info/)).toBeVisible();
+  // One geometry only: the menu is now on the geometry.
+  await expect(page.getByRole('combobox', { name: 'Add object' })).toHaveCount(0);
+});

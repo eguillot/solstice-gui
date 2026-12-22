@@ -1,7 +1,16 @@
-import { useEffect, useRef, useState } from 'react';
-import { isMap, isScalar, type Alias, type Document, type YAMLMap, type YAMLSeq } from 'yaml';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  isAlias,
+  isMap,
+  isScalar,
+  type Alias,
+  type Document,
+  type YAMLMap,
+  type YAMLSeq,
+} from 'yaml';
 import { useAppStore, useAppStoreApi } from '../app/storeContext';
 import { addPolyclip, movePolyclip, readClipList, removePolyclip } from '../edit/clips';
+import { materialsFor, setMaterial } from '../edit/geometry';
 import { readField, setField, type FieldState } from '../edit/params';
 import type { Patch } from '../edit/patch';
 import { readSpectrum } from '../edit/spectrum';
@@ -16,6 +25,7 @@ import {
 import { CIRCLE, MAX_POLYCLIPS, OPERATION } from '../schema/clip';
 import { arity, checkField, identifierError } from '../schema/fields';
 import type { FormSection, KindChoice } from '../schema/forms';
+import { emptyDescriptor, MATERIAL_SCHEMAS } from '../schema/material';
 import { stepsOf, stepText } from '../schema/steps';
 import { paramError, type ParamSpec } from '../schema/params';
 import { historyKey } from './keys';
@@ -660,6 +670,96 @@ function KindSelect({
 }
 
 /**
+ * The material of an object (spec: solstice-format.md#geometry): an alias to
+ * a top-level one, or a new descriptor of its own, whose required
+ * parameters are then reported until filled in.
+ */
+function MaterialSelect({
+  owner,
+  object,
+  locked,
+}: {
+  owner: string;
+  object: YAMLMap;
+  locked?: string;
+}) {
+  const store = useAppStoreApi();
+  const yaml = useAppStore((s) => s.file?.yaml);
+  const [failure, setFailure] = useState<string | null>(null);
+  const raw = getValue(object, 'material');
+  const current = isAlias(raw) ? `*${raw.source}` : raw === undefined ? '' : 'own';
+  const defined = useMemo(
+    () => (yaml ? materialsFor(yaml.text, yaml.doc, object).map((m) => `*${m}`) : []),
+    [yaml, object],
+  );
+  const shared = isAlias(raw) && !defined.includes(current) ? [current, ...defined] : defined;
+  const id = `sg-material-${owner}`.replace(/[^\w-]/g, '_');
+  const missing = raw === undefined;
+
+  const change = (value: string) => {
+    const file = store.getState().file;
+    if (!file) return;
+    const text = value.startsWith('*') ? value : `{${value}: ${emptyDescriptor(value)}}`;
+    try {
+      const patches = setMaterial(file.yaml.text, file.yaml.doc, object, text);
+      if (patches.length > 0) store.getState().edit(patches, { label: `Set material to ${value}` });
+      setFailure(null);
+    } catch (e) {
+      setFailure(e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  return (
+    <div className={`sg-field${missing ? ' sg-field--invalid' : ''}`}>
+      <label className="sg-field__label" htmlFor={id}>
+        material
+      </label>
+      <div className="sg-field__inputs">
+        <select
+          id={id}
+          className={`sg-input${missing ? ' sg-input--invalid' : ''}`}
+          aria-invalid={missing ? true : undefined}
+          aria-describedby={missing ? `${id}-error` : undefined}
+          value={current}
+          disabled={locked !== undefined}
+          title={locked}
+          onChange={(e) => change(e.target.value)}
+        >
+          {missing && <option value="">(none)</option>}
+          {current === 'own' && <option value="own">defined here</option>}
+          {shared.length > 0 && (
+            <optgroup label="Materials of the file">
+              {shared.map((m) => (
+                <option key={m} value={m}>
+                  {m}
+                </option>
+              ))}
+            </optgroup>
+          )}
+          <optgroup label="New, for this object">
+            {Object.keys(MATERIAL_SCHEMAS).map((k) => (
+              <option key={k} value={k}>
+                {k}
+              </option>
+            ))}
+          </optgroup>
+        </select>
+      </div>
+      {missing && (
+        <p className="sg-field__error" id={`${id}-error`}>
+          missing required `material`
+        </p>
+      )}
+      {failure && (
+        <p className="sg-field__error" role="alert">
+          {failure}.
+        </p>
+      )}
+    </div>
+  );
+}
+
+/**
  * Single- or double-sided material (spec: solstice-format.md#material). To
  * double-sided: the descriptor is written as both sides, so nothing changes
  * in meaning. To single-sided: one side's descriptor is kept, the other
@@ -1109,6 +1209,9 @@ export function ParamForm({
               spec
             </a>
           </legend>
+          {section.material && (
+            <MaterialSelect owner={owner} object={section.base} {...(locked ? { locked } : {})} />
+          )}
           {section.sides && (
             <SidesSelect
               owner={owner}

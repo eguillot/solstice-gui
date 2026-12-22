@@ -153,6 +153,7 @@ describe('formSections for sun and materials', () => {
   it('adds the material of an object, keeping the path through its alias', () => {
     expect(titles('object', '3/geometry/0')).toEqual([
       ['plane', 'plane'],
+      ['material', '(material)'],
       ['mirror', 'material.mirror'],
       ['normal_map', 'material.mirror.normal_map'],
       ['Object transform', 'transform'],
@@ -170,6 +171,7 @@ describe('formSections for sun and materials', () => {
   it('handles a double-sided object material with an aliased side', () => {
     expect(titles('object', '3/geometry/1')).toEqual([
       ['cuboid', 'cuboid'],
+      ['material', '(material)'],
       ['front: thin_dielectric', 'material.front.thin_dielectric'],
       ['front: normal_map', 'material.front.thin_dielectric.normal_map'],
       ['back: mirror', 'material.back.mirror'],

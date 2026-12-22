@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useAppStore, useAppStoreApi } from '../app/storeContext';
-import { AddMenu } from './AddMenu';
+import { AddEntityMenu } from './AddMenu';
 import type { OutlineKind, OutlineNode } from '../model/outline';
 import {
   groupByKind,
@@ -149,7 +149,7 @@ export function OutlineTree({ nodes }: { nodes: readonly OutlineNode[] }) {
           />{' '}
           Group by kind
         </label>
-        <AddMenu locked={syntaxErrors ? 'Fix the YAML syntax errors first' : undefined} />
+        <AddEntityMenu locked={syntaxErrors ? 'Fix the YAML syntax errors first' : undefined} />
       </div>
       {tree.grouped ? (
         groupByKind(nodes).map((g) => (
