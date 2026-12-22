@@ -43,7 +43,7 @@ export function duplicateAlias(
   const copy = anchoredCopy(text, doc, alias);
   const at = nodeRange(alias);
   if (!at) throw new Error(`*${alias.source} has no source range`);
-  checkBindings(doc, alias, at[0]);
+  checkBindings(doc, deref(doc, alias).node, at[0]);
   if (!parent.flow || !copy.block) return place(text, at, keyOf(parent, alias), copy);
   const holder = containerOf(doc, parent);
   if (holder?.flow) {
@@ -62,8 +62,7 @@ export function duplicateAlias(
  * original is. Refuse the copy when one would then name another node, e.g.
  * an anchor redefined between the original and the copy (review #22).
  */
-function checkBindings(doc: Document, alias: Alias, at: number): void {
-  const target = deref(doc, alias).node;
+export function checkBindings(doc: Document, target: unknown, at: number): void {
   const inner: Alias[] = [];
   visit(target as Node, {
     Alias(_, node) {
@@ -114,32 +113,47 @@ function anchoredCopy(text: string, doc: Document, alias: Alias): Copy {
   if (!target) throw new Error(`*${alias.source} has no anchored node`);
   const [start, end] = rangeOf(target);
   let body = text.slice(start, end).replace(/\s+$/, '');
-  const cuts: [number, number][] = [];
-  visit(target as Node, {
+  const cuts = anchorsIn(text, target, start).filter((a) => a.node !== target);
+  for (const { cut } of cuts.sort((a, b) => b.cut[0] - a.cut[0])) {
+    body = body.slice(0, cut[0] - start) + body.slice(cut[1] - start);
+  }
+  const block = (isMap(target) || isSeq(target)) && !target.flow;
+  return { body, column: columnOf(text, start), block };
+}
+
+export interface AnchorText {
+  node: Node;
+  name: string;
+  /** Span of `&name`. */
+  token: [number, number];
+  /** Span to cut so that nothing is left of it: `&name` and the blanks around. */
+  cut: [number, number];
+}
+
+/** The anchors `&name` declared by `root` and inside it, written after offset `from`. */
+export function anchorsIn(text: string, root: unknown, from: number): AnchorText[] {
+  const found: AnchorText[] = [];
+  visit(root as Node, {
     Node(_, node) {
-      if (node === target || isAlias(node) || !node.anchor) return;
+      if (isAlias(node) || !node.anchor) return;
       const r = nodeRange(node);
       if (!r) return;
       const token = `&${node.anchor}`;
       let pos = text.lastIndexOf(token, r[0]);
-      while (pos >= start && /\S/.test(text[pos + token.length] ?? ' ')) {
+      while (pos >= from && /\S/.test(text[pos + token.length] ?? ' ')) {
         pos = text.lastIndexOf(token, pos - 1); // `&ab` when looking for `&a`
       }
-      if (pos < start) return;
-      let from = pos - start;
-      let to = from + token.length;
-      while (body[to] === ' ') to++;
-      if (body[to] === '\n' || body[to] === '\r' || to >= body.length) {
-        while (from > 0 && body[from - 1] === ' ') from--; // `key: &x⏎` → `key:⏎`
+      if (pos < from) return;
+      const end = pos + token.length;
+      let [a, b] = [pos, end];
+      while (text[b] === ' ') b++;
+      if (b >= text.length || /[\r\n]/.test(text[b] ?? '')) {
+        while (a > from && text[a - 1] === ' ') a--; // `key: &x⏎` → `key:⏎`
       }
-      cuts.push([from, to]);
+      found.push({ node, name: node.anchor, token: [pos, end], cut: [a, b] });
     },
   });
-  for (const [from, to] of cuts.sort((a, b) => b[0] - a[0])) {
-    body = body.slice(0, from) + body.slice(to);
-  }
-  const block = (isMap(target) || isSeq(target)) && !target.flow;
-  return { body, column: columnOf(text, start), block };
+  return found;
 }
 
 /** The key (start offset) of the pair whose value is `value`, if `parent` is a mapping. */

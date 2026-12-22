@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
-import type { Alias, YAMLMap, YAMLSeq } from 'yaml';
+import type { Alias, Document, YAMLMap, YAMLSeq } from 'yaml';
 import { useAppStore, useAppStoreApi } from '../app/storeContext';
 import { duplicateAlias } from '../edit/alias';
+import { duplicateEntity, entityItem, removeEntity } from '../edit/entities';
 import { locate } from '../model/locate';
 import { findNode } from '../model/outline';
 import { formSections } from '../schema/forms';
@@ -22,12 +23,14 @@ export function PropertiesPanel() {
   // usages" (for this selection only) or "copy here".
   const [editAllFor, setEditAllFor] = useState<string | null>(null);
   const [copyError, setCopyError] = useState<{ id: string; message: string } | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [shownFor, setShownFor] = useState(selection);
   if (shownFor !== selection) {
     // Another node: the choice was for the previous one (React's "adjust state on prop change").
     setShownFor(selection);
     setEditAllFor(null);
     setCopyError(null);
+    setActionError(null);
   }
   if (!file || !selection) return <p className="sg-hint">Select a node in the tree.</p>;
   if (!node) return null;
@@ -64,6 +67,38 @@ export function PropertiesPanel() {
   };
   const outer = via[0];
 
+  // Duplicate and delete act on the item of the list that holds the entity:
+  // for an instance, the alias itself, not the shared template (M5).
+  const item =
+    node.kind === 'entity' || node.kind === 'template'
+      ? entityItem(file.yaml.doc, node.id)
+      : undefined;
+  const itemLocked = syntaxErrors
+    ? 'Fix the YAML syntax errors first'
+    : item && item.via.length > 0 && !editAll
+      ? `In a node shared through ${item.via.map((a) => `*${a}`).join(', ')}: choose below first`
+      : undefined;
+  const act = (action: (text: string, doc: Document) => void) => {
+    const current = store.getState().file;
+    if (!current) return;
+    try {
+      action(current.yaml.text, current.yaml.doc);
+      setActionError(null);
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : String(e));
+    }
+  };
+  const duplicate = () =>
+    act((text, doc) => {
+      const copy = duplicateEntity(text, doc, node.id);
+      store.getState().edit(copy.patches, { label: `Duplicate ${node.label}` });
+      store.getState().reveal(copy.id);
+    });
+  const remove = () =>
+    act((text, doc) => {
+      store.getState().edit(removeEntity(text, doc, node.id), { label: `Delete ${node.label}` });
+    });
+
   return (
     <div className="sg-props">
       <dl>
@@ -96,6 +131,21 @@ export function PropertiesPanel() {
           </>
         )}
       </dl>
+      {item && (
+        <div className="sg-props__actions" role="group" aria-label="Actions">
+          <button type="button" disabled={!!itemLocked} title={itemLocked} onClick={duplicate}>
+            Duplicate
+          </button>
+          <button type="button" disabled={!!itemLocked} title={itemLocked} onClick={remove}>
+            Delete
+          </button>
+        </div>
+      )}
+      {actionError && (
+        <p className="sg-field__error" role="alert">
+          {actionError}.
+        </p>
+      )}
       {sections.length > 0 && (
         <>
           {syntaxErrors && <p className="sg-props__note">Read-only: {locked}.</p>}

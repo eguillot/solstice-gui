@@ -3,6 +3,7 @@ import { sunDirection } from '../src/geometry/sun';
 import { applyToPoint, IDENTITY, multiply, type Mat34, type Vec3 } from '../src/geometry/transform';
 import { orientPivots } from '../src/model/pivots';
 import { buildSceneModel, type SceneEntity, type SceneModel } from '../src/model/scene';
+import { TARGET } from '../src/schema/pivot';
 import { loadYaml } from '../src/yaml/load';
 import { readExample } from './helpers';
 
@@ -80,6 +81,20 @@ describe('anchor targets ([PARSER] solparser_find_anchor)', () => {
         'entity h x_pivot target: the anchor `a.c.p` moves with the pivot of entity a: Solstice cannot aim at it',
       ],
     ]);
+  });
+
+  // The example of the `anchor` help (review #72): `self` is the top-level
+  // entity, so the path goes on through the template's own name.
+  it('reaches an anchor of the template through the template’s name', () => {
+    const scene = (id: string) =>
+      model(
+        '- template: &u {name: unit, anchors: [{name: aim, position: [0, 0, 9]}],' +
+          ` children: [{name: h, x_pivot: {target: {anchor: ${id}}}}]}\n` +
+          '- entity: {name: a, children: [*u]}\n',
+      );
+    expect(TARGET.anchor?.help).toContain('self.unit.aim');
+    expect(problems(scene('self.unit.aim'))).toEqual([]);
+    expect(problems(scene('self.aim'))[0]?.[1]).toContain('undefined anchor `self.aim`');
   });
 
   // D16: flush_deferred_target_aliases stores every `self.` target into the x_pivots.

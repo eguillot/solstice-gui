@@ -19,5 +19,8 @@ patches. See the yaml-roundtrip skill.
 - `alias.ts`: the other alias choice, a local copy: `*name` becomes the text
   of its anchored node, without anchors, re-indented (a flow collection
   holding it is rewritten in block style when safe).
+- `entities.ts`: duplicate an entity (next free name) or a template (next free
+  anchor), without its other anchors; delete one, or an instance. Refused when
+  an alias would lose its anchor or name another one.
 
 The store (`src/app/store.ts`) applies them: `edit`, `replaceText`, `undo`, `redo`.
