@@ -13,14 +13,15 @@ import {
 } from 'yaml';
 import { locate } from '../model/locate';
 import { siblingNames } from '../model/names';
-import { deref, getValue, nodeRange, scalarText } from '../yaml/nodes';
+import { deref, getText, getValue, nodeRange, scalarText } from '../yaml/nodes';
 import { anchorsIn, checkBindings } from './alias';
+import { insertPair } from './params';
 import type { Patch } from './patch';
 import { stringScalar } from './scalar';
 import { removePair } from './structure';
 
 /**
- * Duplicating and removing the entities and templates of a scene (M5), as
+ * Adding, duplicating and removing the entities and templates of a scene (M5), as
  * text patches: the item of the top-level list (`- entity: …`) or of a
  * `children` list is copied after itself, or its lines go
  * (spec: solstice-format.md#entity). The rest of the file is untouched.
@@ -235,4 +236,188 @@ export function removeEntity(text: string, doc: Document, id: string): Patch[] {
     return [{ start, end: itemSpan(text, list, index + 1)[0], insert: '' }];
   }
   return [{ start: itemSpan(text, list, index - 1)[1], end, insert: '' }];
+}
+
+/** What a new entity holds: nothing, or an instance of the template `&template`. */
+interface NewEntity {
+  name: string;
+  template?: string;
+}
+
+/** The place of a new entity: at the end of the file's list, or of a `children` list. */
+interface Slot {
+  /** Offset it is written at. */
+  at: number;
+  /** Outline id it gets. */
+  id: string;
+  /** Names of its siblings-to-be. */
+  taken: Set<string>;
+  write: (e: NewEntity) => Patch;
+}
+
+const eolOf = (text: string) => (text.includes('\r\n') ? '\r\n' : '\n');
+
+/** A name as a scalar that reads back as itself, in block and flow style. */
+const nameText = (name: string) => stringScalar(name, undefined, true);
+
+const flowEntity = (e: NewEntity) =>
+  `{name: ${nameText(e.name)}${e.template ? `, children: [*${e.template}]` : ''}}`;
+
+/** Lines of the pairs of a new entity, for a block mapping. */
+const blockEntity = (e: NewEntity) => [
+  `name: ${nameText(e.name)}`,
+  ...(e.template ? [`children: [*${e.template}]`] : []),
+];
+
+function namesIn(doc: Document, entities: readonly unknown[]): Set<string> {
+  const names = new Set<string>();
+  for (const raw of entities) {
+    const { node } = deref(doc, raw);
+    const name = isMap(node) ? getText(doc, node, 'name') : undefined;
+    if (name !== undefined) names.add(name);
+  }
+  return names;
+}
+
+/** The end of `list`, written in its style: `lines` for a block item, `flow` for a flow one. */
+function appendTo(
+  text: string,
+  list: YAMLSeq,
+  lines: (e: NewEntity) => string[],
+  flow: (e: NewEntity) => string,
+): Pick<Slot, 'at' | 'write'> {
+  const last = list.items.length - 1;
+  if (list.flow) {
+    const at = last < 0 ? (nodeRange(list)?.[0] ?? 0) + 1 : itemSpan(text, list, last)[1];
+    const sep = last < 0 ? '' : ', ';
+    return { at, write: (e) => ({ start: at, end: at, insert: sep + flow(e) }) };
+  }
+  const [start, at] = itemSpan(text, list, last);
+  const pad = /^ */.exec(text.slice(start))?.[0] ?? '';
+  const eol = eolOf(text);
+  const open = !text.slice(0, at).endsWith('\n'); // the file's last line has no break
+  return {
+    at,
+    write: (e) => {
+      const body = lines(e)
+        .map((l) => pad + l)
+        .join(eol);
+      return { start: at, end: at, insert: open ? eol + body : body + eol };
+    },
+  };
+}
+
+function slotFor(text: string, doc: Document, parentId?: string): Slot {
+  if (parentId === undefined) {
+    const list = doc.contents;
+    if (!isSeq(list)) throw new Error('Not added: the file is not a list of items');
+    return {
+      id: `${list.items.length}/entity`,
+      taken: namesIn(
+        doc,
+        list.items.map((i) => (isMap(i) ? getValue(i, 'entity') : undefined)),
+      ),
+      ...appendTo(
+        text,
+        list,
+        (e) => ['- entity:', ...blockEntity(e).map((l) => `    ${l}`)],
+        (e) => `{entity: ${flowEntity(e)}}`,
+      ),
+    };
+  }
+  const parent = locate(doc, parentId)?.node;
+  if (!isMap(parent)) throw new Error('Not added: the parent is not a mapping');
+  const raw = getValue(parent, 'children');
+  const list = deref(doc, raw).node;
+  const item = (e: NewEntity) => blockEntity(e).map((l, i) => (i === 0 ? '- ' : '  ') + l);
+  if (isSeq(list)) {
+    return {
+      id: `${parentId}/children/${list.items.length}`,
+      taken: namesIn(doc, list.items),
+      ...appendTo(text, list, item, flowEntity),
+    };
+  }
+  const id = `${parentId}/children/0`;
+  if (raw !== undefined) {
+    // `children:` with no value.
+    const range = nodeRange(raw);
+    if (!isScalar(raw) || raw.value !== null || !range) {
+      throw new Error('Not added: `children` is not a list');
+    }
+    const [start, end] = range;
+    const pad = text[start - 1] === ':' ? ' ' : '';
+    const write = (e: NewEntity) => ({ start, end, insert: `${pad}[${flowEntity(e)}]` });
+    return { id, taken: new Set(), at: start, write };
+  }
+  const { start: at } = insertPair(text, parent, 'children', '');
+  const write = (e: NewEntity): Patch => {
+    if (parent.flow || parent.items.length === 0) {
+      return insertPair(text, parent, 'children', `[${flowEntity(e)}]`);
+    }
+    // A block list under its key, at the same column.
+    const key = insertPair(text, parent, 'children', '');
+    const pad = /( *)children: $/.exec(key.insert)?.[1] ?? '';
+    const lines = item(e).map((l) => eolOf(text) + pad + l);
+    return { ...key, insert: key.insert.trimEnd() + lines.join('') };
+  };
+  return { id, taken: new Set(), at, write };
+}
+
+/** Anchors of the templates an alias written at `at` can name: the last `&name` before it. */
+function templatesBefore(doc: Document, at: number): string[] {
+  const root = doc.contents;
+  if (!isSeq(root)) return [];
+  const inForce = new Map<string, unknown>();
+  visit(doc, {
+    Node(_, node) {
+      if ((nodeRange(node)?.[0] ?? 0) >= at) return visit.BREAK;
+      if (!isAlias(node) && node.anchor) inForce.set(node.anchor, node);
+      return undefined;
+    },
+  });
+  const names: string[] = [];
+  for (const item of root.items) {
+    const t = isMap(item) ? getValue(item, 'template') : undefined;
+    // Not the template that is being edited: it would hold itself.
+    if (!isMap(t) || !t.anchor || (nodeRange(t)?.[1] ?? Infinity) > at) continue;
+    if (inForce.get(t.anchor) === t) names.push(t.anchor);
+  }
+  return names;
+}
+
+/**
+ * Templates that can be instantiated in a new entity of `parentId` (of the
+ * file without it), by anchor: an alias must follow its anchor.
+ */
+export function templatesFor(text: string, doc: Document, parentId?: string): string[] {
+  try {
+    return templatesBefore(doc, slotFor(text, doc, parentId).at);
+  } catch {
+    return []; // `addEntity` says why
+  }
+}
+
+/**
+ * Add an entity at the end of the file, or of the children of `parentId`. It
+ * has a free name and nothing else, which is valid (spec:
+ * solstice-format.md#entity), or an instance of a template as its child: the
+ * entity then gives the instance its own name and transform.
+ */
+export function addEntity(
+  text: string,
+  doc: Document,
+  parentId?: string,
+  template?: string,
+): { patches: Patch[]; id: string } {
+  const slot = slotFor(text, doc, parentId);
+  if (template !== undefined && !templatesBefore(doc, slot.at).includes(template)) {
+    throw new Error(`Not added: &${template} is not a template defined before this place`);
+  }
+  // An anchor may hold a dot, a name may not.
+  const stem = template !== undefined && !/[.\s]/.test(template) ? template : 'entity';
+  const name = nextName(`${stem}_0`, slot.taken);
+  return {
+    patches: [slot.write({ name, ...(template === undefined ? {} : { template }) })],
+    id: slot.id,
+  };
 }

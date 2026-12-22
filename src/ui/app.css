@@ -899,3 +899,7 @@
 .solstice-gui select.sg-example {
   width: 9.5em;
 }
+
+.solstice-gui select.sg-add {
+  width: 7.5em;
+}

@@ -67,6 +67,8 @@ release (`scripts/release-notes.sh`, skill `release`).
 - Examples of real installations by PROMES-CNRS, from the LABEX SOLSTICE
   tutorials: the MICROSOL-R parabolic troughs, a linear Fresnel system and a
   solar tower with 393 heliostats. _Load example_ is now a menu (AUD-09, #63).
+- _Add entity_ (tree) and _Add child_ (properties): an empty entity, or one
+  holding an instance of a template of the file.
 - Duplicate and Delete buttons for an entity, a template or an instance. A
   copy takes the next free name (a template, the next free anchor); an
   element that an alias still uses is not deleted.
