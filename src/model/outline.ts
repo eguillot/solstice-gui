@@ -36,13 +36,21 @@ export interface OutlineNode {
   /** Stable id = usage path in the document, e.g. `3/entity/children/0`. */
   id: string;
   kind: OutlineKind;
+  /**
+   * The node's `name` if it has one, else its anchor, else its kind. A
+   * template goes by its anchor, which is how the file refers to it.
+   */
   label: string;
-  /** Secondary text (shape, material type, target…). */
+  /** Secondary text (kind, shape, material type, target…). */
   detail?: string;
   /** Source span of the node itself (the anchored node when reached via an alias). */
   range?: Range;
   /** Set when this node is reached through `*alias`. */
   viaAlias?: string;
+  /** With `viaAlias`: id of the anchored node where it is defined, if the outline shows it. */
+  definition?: string;
+  /** An object's material given as `*alias`, and the id of its definition as above. */
+  material?: { alias: string; definition?: string };
   /** Anchor (`&name`) declared on this node, with its number of alias usages. */
   anchor?: { name: string; usages: number };
   children: OutlineNode[];
@@ -85,6 +93,9 @@ class Builder {
   private readonly usage: Map<string, number>;
   /** Anchored nodes currently on the recursion stack (cycle guard). */
   private readonly stack = new Set<unknown>();
+  /** YAML node of each outline node (aliases resolved), and of the material of each object. */
+  private readonly sources = new Map<OutlineNode, unknown>();
+  private readonly materials = new Map<OutlineNode, unknown>();
 
   constructor(private readonly doc: Document) {
     this.usage = aliasUsage(doc);
@@ -93,7 +104,37 @@ class Builder {
   build(): OutlineNode[] {
     const root = this.doc.contents;
     if (!isSeq(root)) return [];
-    return root.items.map((item, i) => this.topLevel(item, String(i)));
+    const outline = root.items.map((item, i) => this.topLevel(item, String(i)));
+    this.linkDefinitions(outline);
+    return outline;
+  }
+
+  /** Point the nodes reached through an alias to the place that defines them. */
+  private linkDefinitions(outline: readonly OutlineNode[]): void {
+    const ids = new Map<unknown, string>();
+    const collect = (n: OutlineNode): void => {
+      if (n.viaAlias) return;
+      const source = this.sources.get(n);
+      if (source !== undefined) ids.set(source, n.id);
+      n.children.forEach(collect);
+    };
+    outline.forEach(collect);
+    const link = (n: OutlineNode): void => {
+      const definition = n.viaAlias && ids.get(this.sources.get(n));
+      if (definition) n.definition = definition;
+      const material = n.material && ids.get(this.materials.get(n));
+      if (n.material && material) n.material.definition = material;
+      n.children.forEach(link);
+    };
+    outline.forEach(link);
+  }
+
+  /** Label a node without a `name` by its anchor; what it is goes to the detail. */
+  private byAnchor(node: OutlineNode): OutlineNode {
+    if (!node.anchor) return node;
+    node.detail = [node.label, node.detail].filter(Boolean).join(', ');
+    node.label = node.anchor.name;
+    return node;
   }
 
   private base(
@@ -110,6 +151,7 @@ class Builder {
     if (alias) out.viaAlias = alias;
     const anchor = anchorOf(node);
     if (anchor) out.anchor = { name: anchor, usages: this.usage.get(anchor) ?? 0 };
+    this.sources.set(out, node);
     return out;
   }
 
@@ -134,9 +176,15 @@ class Builder {
         node = this.geometry(pair.value, childId);
         break;
       case 'material':
-        node = this.base(childId, 'material', 'material', pair.value, {
-          detail: this.materialSummary(pair.value),
-        });
+        node = this.byAnchor(
+          this.base(childId, 'material', 'material', pair.value, {
+            detail: this.materialSummary(pair.value),
+          }),
+        );
+        break;
+      case 'medium':
+      case 'spectrum':
+        node = this.byAnchor(this.base(childId, kind, key, pair.value));
         break;
       case 'sun':
         node = this.base(childId, 'sun', 'sun', pair.value, {
@@ -186,7 +234,10 @@ class Builder {
           out.children.push(this.entity(c, `${id}/children/${i}`, 'entity')),
         );
       }
+      if (kind === 'template') details.unshift(out.anchor ? `template ${out.label}` : 'template');
       if (details.length > 0) out.detail = details.join(', ');
+      if (kind === 'template' && out.anchor) out.label = out.anchor.name;
+      else if (name === undefined) return this.byAnchor(out);
       return out;
     } finally {
       this.stack.delete(node);
@@ -200,7 +251,7 @@ class Builder {
       node.items.forEach((obj, i) => out.children.push(this.object(obj, `${id}/${i}`)));
       out.detail = `${node.items.length} object${node.items.length === 1 ? '' : 's'}`;
     }
-    return out;
+    return this.byAnchor(out);
   }
 
   private object(raw: unknown, id: string): OutlineNode {
@@ -212,9 +263,12 @@ class Builder {
     if (material !== undefined) {
       out.detail = this.materialSummary(material);
       const m = deref(this.doc, material);
-      if (m.alias) out.detail = `*${m.alias} (${out.detail})`;
+      if (m.alias) {
+        out.material = { alias: m.alias };
+        this.materials.set(out, m.node);
+      }
     }
-    return out;
+    return this.byAnchor(out);
   }
 
   private pivot(raw: unknown, id: string, kind: string): OutlineNode {
@@ -232,7 +286,7 @@ class Builder {
         }
       }
     }
-    return this.base(id, 'pivot', kind, raw, detail ? { detail } : {});
+    return this.byAnchor(this.base(id, 'pivot', kind, raw, detail ? { detail } : {}));
   }
 
   private anchorNode(raw: unknown, id: string): OutlineNode {
@@ -277,6 +331,16 @@ class Builder {
 /** Build the outline tree of a Solstice document (document order). */
 export function buildOutline(doc: Document): OutlineNode[] {
   return new Builder(doc).build();
+}
+
+/** Outline nodes from a root to the node with this id, or undefined. */
+export function pathTo(nodes: readonly OutlineNode[], id: string): OutlineNode[] | undefined {
+  for (const n of nodes) {
+    if (n.id === id) return [n];
+    const rest = pathTo(n.children, id);
+    if (rest) return [n, ...rest];
+  }
+  return undefined;
 }
 
 /** Depth-first search by id. */

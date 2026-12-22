@@ -34,7 +34,7 @@ export interface SelectEvent {
   /** Usage path of the selected node (e.g. `3/entity/children/0`), null when none. */
   id: string | null;
   kind?: OutlineKind;
-  /** Label shown in the outline (entity name, shape…). */
+  /** Label shown in the outline (entity name, else anchor, shape…). */
   name?: string;
 }
 

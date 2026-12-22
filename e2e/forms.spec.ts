@@ -83,8 +83,8 @@ test('turns a reflectivity into a spectrum pasted from a spreadsheet', async ({ 
   await page.getByRole('button', { name: 'Load example' }).click();
   await page
     .locator('.sg-tree__label')
-    .filter({ hasText: /^\W*material/ })
-    .nth(1)
+    .filter({ hasText: /^\W*concrete/ })
+    .first()
     .click();
   await page.getByRole('button', { name: 'Edit reflectivity as a spectrum' }).click();
 
@@ -120,8 +120,8 @@ test('makes a material double-sided and back, nothing else changed', async ({ pa
   await page.getByRole('button', { name: 'Load example' }).click();
   await page
     .locator('.sg-tree__label')
-    .filter({ hasText: /^\W*material/ })
-    .nth(1)
+    .filter({ hasText: /^\W*concrete/ })
+    .first()
     .click();
   const sides = page.getByRole('combobox', { name: 'sides' });
   await expect(sides).toHaveValue('single');
@@ -227,8 +227,8 @@ test('adds and removes a normal map from the material form', async ({ page }) =>
   // The concrete material: a single matte descriptor.
   await page
     .locator('.sg-tree__label')
-    .filter({ hasText: /^\W*material/ })
-    .nth(1)
+    .filter({ hasText: /^\W*concrete/ })
+    .first()
     .click();
   await page.getByRole('textbox', { name: 'path' }).fill('concrete.ppm');
   await page.getByRole('tab', { name: 'YAML' }).click();

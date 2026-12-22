@@ -14,9 +14,12 @@ test('copies the heliostat template into H1, then edits H1 alone', async ({ page
   await page.goto('/');
   await page.getByRole('button', { name: 'Load example' }).click();
   const tree = page.locator('.sg-tree');
-  const pivots = tree.locator('.sg-tree__label').filter({ hasText: /^\W*pivot/ });
-  await expect(pivots).toHaveCount(3); // the template, H1's and H2's usages
-  await pivots.nth(1).click();
+  const labels = tree.locator('.sg-tree__label');
+  const template = labels.filter({ hasText: /^\W*heliostat/ });
+  const pivots = labels.filter({ hasText: /^\W*pivot/ });
+  await expect(pivots).toHaveCount(2); // H1's and H2's usages
+  await expect(template.locator('.sg-tag')).toHaveText('×2');
+  await pivots.first().click();
 
   // Shared: read-only until a choice is made.
   const z = page.getByRole('textbox', { name: 'translation z' });
@@ -24,10 +27,9 @@ test('copies the heliostat template into H1, then edits H1 alone', async ({ page
   await expect(z).toHaveAttribute('readonly', '');
   await page.getByRole('button', { name: 'Copy *heliostat here' }).click();
 
-  // H1 now holds its own copy; H2 still uses the template (the tag shows on
-  // the template and on H2's usage).
-  await expect(tree.locator('.sg-tag', { hasText: '&heliostat ×1' })).toHaveCount(2);
-  await expect(tree.locator('.sg-tag', { hasText: '&heliostat ×2' })).toHaveCount(0);
+  // H1 now holds its own copy; H2 still uses the template.
+  await expect(template.locator('.sg-tag')).toHaveText('×1');
+  await expect(tree.locator('.sg-tag', { hasText: '*heliostat' })).toHaveCount(1);
   await expect(z).not.toHaveAttribute('readonly', '');
   await z.fill('4');
 

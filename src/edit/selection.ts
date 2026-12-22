@@ -1,15 +1,5 @@
-import type { OutlineNode } from '../model/outline';
+import { pathTo, type OutlineNode } from '../model/outline';
 import { mapOffset, type Patch } from './patch';
-
-/** Outline nodes from a root to the node with this id, or undefined. */
-function pathTo(nodes: readonly OutlineNode[], id: string): OutlineNode[] | undefined {
-  for (const n of nodes) {
-    if (n.id === id) return [n];
-    const rest = pathTo(n.children, id);
-    if (rest) return [n, ...rest];
-  }
-  return undefined;
-}
 
 /** Where a source range lands after the patches, or undefined if it was edited away. */
 function mapRange(

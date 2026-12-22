@@ -16,6 +16,7 @@ import { diffPatch, type Patch } from '../edit/patch';
 import { mapSelection } from '../edit/selection';
 import { readTextFile } from '../io/files';
 import { buildOutline, type OutlineNode } from '../model/outline';
+import { DEFAULT_TREE_VIEW, openTo, type TreeView } from '../model/treeView';
 import { orientPivots, type PivotPoses } from '../model/pivots';
 import { buildSceneModel, stlPaths, type SceneModel } from '../model/scene';
 import { loadYaml, type LoadedYaml } from '../yaml/load';
@@ -85,7 +86,11 @@ export interface AppState {
   setAssets: (files: InputFile[]) => Promise<void>;
   /** Pin the run folder and re-resolve the STL paths. */
   setRunDir: (dir: string) => Promise<void>;
+  /** Select a node; the tree opens down to it. */
   select: (id: string | null) => void;
+  /** How the tree is shown: `grouped` lasts as long as the editor, the open nodes as the file. */
+  tree: TreeView;
+  setTree: (tree: TreeView) => void;
   /**
    * Counter bumped by `reveal`: views showing the source (YAML pane) bring
    * the selected node into view when it changes, even if the selection did not.
@@ -225,7 +230,12 @@ export function createAppStore(): AppStore {
       if (!originals.has(path)) originals.set(path, text);
       const gen = ++generation;
       const { file, pending } = derive(path, text, assets, runDir);
-      set({ file, selection: null, history: session?.history ?? EMPTY_HISTORY });
+      set((s) => ({
+        file,
+        selection: null,
+        history: session?.history ?? EMPTY_HISTORY,
+        tree: { ...DEFAULT_TREE_VIEW, grouped: s.tree.grouped },
+      }));
       await loadStl(gen, assets, pending);
     }
 
@@ -235,7 +245,14 @@ export function createAppStore(): AppStore {
       if (!before) return;
       const { file, pending } = derive(before.path, text, before.assets, before.runDir, before);
       const selection = get().selection;
+      // Nodes opened or closed by hand are followed like the selection.
+      const overrides = new Map<string, boolean>();
+      for (const [id, open] of get().tree.overrides) {
+        const next = mapSelection(before.outline, file.outline, id, applied);
+        if (next !== null) overrides.set(next, open);
+      }
       set((s) => ({
+        tree: { ...s.tree, overrides },
         file,
         history,
         editCount: s.editCount + 1,
@@ -252,6 +269,12 @@ export function createAppStore(): AppStore {
       if (edited.size !== get().edited.size) set({ edited });
       void loadStl(generation, file.assets, pending);
     }
+
+    /** State change selecting `id`: the tree opens down to it. */
+    const selecting = (s: AppState, id: string | null) => ({
+      selection: id,
+      tree: s.file && id !== null ? openTo(s.tree, s.file.outline, id) : s.tree,
+    });
 
     return {
       file: null,
@@ -310,8 +333,10 @@ export function createAppStore(): AppStore {
         set({ file: next });
         await loadStl(gen, file.assets, pending);
       },
-      select: (id) => set({ selection: id }),
-      reveal: (id) => set((s) => ({ selection: id, revealTick: s.revealTick + 1 })),
+      select: (id) => set((s) => selecting(s, id)),
+      tree: DEFAULT_TREE_VIEW,
+      setTree: (tree) => set({ tree }),
+      reveal: (id) => set((s) => ({ ...selecting(s, id), revealTick: s.revealTick + 1 })),
       edit: (patches, options) => {
         const file = get().file;
         if (!file) return;
