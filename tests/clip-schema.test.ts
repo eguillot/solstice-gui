@@ -58,10 +58,10 @@ describe('readClips', () => {
   });
   it('requires operation AND or SUB (case-sensitive)', () => {
     expect(messages(read('[{circle: {radius: 1}}]'))).toEqual([
-      'plane: clip[0]: missing `operation`',
+      'plane: clip[0]: missing required parameter `operation`',
     ]);
     expect(messages(read('[{operation: and, circle: {radius: 1}}]'))).toEqual([
-      'plane: clip[0]: `operation` must be AND or SUB',
+      'plane: clip[0]: `operation` must be one of AND, SUB',
     ]);
   });
   it('requires exactly one contour', () => {

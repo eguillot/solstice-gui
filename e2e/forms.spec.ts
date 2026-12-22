@@ -59,7 +59,9 @@ test('switches the sun shape from the form, nothing invented', async ({ page }) 
   const stdDev = page.getByRole('textbox', { name: 'std_dev' });
   await expect(stdDev).toHaveValue('');
   await expect(page.getByText('missing required parameter `std_dev`').first()).toBeVisible();
+  await expect(stdDev).toHaveAttribute('aria-invalid', 'true');
   await stdDev.fill('0.2');
+  await expect(stdDev).not.toHaveAttribute('aria-invalid');
 
   await page.getByRole('tab', { name: 'YAML' }).click();
   const editor = page.getByRole('textbox', { name: 'YAML source' });

@@ -16,6 +16,14 @@ export const RAY_COLORS: Record<keyof RayLines, string> = {
   target: '#e87bd0',
 };
 
+/** Names in the legend, as the spec words them. */
+export const RAY_LABELS: Record<keyof RayLines, string> = {
+  sunlight: 'sunlight',
+  reflected: 'reflected ray',
+  normal: 'normal',
+  target: 'target point',
+};
+
 /**
  * The rays of every oriented pivot, for a scene of diagonal `size`. A
  * reflected ray is as long as the distance to a target point, so its end

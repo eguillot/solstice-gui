@@ -17,9 +17,13 @@ import { FOCALS } from './shapes';
 export const ANCHOR: ParamSchema = {
   // `self` is not reserved for anchors: the parser checks entity names only.
   name: { type: 'string', required: true, identifier: {}, spec: 'anchors' },
-  position: { type: 'real3', spec: 'anchors' },
+  position: { type: 'real3', unit: 'length', spec: 'anchors' },
   hyperboloid_image_focals: { type: 'external', spec: 'anchors' },
 };
+
+/** Neither position descriptor: also the form's message on `position`. */
+export const POSITION_MISSING =
+  'the position description is missing (`position` or `hyperboloid_image_focals`)';
 
 export interface Anchor {
   /** Index in the `anchors` list. */
@@ -93,10 +97,7 @@ export function readAnchors(doc: Document, raw: unknown, context: string): Ancho
         else ok = false;
       } else ok = false;
     } else if (getValue(map, 'position') === undefined) {
-      err(
-        `${label}: the position description is missing (\`position\` or \`hyperboloid_image_focals\`)`,
-        map,
-      );
+      err(`${label}: ${POSITION_MISSING}`, map);
       ok = false;
     }
     if (ok && name !== undefined && position) anchors.push({ index, name, position });

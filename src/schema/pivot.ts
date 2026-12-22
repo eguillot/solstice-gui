@@ -11,14 +11,14 @@ import { readSun } from './sun';
  */
 const X_PIVOT: ParamSchema = {
   target: { type: 'external', required: true, spec: 'pivots' },
-  ref_point: { type: 'real3', default: [0, 0, 0], spec: 'pivots' },
+  ref_point: { type: 'real3', unit: 'length', default: [0, 0, 0], spec: 'pivots' },
 };
 
 export const PIVOT_SCHEMAS = {
   x_pivot: X_PIVOT,
   zx_pivot: {
     ...X_PIVOT,
-    spacing: { type: 'real', min: { value: 0 }, default: 0, spec: 'pivots' },
+    spacing: { type: 'real', unit: 'length', min: { value: 0 }, default: 0, spec: 'pivots' },
   },
 } as const satisfies Record<string, ParamSchema>;
 
@@ -27,8 +27,10 @@ export type PivotKind = keyof typeof PIVOT_SCHEMAS;
 /** `<target>`: exactly one of these. */
 export const TARGET: ParamSchema = {
   anchor: { type: 'string', spec: 'pivots' },
-  direction: { type: 'real3', spec: 'pivots' },
-  position: { type: 'real3', spec: 'pivots' },
+  // [ANIM] copy_and_normalise_pivot_data: a zero direction does not normalise,
+  // and Solstice cannot create the pivot node.
+  direction: { type: 'real3', nonZero: true, spec: 'pivots' },
+  position: { type: 'real3', unit: 'length', spec: 'pivots' },
   sun: { type: 'external', spec: 'pivots' },
 };
 
@@ -95,19 +97,6 @@ export function readPivot(
   }
   const target = targetOf(key, tv.values, getValue(t.map, 'anchor'));
   if (!target) return { diagnostics: out };
-  // [ANIM] copy_and_normalise_pivot_data: a zero direction does not normalise,
-  // and Solstice cannot create the pivot node.
-  if (target.type === 'direction' && target.direction.every((v) => v === 0)) {
-    const d: Diagnostic = {
-      severity: 'error',
-      message: `${ctx} target: \`direction\` must not be [0, 0, 0]`,
-      spec: 'pivots',
-    };
-    const range = nodeRange(getValue(t.map, 'direction'));
-    if (range) d.range = range;
-    out.push(d);
-    return { diagnostics: out };
-  }
   const pivot: PivotValues = {
     kind,
     refPoint: (p.values.ref_point as Vec3 | undefined) ?? [0, 0, 0],

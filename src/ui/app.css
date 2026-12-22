@@ -325,6 +325,31 @@
   gap: 0.3rem;
 }
 
+.sg-field__unit {
+  color: var(--sg-muted);
+  align-self: center;
+}
+
+/* The unit keeps its own width beside the inputs' equal columns. */
+.sg-field__inputs:has(> .sg-field__unit) {
+  grid-auto-flow: row;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.sg-field__inputs[data-arity='3']:has(> .sg-field__unit) {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+}
+
+.sg-field--invalid > .sg-field__label {
+  color: var(--sg-error);
+}
+
+.sg-form__units {
+  margin: 0.4rem 0 0;
+  color: var(--sg-muted);
+  font-size: 0.85em;
+}
+
 .sg-field__note,
 .sg-field__error {
   grid-column: 2;
@@ -707,7 +732,7 @@
   font-size: 0.85em;
 }
 
-/* Sun direction of the run (spec: #sun), in the view options. */
+/* Colours of the pivots' rays (spec: #pivots), in the view options. */
 .sg-rays {
   display: flex;
   flex-wrap: wrap;
@@ -725,6 +750,7 @@
   vertical-align: middle;
 }
 
+/* Sun direction of the run (spec: #sun), in the view options. */
 .sg-sun {
   border: 0;
   border-top: 1px solid var(--sg-border);

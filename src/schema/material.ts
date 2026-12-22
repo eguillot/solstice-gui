@@ -30,7 +30,7 @@ const MATTE: ParamSchema = {
 
 const THIN_DIELECTRIC: ParamSchema = {
   // Required: `CHECK_PARAM(THICKNESS, "thickness")` in the parser.
-  thickness: { type: 'real', required: true, min: { value: 0 }, spec: 'material' },
+  thickness: { type: 'real', unit: 'length', required: true, min: { value: 0 }, spec: 'material' },
 };
 
 /** Descriptors and their scalar parameters; `dielectric` and `virtual` have none. */

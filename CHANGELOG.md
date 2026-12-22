@@ -45,9 +45,17 @@ release (`scripts/release-notes.sh`, skill `release`).
 - Host page: `mount`'s `sun` option, `setSun` and `getSun`, and
   `onSunChange`, so a host that runs Solstice sets the direction the editor
   shows.
+- Forms: units next to the values that have one (W/m², °), and "Lengths:
+  scene unit (usually m)" once per form, since Solstice leaves lengths free
+  (AUD-01, #55).
+- Forms: a parameter missing or invalid in the file is marked on its field,
+  with the message of its diagnostic, e.g. `std_dev` after switching the sun
+  to `gaussian` (AUD-02, #56).
 
 ### Changed
 
+- The legend of the pivot rays names them in full ("reflected ray",
+  "target point").
 - Releases are cut from the Actions tab (_Release → Run workflow_, with the
   version and the commit) instead of by pushing a tag. A `build` job with a
   read-only token runs the checks and packs the archive; a `publish` job,
@@ -57,6 +65,7 @@ release (`scripts/release-notes.sh`, skill `release`).
 
 ### Fixed
 
+- A read-only form without a `normal_map` no longer invites to type one.
 - Sun direction control: emptying one angle says that both are needed and
   stops showing the last `-D` option.
 

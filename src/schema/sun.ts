@@ -7,7 +7,7 @@ const POSITIVE = { value: 0, open: true } as const;
 
 /** spec: solstice-format.md#sun — `dni` in ]0, INF), W/m². */
 export const SUN: ParamSchema = {
-  dni: { type: 'real', required: true, min: POSITIVE, spec: 'sun' },
+  dni: { type: 'real', unit: 'W/m²', required: true, min: POSITIVE, spec: 'sun' },
   // Default: the SMARTS spectrum (spec: #sun); data in [0, INF).
   spectrum: { type: 'spectrum', defaultText: 'SMARTS 0.28–4 µm', spec: 'sun' },
 };
@@ -15,11 +15,25 @@ export const SUN: ParamSchema = {
 /** spec: solstice-format.md#sun — at most one sun shape; none = point source. */
 export const SUN_SHAPES = {
   pillbox: {
-    half_angle: { type: 'real', required: true, min: POSITIVE, max: { value: 90 }, spec: 'sun' },
+    half_angle: {
+      type: 'real',
+      unit: '°',
+      required: true,
+      min: POSITIVE,
+      max: { value: 90 },
+      spec: 'sun',
+    },
   },
   // D13: the parser bounds it to ]0, 90] (the man page says ]0, INF)).
   gaussian: {
-    std_dev: { type: 'real', required: true, min: POSITIVE, max: { value: 90 }, spec: 'sun' },
+    std_dev: {
+      type: 'real',
+      unit: '°',
+      required: true,
+      min: POSITIVE,
+      max: { value: 90 },
+      spec: 'sun',
+    },
   },
   buie: {
     csr: { type: 'real', required: true, min: { value: 1e-6 }, max: { value: 0.849 }, spec: 'sun' },

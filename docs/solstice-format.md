@@ -23,8 +23,21 @@ Where the man page and the code disagree, the divergence is listed in
 Solstice actually accepts; the man page for intent. Anything not yet confirmed
 by running Solstice is marked **TODO(verify)**.
 
-Units: lengths are free (consistent with the scene, usually metres); angles in
+### Units
+
+Lengths are free (consistent with the scene, usually metres); angles in
 **degrees**; DNI in W/m²; wavelengths in µm in the man page examples.
+
+| Unit | Parameters |
+| --- | --- |
+| W/m² | `dni` |
+| ° | `half_angle`, `std_dev`, `rotation` |
+| µm | `wavelength` |
+| length | `size`, `height`, `radius`, `focal`, `real`, `image`, `center`, `vertices`, `translation`, `position`, `ref_point`, `spacing`, `thickness` |
+
+Every other parameter has no unit here. The two `extinction` have none
+either: the man page gives m⁻¹ for the atmosphere, which its bounds put in
+doubt (D6), and nothing for a medium.
 
 ---
 

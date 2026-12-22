@@ -21,6 +21,10 @@ export interface Bound {
 export interface ParamSpec {
   type: ParamType;
   required?: boolean;
+  /** Message when a required key is missing, if not the usual one. */
+  missingText?: string;
+  /** A vector that must not be null (a pivot's `direction`, spec: #pivots). */
+  nonZero?: true;
   /** Applies to every component of real2/real3. */
   min?: Bound;
   max?: Bound;
@@ -39,6 +43,12 @@ export interface ParamSpec {
    * tab), minus the reserved words (spec: solstice-format.md#entity).
    */
   identifier?: { reserved?: readonly string[] };
+  /**
+   * Unit shown next to the value, only where the spec gives one. `length`:
+   * free in Solstice, so the form says "scene unit (usually m)" once.
+   * spec: solstice-format.md#units
+   */
+  unit?: 'W/m²' | '°' | 'length';
   /** Anchor in docs/solstice-format.md. */
   spec: string;
 }
@@ -51,6 +61,9 @@ export interface ReadResult {
   values: ParamValues;
   diagnostics: Diagnostic[];
 }
+
+const missingMessage = (key: string, p: ParamSpec): string =>
+  p.missingText ?? `missing required parameter \`${key}\``;
 
 export function interval(p: ParamSpec): string {
   const lo = p.min ? `${p.min.open ? ']' : '['}${p.min.value}` : '(-INF';
@@ -68,13 +81,15 @@ export function inBounds(p: ParamSpec, v: number): boolean {
  * Read and validate the parameters of `map` against `schema`.
  * Unknown keys, missing required keys, wrong types and out-of-bound values are
  * errors (Solstice rejects them: spec: solstice-format.md#yaml-dialect).
- * Defaults are filled in for absent optional keys.
+ * Defaults are filled in for absent optional keys. `partial`: `schema` holds
+ * only some of the keys, so the others are not reported.
  */
 export function readParams(
   doc: Document,
   map: YAMLMap,
   schema: ParamSchema,
   context: string,
+  { partial = false }: { partial?: boolean } = {},
 ): ReadResult {
   const values: ParamValues = {};
   const diagnostics: Diagnostic[] = [];
@@ -86,14 +101,14 @@ export function readParams(
   };
 
   for (const key of keysOf(map)) {
-    if (!(key in schema))
+    if (!partial && !(key in schema))
       err(`unknown parameter \`${key}\``, map, Object.values(schema)[0]?.spec ?? '');
   }
 
   for (const [key, p] of Object.entries(schema)) {
     const raw = getValue(map, key);
     if (raw === undefined) {
-      if (p.required) err(`missing required parameter \`${key}\``, map, p.spec);
+      if (p.required) err(missingMessage(key, p), map, p.spec);
       else if (p.default !== undefined) {
         values[key] = Array.isArray(p.default)
           ? [...(p.default as number[])]
@@ -185,9 +200,27 @@ export function readParams(
     if (nums.length !== n) continue;
     if (!nums.every((v) => inBounds(p, v))) {
       err(`\`${key}\` components must be in ${interval(p)}`, where, p.spec);
+    } else if (p.nonZero && nums.every((v) => v === 0)) {
+      err(`\`${key}\` must not be [${nums.map(() => 0).join(', ')}]`, where, p.spec);
     } else values[key] = nums;
   }
   return { values, diagnostics };
+}
+
+/**
+ * What the diagnostics say about one key of `map` (aliases resolved), without
+ * their context: the message a form shows on the key's field. `map`
+ * undefined: the mapping itself is missing, and all its keys with it.
+ */
+export function paramError(
+  doc: Document,
+  map: YAMLMap | undefined,
+  key: string,
+  spec: ParamSpec,
+): string | undefined {
+  if (!map) return spec.required ? missingMessage(key, spec) : undefined;
+  const { diagnostics } = readParams(doc, map, { [key]: spec }, '', { partial: true });
+  return diagnostics.find((d) => d.severity === 'error')?.message.replace(/^: /, '');
 }
 
 /** One `<spectrum-data-list>` item; `data` takes the bounds of its use. */
