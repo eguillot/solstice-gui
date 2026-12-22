@@ -52,8 +52,20 @@ release (`scripts/release-notes.sh`, skill `release`).
   with the message of its diagnostic, e.g. `std_dev` after switching the sun
   to `gaussian` (AUD-02, #56).
 
+- Tree: _Expand all_, _Collapse all_ and _Expand / Collapse instances_;
+  template instances start closed, and selecting a node in one opens it
+  (AUD-07, #61).
+- Tree: a double-click on a node reached through an alias, or a click on its
+  `*alias` tag (also on an object's material), selects its definition
+  (AUD-08, #62).
+- Tree: _Group by kind_ lists the items under headings; the order of the
+  file stays the default (AUD-06, #60).
+
 ### Changed
 
+- Tree: a node without a `name` shows its anchor (`mirror`, `facet`) instead
+  of its kind, which moves to the detail; a template shows its anchor first.
+  A host's `onSelect` gets the same label as `name` (AUD-05, #57).
 - The legend of the pivot rays names them in full ("reflected ray",
   "target point").
 - Releases are cut from the Actions tab (_Release → Run workflow_, with the

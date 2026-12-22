@@ -24,15 +24,39 @@ describe('buildOutline — heliostat example', () => {
   it('lists top-level items in document order', () => {
     expect(outline.map((n) => `${n.kind}:${n.label}`)).toEqual([
       'sun:sun',
-      'material:material',
-      'material:material',
-      'geometry:geometry',
+      'material:mirror',
+      'material:concrete',
+      'geometry:facet',
       'entity:tower',
-      'template:pivot',
+      'template:heliostat',
       'entity:H1',
       'entity:H2',
       'entity:control_room',
     ]);
+  });
+
+  // AUD-05: name, else anchor, else kind; what the node is goes to the detail.
+  it('labels nodes by name or anchor, with the kind as a detail', () => {
+    expect(outline.slice(1, 6).map((n) => n.detail)).toEqual([
+      'material, front: mirror / back: matte',
+      'material, matte',
+      'geometry, 1 object',
+      undefined,
+      'template pivot, zx_pivot',
+    ]);
+    const tower = outline[4]!.children[0]!;
+    expect([tower.label, tower.detail]).toEqual(['geometry', '1 object']);
+    // The sun is unique: its anchor (`&sun`) stays a tag.
+    expect(outline[0]!.label).toBe('sun');
+  });
+
+  // AUD-08
+  it('links what is reached through an alias to its definition', () => {
+    const at = (id: string) => findNode(outline, id)!;
+    expect(at('6/entity/children/0').definition).toBe('5/template');
+    expect(at('6/entity/children/0/children/0/geometry').definition).toBe('3/geometry');
+    expect(at('3/geometry/0').material).toEqual({ alias: 'mirror', definition: '1/material' });
+    expect(at('5/template').definition).toBeUndefined();
   });
 
   it('builds the entity hierarchy with geometry, pivots and anchors', () => {
@@ -64,7 +88,9 @@ describe('buildOutline — heliostat example', () => {
     const geometry = reflector.children[0]!;
     expect(geometry.viaAlias).toBe('facet');
     expect(geometry.children[0]!.label).toBe('plane');
-    expect(geometry.children[0]!.detail).toBe('*mirror (front: mirror / back: matte)');
+    expect(geometry.label).toBe('facet');
+    expect(geometry.children[0]!.material?.alias).toBe('mirror');
+    expect(geometry.children[0]!.detail).toBe('front: mirror / back: matte');
   });
 
   it('gives each template usage its own id but the same source range', () => {
@@ -102,7 +128,7 @@ describe('buildOutline — other fixtures', () => {
 
   it('still builds a tree for a spec-invalid scene', () => {
     const { outline } = outlineOf('invalid-spec.yaml');
-    expect(outline.map((n) => n.label)).toEqual(['material', 'bad.name', 'group', 'self']);
+    expect(outline.map((n) => n.label)).toEqual(['m', 'bad.name', 'group', 'self']);
     expect(shape([findNode(outline, '2/entity')!])).toEqual([
       { 'entity:group': ['pivot:x_pivot', { 'entity:inner': ['pivot:zx_pivot'] }] },
     ]);
