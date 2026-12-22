@@ -7,7 +7,7 @@ test('loads the example, renders, selects and exports byte for byte', async ({ p
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
 
   await page.goto('/');
-  await page.getByRole('button', { name: 'Load example' }).click();
+  await page.getByRole('combobox', { name: 'Load example' }).selectOption('heliostat-field');
 
   const tree = page.locator('.sg-tree');
   await expect(tree.locator('.sg-tree__label', { hasText: 'control_room' })).toBeVisible();
@@ -85,7 +85,7 @@ test('sets the sun direction of the run without editing the file', async ({ page
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
 
   await page.goto('/');
-  await page.getByRole('button', { name: 'Load example' }).click();
+  await page.getByRole('combobox', { name: 'Load example' }).selectOption('heliostat-field');
   // spec: solstice-format.md#pivots — pivots rest until the direction is set.
   const rest = page.getByText('2 pivot(s) shown in their rest orientation', { exact: false });
   await expect(rest).toHaveCount(1);

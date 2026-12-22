@@ -8,7 +8,7 @@ test('opens instances, goes to definitions and groups by kind', async ({ page })
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
 
   await page.goto('/');
-  await page.getByRole('button', { name: 'Load example' }).click();
+  await page.getByRole('combobox', { name: 'Load example' }).selectOption('heliostat-field');
   const labels = page.locator('.sg-tree__label');
   const selected = page.locator('.sg-tree__label--selected');
   const reflectors = labels.filter({ hasText: /^\W*reflector/ });

@@ -1,4 +1,4 @@
-import { useRef, type ChangeEvent } from 'react';
+import { useRef, useState, type ChangeEvent } from 'react';
 import type { InputFile } from '../app/store';
 import { useEditorOptions } from '../app/options';
 import { useAppStore } from '../app/storeContext';
@@ -6,14 +6,7 @@ import { downloadText } from '../io/files';
 import { exportYaml } from '../yaml/load';
 import type { Focus } from './layout';
 import { confirmDiscard } from './unsaved';
-// Bundled verbatim (`?raw`), so the demo page works without local files.
-import exampleText from '../../examples/heliostat-field.yaml?raw';
-import exampleStl from '../../examples/assets/control-room.stl?raw';
-
-const EXAMPLE: InputFile[] = [
-  { path: 'examples/heliostat-field.yaml', blob: new Blob([exampleText]) },
-  { path: 'examples/assets/control-room.stl', blob: new Blob([exampleStl]) },
-];
+import { EXAMPLES } from './examples';
 
 /** Files from an <input>, keyed by their path inside the chosen folder if any. */
 function inputFiles(e: ChangeEvent<HTMLInputElement>): InputFile[] {
@@ -57,6 +50,22 @@ export function Toolbar({ focus, onFocus, compact }: ToolbarProps) {
   const redoStep = history.redo.at(-1);
   const open = (files: InputFile[]) => {
     if (confirmDiscard(edited, guardUnsaved)) void openFiles(files);
+  };
+
+  const [exampleError, setExampleError] = useState(false);
+  /** The latest example asked for: a slower, earlier one must not replace it. */
+  const asked = useRef('');
+  const openExample = async (id: string) => {
+    const example = EXAMPLES.find((x) => x.id === id);
+    if (!example || !confirmDiscard(edited, guardUnsaved)) return;
+    asked.current = id;
+    try {
+      const files = await example.load();
+      setExampleError(false);
+      if (asked.current === id) await openFiles(files);
+    } catch {
+      setExampleError(true);
+    }
   };
 
   const onPick = (e: ChangeEvent<HTMLInputElement>) => {
@@ -118,10 +127,24 @@ export function Toolbar({ focus, onFocus, compact }: ToolbarProps) {
         </>
       )}
       {toolbar.example && (
-        <button type="button" onClick={() => open(EXAMPLE)}>
-          Load example
-        </button>
+        // A menu: always back on its title, since the open file is shown beside.
+        <select
+          className="sg-example"
+          aria-label="Load example"
+          value=""
+          onChange={(e) => void openExample(e.target.value)}
+        >
+          <option value="" disabled>
+            Load example…
+          </option>
+          {EXAMPLES.map((x) => (
+            <option key={x.id} value={x.id}>
+              {x.title}
+            </option>
+          ))}
+        </select>
       )}
+      {exampleError && <span role="alert">The example could not be loaded.</span>}
       <span className="sg-group" role="group" aria-label="History">
         <button
           type="button"

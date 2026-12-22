@@ -11,7 +11,7 @@ test('types in the YAML pane, updates the scene, undoes and exports', async ({ p
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
 
   await page.goto('/');
-  await page.getByRole('button', { name: 'Load example' }).click();
+  await page.getByRole('combobox', { name: 'Load example' }).selectOption('heliostat-field');
   const tree = page.locator('.sg-tree');
   await expect(tree.locator('.sg-tree__label', { hasText: 'control_room' })).toBeVisible();
 
@@ -61,7 +61,7 @@ test('types in the YAML pane, updates the scene, undoes and exports', async ({ p
   await page.keyboard.type('3');
   await expect(page.locator('.sg-toolbar__edited')).toBeVisible();
   page.once('dialog', (d) => void d.dismiss());
-  await page.getByRole('button', { name: 'Load example' }).click();
+  await page.getByRole('combobox', { name: 'Load example' }).selectOption('heliostat-field');
   await expect(tree.locator('.sg-tree__label', { hasText: 'control_room_23' })).toBeVisible();
 
   expect(errors).toEqual([]);
@@ -69,7 +69,7 @@ test('types in the YAML pane, updates the scene, undoes and exports', async ({ p
 
 test('a syntax error typed in the pane is marked in place and undone', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Load example' }).click();
+  await page.getByRole('combobox', { name: 'Load example' }).selectOption('heliostat-field');
   await page.getByRole('tab', { name: 'YAML' }).click();
   const editor = page.getByRole('textbox', { name: 'YAML source' });
   await editor.focus();
@@ -86,7 +86,7 @@ test('a syntax error typed in the pane is marked in place and undone', async ({ 
 for (const where of ['start', 'end'] as const) {
   test(`types a new entity char by char at the ${where} of the file`, async ({ page }) => {
     await page.goto('/');
-    await page.getByRole('button', { name: 'Load example' }).click();
+    await page.getByRole('combobox', { name: 'Load example' }).selectOption('heliostat-field');
     const tree = page.locator('.sg-tree');
     await tree.locator('.sg-tree__label', { hasText: 'control_room' }).click();
     await page.getByRole('tab', { name: 'YAML' }).click();

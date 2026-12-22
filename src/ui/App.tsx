@@ -95,7 +95,7 @@ export function App() {
               {toolbar.open && 'Open or drop a Solstice .yaml file (with its STL files). '}
               {toolbar.example && (
                 <>
-                  Click <em>Load example</em> for a demo scene.
+                  Pick a demo scene in <em>Load example</em>.
                 </>
               )}
             </p>

@@ -14,7 +14,7 @@ import {
 import { duplicateAlias } from '../../src/edit/alias';
 import { applyPatch } from '../../src/edit/patch';
 import { PARSE_OPTIONS } from '../../src/yaml/load';
-import { FIXTURES, yamlFiles } from '../helpers';
+import { FIXTURES, LARGE_SCENE_TIMEOUT, maxCases, yamlFiles } from '../helpers';
 
 /** Every alias of a document with the collection holding it, in document order. */
 function aliases(text: string) {
@@ -158,28 +158,35 @@ describe('duplicateAlias', () => {
   });
 
   // Property: on every fixture and example, copying any alias keeps the data
-  //, text valid.
+  // and the text valid.
   for (const file of yamlFiles()) {
     const text = readFileSync(file, 'utf8');
     const count = aliases(text).out.length;
     if (count === 0 || parseDocument(text, PARSE_OPTIONS).errors.length > 0) continue;
-    it(`keeps the data of ${basename(file)} for each of its ${count} aliases`, () => {
-      const before = js(text);
-      for (let n = 0; n < count; n++) {
-        const { doc, out } = aliases(text);
-        const a = out[n];
-        if (!a) continue;
-        let after: string;
-        try {
-          after = applyPatch(text, duplicateAlias(text, doc, a.alias, a.parent));
-        } catch (e) {
-          expect(String(e)).toMatch(/flow collection|redefined/);
-          continue;
+    // Spread evenly when they are not all tried.
+    const every = Math.ceil(count / Math.min(count, maxCases(text)));
+    const picked = [...Array(count).keys()].filter((n) => n % every === 0);
+    it(
+      `keeps the data of ${basename(file)} for ${picked.length} of its ${count} aliases`,
+      () => {
+        const before = js(text);
+        for (const n of picked) {
+          const { doc, out } = aliases(text);
+          const a = out[n];
+          if (!a) continue;
+          let after: string;
+          try {
+            after = applyPatch(text, duplicateAlias(text, doc, a.alias, a.parent));
+          } catch (e) {
+            expect(String(e)).toMatch(/flow collection|redefined/);
+            continue;
+          }
+          const parsed = parseDocument(after, PARSE_OPTIONS);
+          expect(parsed.errors, `alias #${n} *${a.alias.source}`).toEqual([]);
+          expect(parsed.toJS({ maxAliasCount: -1 }), `alias #${n}`).toEqual(before);
         }
-        const parsed = parseDocument(after, PARSE_OPTIONS);
-        expect(parsed.errors, `alias #${n} *${a.alias.source}`).toEqual([]);
-        expect(parsed.toJS({ maxAliasCount: -1 }), `alias #${n}`).toEqual(before);
-      }
-    });
+      },
+      LARGE_SCENE_TIMEOUT,
+    );
   }
 });

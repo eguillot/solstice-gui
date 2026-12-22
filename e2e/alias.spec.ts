@@ -12,7 +12,7 @@ test('copies the heliostat template into H1, then edits H1 alone', async ({ page
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
 
   await page.goto('/');
-  await page.getByRole('button', { name: 'Load example' }).click();
+  await page.getByRole('combobox', { name: 'Load example' }).selectOption('heliostat-field');
   const tree = page.locator('.sg-tree');
   const labels = tree.locator('.sg-tree__label');
   const template = labels.filter({ hasText: /^\W*heliostat/ });

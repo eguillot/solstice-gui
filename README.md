@@ -47,7 +47,7 @@ Then open [`examples/heliostat-field.yaml`](examples/heliostat-field.yaml).
 
 Other commands: `npm test`, `npm run e2e` (Playwright), `npm run lint`, `npm run typecheck`, `npm run build`, `npm run build:lib` (library for host pages, `docs/EMBEDDING.md`), `npm run preview`.
 
-**Online demo: <https://eguillot.github.io/solstice-gui/>** (click _Load example_ or open your own file).
+**Online demo: <https://eguillot.github.io/solstice-gui/>** (pick a scene in _Load example_ or open your own file).
 
 ## Documentation
 
@@ -61,3 +61,7 @@ Other commands: `npm test`, `npm run e2e` (Playwright), `npm run lint`, `npm run
 
 [GPL-3.0-or-later](LICENSE), like Solstice. This project is not affiliated
 with Méso-Star.
+
+The MICROSOL-R example is © CNRS 2017, the linear Fresnel and solar tower
+examples © CNRS 2018, GPL v3 or later: tutorials by PROMES-CNRS from the
+[LABEX SOLSTICE site](https://www.labex-solstice.fr/solstice-software/).

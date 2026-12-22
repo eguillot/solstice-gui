@@ -887,3 +887,8 @@
 .sg-sun__error {
   color: var(--sg-error);
 }
+
+/* As wide as its title, not as its longest scene. */
+.solstice-gui select.sg-example {
+  width: 9.5em;
+}
