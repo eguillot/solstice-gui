@@ -618,7 +618,7 @@ describe('names and anchors', () => {
       ['to.wer', /invalid character `\.`/],
       ['to wer', /invalid space or tabulation/],
       ['self', /`self` is reserved/],
-      ['field', /a sibling already has this name/],
+      ['field', /another entity has this name/],
     ] as const) {
       type('name', bad);
       expect(screen.getByRole('alert').textContent).toMatch(why);
@@ -636,7 +636,9 @@ describe('names and anchors', () => {
     act(() => store.getState().select('1/entity/anchors/0'));
     panel(store);
     type('name', 'low');
-    expect(screen.getByRole('alert').textContent).toMatch(/a sibling already has this name/);
+    expect(screen.getByRole('alert').textContent).toMatch(
+      /an anchor named `\w+` is already defined in this entity/,
+    );
     // `self` is not reserved for anchors.
     type('name', 'self');
     expect(text(store)).toContain('{name: self, position: [0, 0, 10]}');
@@ -673,14 +675,14 @@ describe('names and anchors', () => {
     act(() => store.getState().select('0/template'));
     panel(store);
     type('name', 'h1');
-    expect(screen.getByRole('alert').textContent).toMatch(/a sibling already has this name/);
+    expect(screen.getByRole('alert').textContent).toMatch(/another entity has this name/);
     expect(text(store)).toBe(T);
     cleanup();
     // And the other way round.
     act(() => store.getState().select('1/entity/children/0'));
     panel(store);
     type('name', 'heliostat');
-    expect(screen.getByRole('alert').textContent).toMatch(/a sibling already has this name/);
+    expect(screen.getByRole('alert').textContent).toMatch(/another entity has this name/);
     expect(text(store)).toBe(T);
   });
 });
@@ -904,6 +906,78 @@ describe('errors of the file on their field (AUD-02)', () => {
       'the position description is missing (`position` or `hyperboloid_image_focals`)',
     );
   });
+
+  it('leaves a parent that is not a mapping to its own diagnostic (review #68)', async () => {
+    const object = (yaml: string) => `- entity: {name: a, primary: 0, geometry: [{${yaml}}]}\n`;
+    for (const [yaml, id, labels, message] of [
+      [
+        object('sphere: {radius: 1}, material: {mirror: 3}'),
+        '0/entity/geometry/0',
+        ['reflectivity', 'slope_error', 'path'],
+        'expected a mapping',
+      ],
+      [
+        object(
+          'sphere: {radius: 1}, material: {mirror: {reflectivity: 1, slope_error: 0, normal_map: 3}}',
+        ),
+        '0/entity/geometry/0',
+        ['path'],
+        'normal_map: expected a mapping',
+      ],
+      ['- sun: {dni: 1000, buie: 3}\n', '0/sun', ['csr'], 'sun buie: expected a mapping'],
+    ] as const) {
+      const store = await open(yaml);
+      act(() => store.getState().select(id));
+      const { unmount } = panel(store);
+      for (const label of labels) expect(invalid(label), `${yaml} ${label}`).toBeNull();
+      expect(screen.queryByText(/missing required parameter/)).toBeNull();
+      expect(
+        store
+          .getState()
+          .file?.scene.diagnostics.map((d) => d.message)
+          .join('\n'),
+      ).toContain(message);
+      unmount();
+    }
+  });
+
+  it('names the missing focals, not the keys under them (review #68)', async () => {
+    const store = await open(
+      '- entity: {name: a, primary: 0, geometry: [{hyperbol: {clip: [{operation: AND, circle: {radius: 1}}]}, material: {virtual: }}]}\n',
+    );
+    act(() => store.getState().select('0/entity/geometry/0'));
+    panel(store);
+    for (const label of ['real', 'image']) expect(invalid(label)).toBe('true');
+    expect(
+      screen.getAllByText((t) => t.trim() === 'missing required parameter `focals`'),
+    ).toHaveLength(2);
+    expect(
+      store
+        .getState()
+        .file?.scene.diagnostics.map((d) => d.message)
+        .join('\n'),
+    ).toContain('hyperbol: missing required parameter `focals`');
+  });
+
+  it('says what the diagnostic says of a duplicate name (review #68)', async () => {
+    const store = await open(
+      '- entity: {name: a, anchors: [{name: x, position: [0, 0, 0]}, {name: x, position: [1, 0, 0]}]}\n- entity: {name: a}\n',
+    );
+    const all = store
+      .getState()
+      .file?.scene.diagnostics.map((d) => d.message)
+      .join('\n');
+    for (const [id, message] of [
+      ['1/entity', 'another entity has this name'],
+      ['0/entity/anchors/1', 'an anchor named `x` is already defined in this entity'],
+    ] as const) {
+      act(() => store.getState().select(id));
+      const { unmount } = panel(store);
+      expect(screen.getByText((t) => t.trim() === message)).toBeTruthy();
+      expect(all).toContain(message);
+      unmount();
+    }
+  });
 });
 
 describe('clip form', () => {
@@ -1062,6 +1136,18 @@ describe('normal map form', () => {
     expect(screen.getByLabelText('path')).toHaveProperty('value', 'bumps.ppm');
     fireEvent.change(screen.getByLabelText('path'), { target: { value: 'b2.ppm' } });
     expect(text(store)).toContain('normal_map: {path: b2.ppm}}}');
+  });
+
+  it('does not invite to type one in a read-only form (review #54)', async () => {
+    const store = await open(`- geometry: &g
+    - sphere: {radius: 1}
+      material: {matte: {reflectivity: 0.5}}
+- entity: {name: a, primary: 0, geometry: *g}
+`);
+    act(() => store.getState().select('1/entity/geometry/0'));
+    panel(store);
+    expect(screen.getByLabelText('path')).toHaveProperty('readOnly', true);
+    expect(screen.queryByText(/type a value to add one/)).toBeNull();
   });
 
   it('offers none on virtual', async () => {

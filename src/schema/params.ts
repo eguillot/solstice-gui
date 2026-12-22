@@ -209,16 +209,14 @@ export function readParams(
 
 /**
  * What the diagnostics say about one key of `map` (aliases resolved), without
- * their context: the message a form shows on the key's field. `map`
- * undefined: the mapping itself is missing, and all its keys with it.
+ * their context: the message a form shows on the key's field.
  */
 export function paramError(
   doc: Document,
-  map: YAMLMap | undefined,
+  map: YAMLMap,
   key: string,
   spec: ParamSpec,
 ): string | undefined {
-  if (!map) return spec.required ? missingMessage(key, spec) : undefined;
   const { diagnostics } = readParams(doc, map, { [key]: spec }, '', { partial: true });
   return diagnostics.find((d) => d.severity === 'error')?.message.replace(/^: /, '');
 }

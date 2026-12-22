@@ -33,6 +33,14 @@ function placeholder(spec: ParamSpec, c: number): string {
   return spec.defaultText ?? '';
 }
 
+/** A sibling's name (spec: #entity, #anchors), in the words of the diagnostics. */
+function takenError(section: FormSection, name: string, text: string): string | undefined {
+  if (!section.taken?.[name]?.includes(text)) return undefined;
+  return section.spec === 'anchors'
+    ? `an anchor named \`${text}\` is already defined in this entity`
+    : 'another entity has this name';
+}
+
 /**
  * What is wrong in the file with the field `name` of `section`, in the words
  * of its diagnostic: missing, invalid, or a name refused or already taken.
@@ -45,27 +53,26 @@ function fileError(
   spec: ParamSpec,
 ): string | undefined {
   if (!doc) return undefined;
-  let map: YAMLMap | undefined = section.base;
+  let map: YAMLMap = section.base;
   for (const key of section.prefix) {
     const raw: unknown = getValue(map, key);
-    // An optional key that is not set misses nothing.
-    if (raw === undefined && section.optional) return undefined;
+    // The missing key is the mapping's (a hyperbol's `focals`), not those under
+    // it; an optional mapping that is not set misses nothing.
+    if (raw === undefined)
+      return spec.required && !section.optional
+        ? `missing required parameter \`${key}\``
+        : undefined;
     const node: unknown = deref(doc, raw).node;
-    if (!isMap(node)) {
-      map = undefined;
-      break;
-    }
+    // Not a mapping: the diagnostic is about this value, not about the fields under it.
+    if (!isMap(node)) return undefined;
     map = node;
   }
   const error = paramError(doc, map, name, spec);
-  if (error || !map || !spec.identifier) return error;
+  if (error || !spec.identifier) return error;
   const text = scalarText(deref(doc, getValue(map, name)).node);
   if (text === undefined) return undefined;
   if (spec.identifier.reserved?.includes(text)) return `the name \`${text}\` is reserved`;
-  return (
-    identifierError(text) ??
-    (section.taken?.[name]?.includes(text) ? 'a sibling already has this name' : undefined)
-  );
+  return identifierError(text) ?? takenError(section, name, text);
 }
 
 /** The M3 alias policy, chosen in the properties panel. */
@@ -177,13 +184,8 @@ function Field({ owner, section, name, spec, locked, policy, onSpectrum }: Field
   // Absent and left blank: nothing to write, nothing to report.
   const blank = (texts: string[]) => state.kind !== 'value' && texts.every((t) => t.trim() === '');
   // A sibling's name is taken (spec: #entity, #anchors): reported, not written.
-  const taken = section.taken?.[name];
   const check = (texts: string[]) =>
-    checkField(spec, texts).map(
-      (e, c) =>
-        e ??
-        (taken?.includes((texts[c] ?? '').trim()) ? 'a sibling already has this name' : undefined),
-    );
+    checkField(spec, texts).map((e, c) => e ?? takenError(section, name, (texts[c] ?? '').trim()));
   const errors = drafts && !blank(drafts) ? check(fill(drafts)) : [];
   // Pivot targets naming the field's value when the node was selected: a rename leaves them.
   const [origin, setOrigin] = useState({ owner, text: source[0] ?? '' });
