@@ -13,10 +13,26 @@ import { asMap, readParams, type ParamSchema } from './params';
 const UNIT = { min: { value: 0 }, max: { value: 1 } } as const;
 
 const MIRROR: ParamSchema = {
-  reflectivity: { type: 'real', required: true, ...UNIT, spectrum: true, spec: 'material' },
+  reflectivity: {
+    help: 'Share of the light that is reflected, in [0, 1]; may vary with wavelength.',
+    type: 'real',
+    required: true,
+    ...UNIT,
+    spectrum: true,
+    spec: 'material',
+  },
   // Required by the parser, although [MAN5] lists it as optional.
-  slope_error: { type: 'real', required: true, ...UNIT, spectrum: true, spec: 'material' },
+  slope_error: {
+    help: 'Slope error S, without unit, in [0, 1]; 0 = specular; microfacet roughness √2·S (Beckmann) or S (Pillbox); may vary with wavelength.',
+    steps: { normal: 0.001, coarse: 0.01, fine: 0.0001 },
+    type: 'real',
+    required: true,
+    ...UNIT,
+    spectrum: true,
+    spec: 'material',
+  },
   microfacet: {
+    help: 'Distribution of the microfacet normals of a glossy mirror (slope_error above 0).',
     type: 'enum',
     values: ['BECKMANN', 'PILLBOX'],
     default: 'BECKMANN',
@@ -25,12 +41,26 @@ const MIRROR: ParamSchema = {
 };
 
 const MATTE: ParamSchema = {
-  reflectivity: { type: 'real', required: true, ...UNIT, spectrum: true, spec: 'material' },
+  reflectivity: {
+    help: 'Share of the light that is reflected, in [0, 1]; may vary with wavelength. A matte surface reflects the same intensity in all directions.',
+    type: 'real',
+    required: true,
+    ...UNIT,
+    spectrum: true,
+    spec: 'material',
+  },
 };
 
 const THIN_DIELECTRIC: ParamSchema = {
   // Required: `CHECK_PARAM(THICKNESS, "thickness")` in the parser.
-  thickness: { type: 'real', unit: 'length', required: true, min: { value: 0 }, spec: 'material' },
+  thickness: {
+    help: 'Thickness of the slab of dielectric.',
+    type: 'real',
+    unit: 'length',
+    required: true,
+    min: { value: 0 },
+    spec: 'material',
+  },
 };
 
 /** Descriptors and their scalar parameters; `dielectric` and `virtual` have none. */
@@ -53,7 +83,12 @@ const NORMAL_MAP = { type: 'external', spec: 'normal-map' } as const;
  * required and the only key (`parse_image`, [PARSER] `solparser_image.c`).
  */
 export const NORMAL_MAP_PARAMS: ParamSchema = {
-  path: { type: 'string', required: true, spec: 'normal-map' },
+  path: {
+    help: 'Path to a PPM image, relative to the folder Solstice runs from, whose pixels are normals in the tangent space of the surface.',
+    type: 'string',
+    required: true,
+    spec: 'normal-map',
+  },
 };
 const MEDIUM = { type: 'external', required: true, spec: 'medium' } as const;
 

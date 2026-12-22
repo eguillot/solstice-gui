@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { isMap, isScalar, type Alias, type Document, type YAMLMap, type YAMLSeq } from 'yaml';
 import { useAppStore, useAppStoreApi } from '../app/storeContext';
 import { addPolyclip, movePolyclip, readClipList, removePolyclip } from '../edit/clips';
@@ -16,6 +16,7 @@ import {
 import { CIRCLE, MAX_POLYCLIPS, OPERATION } from '../schema/clip';
 import { arity, checkField, identifierError } from '../schema/fields';
 import type { FormSection, KindChoice } from '../schema/forms';
+import { stepsOf, stepText } from '../schema/steps';
 import { paramError, type ParamSpec } from '../schema/params';
 import { historyKey } from './keys';
 import { SpectrumEditor } from './SpectrumEditor';
@@ -25,12 +26,84 @@ import { VerticesTable } from './VerticesTable';
 
 const AXES = ['x', 'y', 'z'];
 
+const STEP_KEYS: Readonly<Record<string, 1 | -1>> = {
+  ArrowUp: 1,
+  PageUp: 1,
+  ArrowDown: -1,
+  PageDown: -1,
+};
+const stepSize = (e: { shiftKey: boolean; altKey: boolean }) =>
+  e.shiftKey ? 'coarse' : e.altKey ? 'fine' : 'normal';
+/** Scroll that makes one step, in px: less than a mouse notch (about 100). */
+const WHEEL_NOTCH = 50;
+
+/** Where stepping an empty component starts: its default, when it is a number. */
+function numericDefault(spec: ParamSpec, c: number): number {
+  const d: unknown = Array.isArray(spec.default) ? spec.default[c] : spec.default;
+  return typeof d === 'number' ? d : 0;
+}
+
 /** Placeholder of component `c`: the default the parser applies when the key is absent. */
 function placeholder(spec: ParamSpec, c: number): string {
   const d = spec.default;
   if (Array.isArray(d)) return String(d[c] ?? '');
   if (d !== undefined) return String(d);
   return spec.defaultText ?? '';
+}
+
+/**
+ * A field's name, with its help one press away (a tooltip is out of reach
+ * for touch and keyboard). The help itself is `HelpText`, under the field.
+ */
+function FieldLabel({
+  id,
+  name,
+  spec,
+  htmlFor,
+  open,
+  onToggle,
+}: {
+  id: string;
+  name: string;
+  spec: ParamSpec;
+  /** The input, or undefined when the field is a table. */
+  htmlFor?: string;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const text = (
+    <>
+      {name}
+      {spec.required && <span aria-hidden> *</span>}
+    </>
+  );
+  return (
+    <span className="sg-field__label" title={spec.help}>
+      {htmlFor ? <label htmlFor={htmlFor}>{text}</label> : text}
+      {spec.help && (
+        <button
+          type="button"
+          className="sg-help"
+          aria-label={`Help on ${name}`}
+          aria-expanded={open}
+          aria-controls={`${id}-help`}
+          onClick={onToggle}
+        >
+          ?
+        </button>
+      )}
+    </span>
+  );
+}
+
+/** Hidden, it still describes the input to a screen reader. */
+function HelpText({ id, spec, open }: { id: string; spec: ParamSpec; open: boolean }) {
+  if (!spec.help) return null;
+  return (
+    <p className="sg-field__note" id={`${id}-help`} hidden={!open}>
+      {spec.help}
+    </p>
+  );
 }
 
 /** A sibling's name (spec: #entity, #anchors), in the words of the diagnostics. */
@@ -106,6 +179,7 @@ interface FieldProps {
 function ParamField(props: FieldProps) {
   const { owner, section, name, spec, locked, policy } = props;
   const [asTable, setAsTable] = useState(false);
+  const [help, setHelp] = useState(false);
   const specLink = useSpecLink();
   const doc = useAppStore((st) => st.file?.yaml.doc);
   if (spec.type !== 'spectrum' && !spec.spectrum) return <Field {...props} />;
@@ -114,6 +188,7 @@ function ParamField(props: FieldProps) {
   // Through `*alias`, what the anchor holds decides between the table and the input.
   const target = state.kind === 'alias' && doc ? readSpectrum(section.base, path, doc) : state;
   const list = target.kind === 'list' || target.kind === 'complex';
+  const id = `sg-field-${owner}-${path.join('-')}`.replace(/[^\w-]/g, '_');
   const missing = list ? undefined : fileError(doc, section, name, spec);
   if (spec.type !== 'spectrum' && !list && !asTable) {
     return (
@@ -128,12 +203,12 @@ function ParamField(props: FieldProps) {
   return (
     <div className={`sg-field sg-field--spectrum${missing ? ' sg-field--invalid' : ''}`}>
       <span className="sg-field__label">
-        {name}
-        {spec.required && <span aria-hidden> *</span>}{' '}
+        <FieldLabel id={id} name={name} spec={spec} open={help} onToggle={() => setHelp(!help)} />{' '}
         <a href={specLink('spectrum')} target="_blank" rel="noreferrer">
           spec
         </a>
       </span>
+      <HelpText id={id} spec={spec} open={help} />
       <SpectrumEditor
         owner={owner}
         section={section}
@@ -173,6 +248,9 @@ function Field({ owner, section, name, spec, locked, policy, onSpectrum }: Field
   const source = state.kind === 'value' ? state.texts : [];
   const [drafts, setDrafts] = useState<string[] | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
+  const [help, setHelp] = useState(false);
+  /** Component the touch buttons step: the last one focused. */
+  const [active, setActive] = useState(0);
   const shown = Array.from({ length: n }, (_, c) => drafts?.[c] ?? source[c] ?? '');
   // Absent key: blank components take the parser's default, if constant.
   const fill = (texts: string[]) =>
@@ -202,11 +280,16 @@ function Field({ owner, section, name, spec, locked, policy, onSpectrum }: Field
     const next = shown.slice();
     next[c] = value;
     setDrafts(next);
-    if (blank(next)) return;
+    write(next);
+  };
+
+  /** Patch the YAML with `next` if it is valid; false when nothing could be written. */
+  const write = (next: string[]): boolean => {
+    if (blank(next)) return false;
     const texts = fill(next);
-    if (check(texts).some((e) => e !== undefined)) return;
+    if (check(texts).some((e) => e !== undefined)) return false;
     const { file } = store.getState();
-    if (!file) return;
+    if (!file) return false;
     const patches = setField(file.yaml.text, section.base, path, spec, texts, policy.shared);
     if (patches.length > 0) {
       store.getState().edit(patches, {
@@ -214,7 +297,47 @@ function Field({ owner, section, name, spec, locked, policy, onSpectrum }: Field
         mergeKey: `form:${owner}:${path.join('.')}`,
       });
     }
+    return true;
   };
+
+  const steps = reason === undefined ? stepsOf(spec) : undefined;
+  /** Step component `c` up or down; an empty one starts from its default, else from 0. */
+  const step = (c: number, sign: 1 | -1, size: 'normal' | 'coarse' | 'fine') => {
+    if (!steps) return;
+    const text = shown[c]?.trim() ? (shown[c] ?? '') : String(numericDefault(spec, c));
+    const value = stepText(spec, text, sign * steps[size]);
+    if (value === undefined) return;
+    const next = shown.slice();
+    next[c] = value;
+    // Written: the field shows the file again. Else (another component is missing) a draft.
+    setDrafts(write(next) ? null : next);
+  };
+
+  // The wheel steps the focused input only: scrolling the panel changes nothing.
+  // A native listener, since React's are passive and could not stop the scroll.
+  const inputs = useRef<HTMLDivElement>(null);
+  const wheel = useRef(0);
+  useEffect(() => {
+    const el = inputs.current;
+    if (!el || !steps) return;
+    const onWheel = (e: WheelEvent) => {
+      const focused = el.ownerDocument.activeElement;
+      if (e.ctrlKey || e.metaKey || !focused || e.target !== focused) return;
+      const c = [...el.querySelectorAll('input')].findIndex((i) => i === focused);
+      // Browsers turn Shift+wheel into a horizontal scroll.
+      const delta = (e.deltaY || e.deltaX) * (e.deltaMode === 0 ? 1 : 33);
+      if (c < 0 || delta === 0) return;
+      e.preventDefault();
+      // At most one step an event; a trackpad's small ones add up.
+      if (wheel.current * delta < 0) wheel.current = 0;
+      wheel.current += delta;
+      if (Math.abs(wheel.current) < WHEEL_NOTCH) return;
+      wheel.current = 0;
+      step(c, delta < 0 ? 1 : -1, stepSize(e));
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  });
 
   // An optional key that is set can go: Solstice then applies its default.
   const removable =
@@ -239,19 +362,29 @@ function Field({ owner, section, name, spec, locked, policy, onSpectrum }: Field
   const invalid = (c: number) => errors[c] !== undefined || inFile !== undefined;
   const unit = spec.unit === 'length' ? undefined : spec.unit;
   const described =
-    [unit && `${id}-unit`, error && `${id}-error`].filter(Boolean).join(' ') || undefined;
+    [unit && `${id}-unit`, spec.help && `${id}-help`, error && `${id}-error`]
+      .filter(Boolean)
+      .join(' ') || undefined;
+  const hint =
+    steps && `↑ ↓ or wheel: ${steps.normal}; with Shift: ${steps.coarse}; with Alt: ${steps.fine}`;
+  const component = Math.min(active, n - 1);
+  const target = n > 1 ? `${name} ${AXES[component]}` : name;
   return (
     <div
-      className={`sg-field${error ? ' sg-field--invalid' : ''}`}
+      className={`sg-field${steps ? ' sg-field--steps' : ''}${error ? ' sg-field--invalid' : ''}`}
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDrafts(null);
       }}
     >
-      <label className="sg-field__label" htmlFor={`${id}-0`}>
-        {name}
-        {spec.required && <span aria-hidden> *</span>}
-      </label>
-      <div className="sg-field__inputs" data-arity={n}>
+      <FieldLabel
+        id={id}
+        name={name}
+        spec={spec}
+        htmlFor={`${id}-0`}
+        open={help}
+        onToggle={() => setHelp(!help)}
+      />
+      <div className="sg-field__inputs" data-arity={n} ref={inputs}>
         {spec.type === 'enum' ? (
           <select
             id={`${id}-0`}
@@ -295,9 +428,16 @@ function Field({ owner, section, name, spec, locked, policy, onSpectrum }: Field
               placeholder={state.kind === 'value' ? undefined : placeholder(spec, c)}
               value={t}
               readOnly={reason !== undefined}
-              title={reason}
+              title={reason ?? hint}
+              onFocus={() => setActive(c)}
               onChange={(e) => change(c, e.target.value)}
               onKeyDown={(e) => {
+                const direction = STEP_KEYS[e.key];
+                if (steps && direction && !e.ctrlKey && !e.metaKey) {
+                  e.preventDefault();
+                  step(c, direction, e.key.startsWith('Page') ? 'coarse' : stepSize(e));
+                  return;
+                }
                 // The store's history, not the input's own: Undo means the same
                 // everywhere (ADR 0007), and drafts give way to the restored text.
                 const action = historyKey(e);
@@ -316,6 +456,28 @@ function Field({ owner, section, name, spec, locked, policy, onSpectrum }: Field
             {unit}
           </span>
         )}
+        {steps && (
+          // Shown on touch screens only (app.css). Pressing one keeps the focus where it is.
+          <span className="sg-steppers" onMouseDown={(e) => e.preventDefault()}>
+            <button
+              type="button"
+              tabIndex={-1}
+              aria-label={`Decrease ${target}`}
+              onClick={() => step(component, -1, 'normal')}
+            >
+              −
+            </button>
+            {n > 1 && <span aria-hidden>{AXES[component]}</span>}
+            <button
+              type="button"
+              tabIndex={-1}
+              aria-label={`Increase ${target}`}
+              onClick={() => step(component, 1, 'normal')}
+            >
+              +
+            </button>
+          </span>
+        )}
       </div>
       {removable && (
         <button
@@ -332,13 +494,14 @@ function Field({ owner, section, name, spec, locked, policy, onSpectrum }: Field
         <button
           type="button"
           className="sg-field__reset"
-          aria-label={`Edit ${name} as a spectrum`}
-          title="Write a spectrum (wavelength, data) in place of a single value"
+          aria-label={`Edit ${name} per wavelength`}
+          title="Give a value for each wavelength (a {wavelength, data} list) in place of a single value"
           onClick={onSpectrum}
         >
-          spectrum
+          per wavelength
         </button>
       )}
+      <HelpText id={id} spec={spec} open={help} />
       {structured && !locked && (
         <p className="sg-field__note">
           {structured[0]?.toUpperCase()}

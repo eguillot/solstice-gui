@@ -378,6 +378,22 @@
   grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
 }
 
+/* The help of a field: a small button after its name. */
+.solstice-gui button.sg-help {
+  min-width: 0;
+  min-height: 0;
+  margin-left: 0.3em;
+  padding: 0 0.35em;
+  border-radius: 1em;
+  font-size: 0.75em;
+  color: var(--sg-muted);
+}
+
+/* Touch only (pointer: coarse, below). */
+.sg-steppers {
+  display: none;
+}
+
 .sg-field--invalid > .sg-field__label {
   color: var(--sg-error);
 }
@@ -537,6 +553,39 @@
   .sg-input {
     min-height: 44px;
     font-size: 1.1429rem;
+  }
+
+  .solstice-gui button.sg-help {
+    min-width: 32px;
+    min-height: 32px;
+  }
+
+  /* Name and button on one line, the inputs and their steps on the next. */
+  .sg-field--steps {
+    grid-template-columns: 1fr auto;
+  }
+
+  .sg-field--steps > .sg-field__reset {
+    grid-row: 1;
+    grid-column: 2;
+  }
+
+  .sg-field--steps > .sg-field__inputs,
+  .sg-field--steps > .sg-field__note,
+  .sg-field--steps > .sg-field__error {
+    grid-column: 1 / -1;
+  }
+
+  .sg-field--steps > .sg-field__inputs {
+    display: flex;
+    align-items: center;
+  }
+
+  .sg-steppers {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    touch-action: manipulation;
   }
 
   /* In a tree line: as high as its label. */

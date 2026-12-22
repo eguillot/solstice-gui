@@ -11,9 +11,9 @@ import { checkComponent, parseDecimal } from '../src/schema/fields';
 import { formSections } from '../src/schema/forms';
 import type { ParamSchema, ParamSpec } from '../src/schema/params';
 import { ANCHOR } from '../src/schema/anchor';
-import { CIRCLE } from '../src/schema/clip';
+import { CIRCLE, OPERATION } from '../src/schema/clip';
 import { ENTITY } from '../src/schema/entity';
-import { MATERIAL_SCHEMAS } from '../src/schema/material';
+import { MATERIAL_SCHEMAS, NORMAL_MAP_PARAMS } from '../src/schema/material';
 import { ATMOSPHERE, MEDIUM } from '../src/schema/medium';
 import { PIVOT_SCHEMAS, TARGET } from '../src/schema/pivot';
 import { CUBOID, CYLINDER, FOCALS, SHAPE_SCHEMAS, SPHERE } from '../src/schema/shapes';
@@ -532,7 +532,7 @@ describe('spectrum form', () => {
     const store = await open(TEXT);
     act(() => store.getState().select('3/material'));
     panel(store);
-    fireEvent.click(screen.getByRole('button', { name: 'Edit reflectivity as a spectrum' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit reflectivity per wavelength' }));
     paste(screen.getByLabelText('Paste reflectivity from a spreadsheet'), '0.3\t0.9\n2\t0.95');
     fireEvent.click(screen.getByRole('button', { name: /^Replace/ }));
     expect(text(store)).toContain(
@@ -793,14 +793,14 @@ describe('units (AUD-01, spec: solstice-format.md#units)', () => {
         .getAttribute('aria-describedby')
         ?.split(' ')
         .map((id) => document.getElementById(id)?.textContent);
-    expect(described('dni')).toEqual(['W/m²']);
-    expect(described('csr')).toBeUndefined();
+    expect(described('dni')).toEqual(['W/m²', SUN.dni?.help]);
+    expect(described('csr')).toEqual([SUN_SHAPES.buie.csr.help]);
     expect(screen.queryByText(/scene unit/)).toBeNull();
     unmount();
     act(() => store.getState().select('1/entity'));
     panel(store);
-    expect(described('rotation x')).toEqual(['°']);
-    expect(described('translation x')).toBeUndefined();
+    expect(described('rotation x')).toEqual(['°', TRANSFORM.rotation?.help]);
+    expect(described('translation x')).toEqual([TRANSFORM.translation?.help]);
     expect(screen.getAllByText('Lengths: scene unit (usually m)')).toHaveLength(1);
   });
 
@@ -829,6 +829,114 @@ describe('units (AUD-01, spec: solstice-format.md#units)', () => {
     for (const schema of schemas)
       for (const [name, spec] of Object.entries(schema))
         expect(spec.unit, name).toBe(table.get(name));
+  });
+});
+
+describe('help of the parameters (AUD-03)', () => {
+  it('has a text for every parameter a form shows', () => {
+    const schemas: ParamSchema[] = [
+      SUN,
+      ...Object.values(SUN_SHAPES),
+      TRANSFORM,
+      ...Object.values(SHAPE_SCHEMAS),
+      FOCALS,
+      CIRCLE,
+      { operation: OPERATION },
+      ANCHOR,
+      ...Object.values(PIVOT_SCHEMAS),
+      TARGET,
+      ...Object.values(MATERIAL_SCHEMAS),
+      NORMAL_MAP_PARAMS,
+      MEDIUM,
+      ATMOSPHERE,
+      ENTITY,
+    ];
+    for (const schema of schemas)
+      for (const [name, spec] of Object.entries(schema))
+        if (spec.type !== 'external') expect(spec.help, name).toBeTruthy();
+  });
+
+  it('describes slope_error, shows its help on request, and names its button', async () => {
+    const store = await open('- material: {mirror: {reflectivity: 1, slope_error: 0}}\n');
+    act(() => store.getState().select('0/material'));
+    panel(store);
+    const input = screen.getByRole('textbox', { name: 'slope_error' });
+    const id = input.getAttribute('aria-describedby') ?? '';
+    const help = document.getElementById(id);
+    expect(help?.textContent).toMatch(/^Slope error S, without unit, in \[0, 1\]; 0 = specular/);
+    expect(help?.hidden).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Help on slope_error' }));
+    expect(help?.hidden).toBe(false);
+    expect(screen.getByRole('button', { name: 'Edit slope_error per wavelength' })).toBeTruthy();
+  });
+});
+
+describe('stepping (AUD-04)', () => {
+  const SCENE = '- sun: {dni: 1000}\n- entity: {name: a, transform: {translation: [0, 1, 2]}}\n';
+  const text = (store: AppStore) => store.getState().file?.yaml.text ?? '';
+  const entity = async (yaml = SCENE) => {
+    const store = await open(yaml);
+    act(() => store.getState().select('1/entity'));
+    panel(store);
+    return store;
+  };
+
+  it('steps with the keys, one undo step for a burst', async () => {
+    const store = await entity();
+    const x = screen.getByLabelText('translation x') as HTMLInputElement;
+    x.focus();
+    for (const [event, value] of [
+      [{ key: 'ArrowUp' }, '1'],
+      [{ key: 'ArrowUp', shiftKey: true }, '11'],
+      [{ key: 'ArrowUp', altKey: true }, '11.1'],
+      [{ key: 'PageDown' }, '1.1'],
+      [{ key: 'ArrowDown', altKey: true }, '1'],
+    ] as const) {
+      fireEvent.keyDown(x, event);
+      expect(x.value).toBe(value);
+      expect(text(store)).toContain(`translation: [${value}, 1, 2]`);
+    }
+    act(() => store.getState().undo());
+    expect(text(store)).toBe(SCENE);
+  });
+
+  it('adds an absent rotation from its default', async () => {
+    const store = await entity();
+    fireEvent.keyDown(screen.getByLabelText('rotation y'), { key: 'ArrowDown' });
+    expect(text(store)).toContain('rotation: [0, -15, 0]');
+  });
+
+  it('steps with the wheel in the focused input only', async () => {
+    const store = await entity();
+    const x = screen.getByLabelText('translation x');
+    expect(fireEvent.wheel(x, { deltaY: -100 })).toBe(true);
+    expect(text(store)).toBe(SCENE);
+    x.focus();
+    // Handled: the panel does not scroll.
+    expect(fireEvent.wheel(x, { deltaY: -100 })).toBe(false);
+    expect(text(store)).toContain('translation: [1, 1, 2]');
+    // A trackpad: small deltas add up to a step.
+    for (let i = 0; i < 5; i++) fireEvent.wheel(x, { deltaY: 10 });
+    expect(text(store)).toContain('translation: [0, 1, 2]');
+  });
+
+  it('steps the last focused component with the touch buttons', async () => {
+    const store = await entity();
+    fireEvent.click(screen.getByRole('button', { name: 'Increase translation x' }));
+    fireEvent.focus(screen.getByLabelText('translation z'));
+    fireEvent.click(screen.getByRole('button', { name: 'Decrease translation z' }));
+    expect(text(store)).toContain('translation: [1, 1, 1]');
+    // No draft is left behind: the field follows an undo made elsewhere.
+    act(() => store.getState().undo());
+    expect(screen.getByLabelText('translation z')).toHaveProperty('value', '2');
+  });
+
+  it('does nothing on a read-only field', async () => {
+    const yaml = '- geometry: &t {translation: [0, 0, 0]}\n- entity: {name: a, transform: *t}\n';
+    const store = await entity(yaml);
+    fireEvent.keyDown(screen.getByLabelText('translation x'), { key: 'ArrowUp' });
+    expect(text(store)).toBe(yaml);
+    expect(screen.queryByRole('button', { name: 'Increase translation x' })).toBeNull();
   });
 });
 

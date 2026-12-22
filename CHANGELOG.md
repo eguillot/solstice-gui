@@ -51,7 +51,11 @@ release (`scripts/release-notes.sh`, skill `release`).
 - Forms: a parameter missing or invalid in the file is marked on its field,
   with the message of its diagnostic, e.g. `std_dev` after switching the sun
   to `gaussian` (AUD-02, #56).
-
+- Forms: a help text for each parameter, from the Solstice manual pages,
+  behind the _?_ after its name (AUD-03, #58).
+- Forms: step a number with ↑ ↓ or the wheel (Shift: coarse, Alt: fine),
+  Page Up / Page Down, or the − and + buttons of touch screens, within the
+  bounds of Solstice; a burst is one undo step (AUD-04, #59).
 - Tree: _Expand all_, _Collapse all_ and _Expand / Collapse instances_;
   template instances start closed, and selecting a node in one opens it
   (AUD-07, #61).
@@ -63,6 +67,8 @@ release (`scripts/release-notes.sh`, skill `release`).
 
 ### Changed
 
+- The button that turns a value into a wavelength table reads _per
+  wavelength_ instead of _spectrum_ (AUD-03, #58).
 - Tree: a node without a `name` shows its anchor (`mirror`, `facet`) instead
   of its kind, which moves to the detail; a template shows its anchor first.
   A host's `onSelect` gets the same label as `name` (AUD-05, #57).

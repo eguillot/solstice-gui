@@ -86,7 +86,7 @@ test('turns a reflectivity into a spectrum pasted from a spreadsheet', async ({ 
     .filter({ hasText: /^\W*concrete/ })
     .first()
     .click();
-  await page.getByRole('button', { name: 'Edit reflectivity as a spectrum' }).click();
+  await page.getByRole('button', { name: 'Edit reflectivity per wavelength' }).click();
 
   // Spreadsheet text: header, `;` separators, decimal commas, wavelengths in nm.
   await page

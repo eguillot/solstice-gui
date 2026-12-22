@@ -49,6 +49,10 @@ export interface ParamSpec {
    * spec: solstice-format.md#units
    */
   unit?: 'W/m²' | '°' | 'length';
+  /** What the parameter is, in a line or two, from the manual page ([MAN5]) and the spec. */
+  help?: string;
+  /** Steps of its field, when the ones of its type and unit do not fit (`steps.ts`). */
+  steps?: { normal: number; coarse: number; fine: number };
   /** Anchor in docs/solstice-format.md. */
   spec: string;
 }

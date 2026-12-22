@@ -193,10 +193,10 @@ A user's notes (the owner's), in
 - [x] AUD-02 (#56): a missing or invalid required parameter marked on its
       field, with its diagnostic's message
 - [x] AUD-05 (#57): names and anchors first in the tree, the kind as a detail
-- [ ] AUD-03 (#58): help text per parameter from the manual pages,
+- [x] AUD-03 (#58): help text per parameter from the manual pages,
       starting with `slope_error`; the "spectrum" button of `<mtl-data>`
       renamed "per wavelength"
-- [ ] AUD-04 (#59): stepping numeric fields (keys, wheel, touch), coarse
+- [x] AUD-04 (#59): stepping numeric fields (keys, wheel, touch), coarse
       and fine
 - [x] AUD-06 (#60): "Group by kind" option for the tree (default: YAML order)
 - [x] AUD-07 (#61): expand / collapse all, and the instances (collapsed

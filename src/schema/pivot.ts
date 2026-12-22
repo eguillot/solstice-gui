@@ -11,14 +11,27 @@ import { readSun } from './sun';
  */
 const X_PIVOT: ParamSchema = {
   target: { type: 'external', required: true, spec: 'pivots' },
-  ref_point: { type: 'real3', unit: 'length', default: [0, 0, 0], spec: 'pivots' },
+  ref_point: {
+    help: "Point, in the frame of the pivot's children, whose reflection must hit the target.",
+    type: 'real3',
+    unit: 'length',
+    default: [0, 0, 0],
+    spec: 'pivots',
+  },
 };
 
 export const PIVOT_SCHEMAS = {
   x_pivot: X_PIVOT,
   zx_pivot: {
     ...X_PIVOT,
-    spacing: { type: 'real', unit: 'length', min: { value: 0 }, default: 0, spec: 'pivots' },
+    spacing: {
+      help: 'Translation along +Y, applied after the first rotation (around Z).',
+      type: 'real',
+      unit: 'length',
+      min: { value: 0 },
+      default: 0,
+      spec: 'pivots',
+    },
   },
 } as const satisfies Record<string, ParamSchema>;
 
@@ -26,11 +39,25 @@ export type PivotKind = keyof typeof PIVOT_SCHEMAS;
 
 /** `<target>`: exactly one of these. */
 export const TARGET: ParamSchema = {
-  anchor: { type: 'string', spec: 'pivots' },
+  anchor: {
+    help: 'Identifier of the anchor to aim at: the names of its entities and its own, joined by dots, e.g. tower.receiver.aim.',
+    type: 'string',
+    spec: 'pivots',
+  },
   // [ANIM] copy_and_normalise_pivot_data: a zero direction does not normalise,
   // and Solstice cannot create the pivot node.
-  direction: { type: 'real3', nonZero: true, spec: 'pivots' },
-  position: { type: 'real3', unit: 'length', spec: 'pivots' },
+  direction: {
+    help: 'Direction of the reflected light, in world coordinates.',
+    type: 'real3',
+    nonZero: true,
+    spec: 'pivots',
+  },
+  position: {
+    help: 'Point to aim at, in world coordinates.',
+    type: 'real3',
+    unit: 'length',
+    spec: 'pivots',
+  },
   sun: { type: 'external', spec: 'pivots' },
 };
 
