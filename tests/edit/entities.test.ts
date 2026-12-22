@@ -1,6 +1,12 @@
 import { parseDocument } from 'yaml';
 import { describe, expect, it } from 'vitest';
-import { duplicateEntity, nextName, removeEntity } from '../../src/edit/entities';
+import {
+  addEntity,
+  duplicateEntity,
+  nextName,
+  removeEntity,
+  templatesFor,
+} from '../../src/edit/entities';
 import { applyPatches } from '../../src/edit/patch';
 import { buildOutline, findNode } from '../../src/model/outline';
 import { buildSceneModel } from '../../src/model/scene';
@@ -125,6 +131,112 @@ describe('removeEntity', () => {
     expect(remove(text, '0/entity/children/0')).toBe(
       '- entity:\n    name: a\n    children:\n    - name: c\n',
     );
+  });
+});
+
+const add = (text: string, parent?: string, template?: string) => {
+  const r = addEntity(text, parse(text), parent, template);
+  const after = applyPatches(text, r.patches);
+  js(after);
+  expect(findNode(buildOutline(parse(after)), r.id)?.kind).toBe('entity');
+  return after;
+};
+
+// spec: solstice-format.md#entity — an entity may hold nothing but its name.
+describe('addEntity', () => {
+  it('adds a top-level entity at the end, with a free name', () => {
+    expect(add('- sun: {dni: 1}  # s\n# end\n')).toBe(
+      '- sun: {dni: 1}  # s\n- entity:\n    name: entity_1\n# end\n',
+    );
+    expect(add('- entity: {name: entity_1}\r\n- sun: {dni: 1}')).toBe(
+      '- entity: {name: entity_1}\r\n- sun: {dni: 1}\r\n- entity:\r\n    name: entity_2',
+    );
+    expect(add('[{sun: {dni: 1}}]\n')).toBe('[{sun: {dni: 1}}, {entity: {name: entity_1}}]\n');
+  });
+
+  it('adds a child in the style of the list, or a new list', () => {
+    const e = '- entity:\n    name: a\n';
+    const one = add(e, '0/entity');
+    expect(one).toBe(`${e}    children:\n    - name: entity_1\n`);
+    expect(add(one, '0/entity')).toBe(`${one}    - name: entity_2\n`);
+    expect(add(one, '0/entity/children/0')).toBe(`${one}      children:\n      - name: entity_1\n`);
+    expect(add('- entity: {name: a}\n', '0/entity')).toBe(
+      '- entity: {name: a, children: [{name: entity_1}]}\n',
+    );
+    expect(add('- entity: {name: a, children: []}\n', '0/entity')).toBe(
+      '- entity: {name: a, children: [{name: entity_1}]}\n',
+    );
+    expect(add('- entity: {name: a, children: [{name: b}]}\n', '0/entity')).toBe(
+      '- entity: {name: a, children: [{name: b}, {name: entity_1}]}\n',
+    );
+    expect(add(`${e}    children:\n`, '0/entity')).toBe(`${e}    children: [{name: entity_1}]\n`);
+  });
+
+  it('holds an instance of a template in an entity of its own', () => {
+    const text = '- template: &t {name: x}\n- entity: {name: t_1}\n';
+    expect(add(text, undefined, 't')).toBe(`${text}- entity:\n    name: t_2\n    children: [*t]\n`);
+    expect(add(text, '1/entity', 't')).toContain(
+      '{name: t_1, children: [{name: t_1, children: [*t]}]}',
+    );
+  });
+
+  it('offers only the templates defined before, not the one being edited', () => {
+    const text =
+      '- template: &a {name: a}\n- entity: {name: e}\n- template: &b\n    name: b\n- template: {name: no_anchor}\n';
+    const offered = (id?: string) => templatesFor(text, parse(text), id);
+    expect(offered()).toEqual(['a', 'b']);
+    expect(offered('1/entity')).toEqual(['a']);
+    expect(offered('2/template')).toEqual(['a']);
+    expect(offered('0/template')).toEqual([]);
+    expect(() => add(text, '2/template', 'b')).toThrow('not a template defined before');
+  });
+
+  // Review #73: the slot is then at the very end of the template's range.
+  it('never offers a block template to itself', () => {
+    const block = '- template: &t\n    name: p\n    children:\n    - name: c\n';
+    const offered = (text: string, id?: string) => templatesFor(text, parse(text), id);
+    for (const text of [block, `${block}- entity: {name: e}\n`]) {
+      expect(offered(text, '0/template')).toEqual([]);
+      expect(offered(text, '0/template/children/0')).toEqual([]);
+      expect(() => add(text, '0/template', 't')).toThrow('not a template defined before');
+    }
+    // As the last item, it is still offered to the top level.
+    expect(offered(block)).toEqual(['t']);
+    // Reached through an instance ("edit all usages"), the text is the template's.
+    expect(offered(`${block}- entity: {name: e, children: [*t]}\n`, '1/entity/children/0')).toEqual(
+      [],
+    );
+
+    const field = readExample('heliostat-field.yaml');
+    const id = buildOutline(parse(field)).find((n) => n.kind === 'template')?.id;
+    expect(offered(field, id)).toEqual([]);
+    expect(offered(field)).toEqual(['heliostat']);
+  });
+
+  it('does not offer a template whose anchor was redefined', () => {
+    const text = '- template: &t {name: x}\n- material: &t {virtual: }\n';
+    expect(templatesFor(text, parse(text))).toEqual([]);
+  });
+
+  it('refuses a `children` that is not a list', () => {
+    expect(() => add('- entity: {name: a, children: 3}\n', '0/entity')).toThrow('not a list');
+  });
+
+  it('adds nothing to report to the examples', () => {
+    for (const file of ['heliostat-field.yaml', 'microsolr.yaml']) {
+      const text = readExample(file);
+      const before = buildSceneModel(parse(text)).diagnostics;
+      for (const t of [undefined, ...templatesFor(text, parse(text))]) {
+        const after = add(text, undefined, t);
+        expect(
+          buildSceneModel(parse(after)).diagnostics.filter((d) => d.severity === 'error'),
+        ).toEqual(before.filter((d) => d.severity === 'error'));
+        const r = parse(after);
+        expect(applyPatches(after, removeEntity(after, r, buildOutline(r).at(-1)?.id ?? ''))).toBe(
+          text,
+        );
+      }
+    }
   });
 });
 

@@ -37,3 +37,17 @@ test('duplicates and deletes an entity, and refuses a template in use', async ({
   await page.getByRole('button', { name: 'Edit all usages' }).click();
   await expect(remove).toBeEnabled();
 });
+
+test('adds an instance of a template and an empty child', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('combobox', { name: 'Load example' }).selectOption('heliostat-field');
+  const selected = page.locator('.sg-tree__label--selected');
+  await page.getByRole('combobox', { name: 'Add entity' }).selectOption({ label: 'heliostat' });
+  await expect(selected).toContainText('heliostat_1');
+  await expect(page.locator('.sg-tag--alias', { hasText: '*heliostat' })).toHaveCount(3);
+  // Its position is ready to fill in.
+  await expect(page.getByText('translation', { exact: true })).toBeVisible();
+  await page.getByRole('combobox', { name: 'Add child' }).selectOption({ label: 'Empty entity' });
+  await expect(selected).toContainText('entity_1');
+  await expect(page.getByRole('combobox', { name: 'Add child' })).toHaveValue('');
+});

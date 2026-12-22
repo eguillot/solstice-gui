@@ -7,6 +7,7 @@ import { locate } from '../model/locate';
 import { findNode } from '../model/outline';
 import { formSections } from '../schema/forms';
 import { sourceSnippet } from '../yaml/nodes';
+import { AddMenu } from './AddMenu';
 import { ParamForm, type AliasPolicy } from './ParamForm';
 
 /** Selected node: what it is, its generated form (M3) and its YAML source. */
@@ -139,6 +140,13 @@ export function PropertiesPanel() {
           <button type="button" disabled={!!itemLocked} title={itemLocked} onClick={remove}>
             Delete
           </button>
+          <AddMenu
+            key={node.id}
+            parent={node.id}
+            locked={
+              locked && !syntaxErrors ? 'This text is shared: choose below first' : itemLocked
+            }
+          />
         </div>
       )}
       {actionError && (
