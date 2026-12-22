@@ -76,7 +76,7 @@ leaf so meshers stay unit-testable in Node.
     path, name,                    // YAML path among the opened files
     yaml: { text, doc, diagnostics },
     outline, scene,                // derived once per load
-    pivots: { poses, diagnostics }, // model/pivots.ts: pivot transforms for `sun`, recomputed by setSun
+    pivots: { poses, aims, diagnostics }, // model/pivots.ts: pivot transforms for `sun`, recomputed by setSun
     assets: Map<path, Blob>,       // files opened with the scene (folder or multi-select)
     stl: Map<ref, StlEntry>,       // parsed asynchronously after load
   } | null,
@@ -94,7 +94,9 @@ per object with `matrixAutoUpdate = false` and the matrix from
 `geometry/transform.ts`, so the three.js hierarchy reproduces
 `world = parent · entity · pivot · object`, the pivot transform coming from
 `file.pivots.poses` (`model/pivots.ts` solves every pivot, parents first, for
-the store's `sun`; none until it is set). Meshes come from the pure meshers
+the store's `sun`; none until it is set). `PivotRays.tsx` draws the sunlight,
+normal, reflected ray and target of `file.pivots.aims`, as one `LineSegments`
+per kind (`rays.ts` builds the segments). Meshes come from the pure meshers
 (`geometry/shapes/*`, `geometry/stl.ts`), converted once to flat-shaded
 `BufferGeometry`. Each object is drawn twice (front and back materials)
 because Solstice's front side is three.js's `BackSide`

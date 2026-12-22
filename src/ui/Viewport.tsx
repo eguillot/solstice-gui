@@ -4,6 +4,8 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 import { Box3, DoubleSide, Vector3, type Group } from 'three';
 import { sunDirection } from '../geometry/sun';
 import { useAppStore } from '../app/storeContext';
+import { PivotRays } from '../scene/PivotRays';
+import { RAY_COLORS } from '../scene/rays';
 import { SceneContent } from '../scene/SceneContent';
 import { SunControl } from './SunControl';
 
@@ -27,40 +29,52 @@ function AutoFit({ movedRef }: { movedRef: RefObject<boolean> }) {
   return null;
 }
 
+/** Centre and diagonal of the drawn scene, measured when it is loaded or an STL arrives. */
+function useSceneFrame(content: RefObject<Group | null>) {
+  const yaml = useAppStore((s) => s.file?.yaml);
+  const stl = useAppStore((s) => s.file?.stl);
+  const [frame, setFrame] = useState<{ centre: Vector3; diagonal: number } | null>(null);
+  useEffect(() => {
+    const id = requestAnimationFrame(() => {
+      const box = content.current ? new Box3().setFromObject(content.current) : new Box3();
+      setFrame({
+        centre: box.isEmpty() ? new Vector3() : box.getCenter(new Vector3()),
+        diagonal: box.getSize(new Vector3()).length(), // 0 when empty
+      });
+    });
+    return () => cancelAnimationFrame(id);
+  }, [content, yaml, stl]);
+  return frame;
+}
+
 /**
  * The sun direction (spec: solstice-format.md#sun): an arrow along the
  * direction of propagation, ending at the scene's centre, as long as half
  * the scene's diagonal (at least 10, the axes' length). Outside the
- * camera framing, like the axes.
+ * camera framing, like the axes, and so are the pivots' rays.
  */
-function SunArrow({ content }: { content: RefObject<Group | null> }) {
+function SunDrawing({
+  content,
+  showRays,
+}: {
+  content: RefObject<Group | null>;
+  showRays: boolean;
+}) {
   const sun = useAppStore((s) => s.sun);
-  const yaml = useAppStore((s) => s.file?.yaml);
-  const stl = useAppStore((s) => s.file?.stl);
-  const [frame, setFrame] = useState<{ centre: Vector3; length: number } | null>(null);
-  useEffect(() => {
-    const id = requestAnimationFrame(() => {
-      const box = content.current ? new Box3().setFromObject(content.current) : new Box3();
-      setFrame(
-        box.isEmpty()
-          ? { centre: new Vector3(), length: 10 }
-          : {
-              centre: box.getCenter(new Vector3()),
-              length: Math.max(10, box.getSize(new Vector3()).length() / 2),
-            },
-      );
-    });
-    return () => cancelAnimationFrame(id);
-  }, [content, yaml, stl]);
+  const frame = useSceneFrame(content);
   if (!sun || !frame) return null;
   const d = new Vector3(...sunDirection(sun));
-  const { centre, length } = frame;
+  const { centre, diagonal } = frame;
+  const length = Math.max(10, diagonal / 2);
   const origin = centre.clone().addScaledVector(d, -length);
   return (
-    <arrowHelper
-      key={`${sun.azimuth},${sun.elevation},${length}`}
-      args={[d, origin, length, '#f5c542', length * 0.15, length * 0.07]}
-    />
+    <>
+      <arrowHelper
+        key={`${sun.azimuth},${sun.elevation},${length}`}
+        args={[d, origin, length, RAY_COLORS.sunlight, length * 0.15, length * 0.07]}
+      />
+      {showRays && <PivotRays size={diagonal || 10} />}
+    </>
   );
 }
 
@@ -79,6 +93,8 @@ export function Viewport({
   const select = useAppStore((s) => s.select);
   const [showBack, setShowBack] = useState(false);
   const [showAnchors, setShowAnchors] = useState(true);
+  const [showRays, setShowRays] = useState(true);
+  const hasRays = useAppStore((s) => !!s.file?.pivots.aims.length);
   const movedRef = useRef(false);
   const content = useRef<Group>(null);
   return (
@@ -105,7 +121,7 @@ export function Viewport({
           side={DoubleSide}
         />
         <axesHelper args={[10]} />
-        <SunArrow content={content} />
+        <SunDrawing content={content} showRays={showRays} />
         <Bounds margin={1.3}>
           <group ref={content}>
             <SceneContent showBack={showBack} showAnchors={showAnchors} />
@@ -140,6 +156,23 @@ export function Viewport({
           />{' '}
           Anchors
         </label>
+        <label title="Sunlight reflected by each pivot at its ref_point">
+          <input
+            type="checkbox"
+            checked={showRays}
+            onChange={(e) => setShowRays(e.target.checked)}
+          />{' '}
+          Pivot rays
+        </label>
+        {showRays && hasRays && (
+          <ul className="sg-rays" aria-label="Pivot rays legend">
+            {Object.entries(RAY_COLORS).map(([kind, color]) => (
+              <li key={kind}>
+                <span style={{ background: color }} aria-hidden /> {kind}
+              </li>
+            ))}
+          </ul>
+        )}
         <SunControl />
       </details>
     </div>

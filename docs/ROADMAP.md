@@ -129,7 +129,9 @@ Tick a box in the same PR that delivers it.
       a port of solstice-anim's solver; anchors resolved as the parser does
       (`self.`, entities above), the load-time and `-D` failures reported;
       the host page sets the direction (`sun`, `setSun`, `onSunChange`)
-- [ ] Normals, targets and reflected rays visualisation
+- [x] Normals, targets and reflected rays visualisation: for each oriented
+      pivot, the sunlight at its `ref_point`, the normal, the reflected ray
+      and the target point
 
 ## M5 — Comfort
 - [ ] Project folder (YAML + STL + PPM)
