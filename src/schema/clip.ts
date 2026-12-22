@@ -14,8 +14,14 @@ const SPEC = 'clip';
 
 /** spec: solstice-format.md#clip — `circle` contour. */
 export const CIRCLE: ParamSchema = {
-  radius: { type: 'real', required: true, min: { value: 0, open: true }, spec: SPEC },
-  center: { type: 'real2', default: [0, 0], spec: SPEC },
+  radius: {
+    type: 'real',
+    unit: 'length',
+    required: true,
+    min: { value: 0, open: true },
+    spec: SPEC,
+  },
+  center: { type: 'real2', unit: 'length', default: [0, 0], spec: SPEC },
   segments: { type: 'int', min: { value: 3 }, max: { value: 4096 }, default: 64, spec: SPEC },
 };
 
@@ -72,9 +78,10 @@ export function readClips(doc: Document, raw: unknown, context: string): ClipRes
 
     const opNode = deref(doc, getValue(map, 'operation')).node;
     const op = isScalar(opNode) ? opNode.value : undefined;
-    if (opNode === undefined) report('error', `clip[${i}]: missing \`operation\``, map);
+    if (opNode === undefined)
+      report('error', `clip[${i}]: missing required parameter \`operation\``, map);
     else if (op !== 'AND' && op !== 'SUB')
-      report('error', `clip[${i}]: \`operation\` must be AND or SUB`, opNode);
+      report('error', `clip[${i}]: \`operation\` must be one of AND, SUB`, opNode);
 
     const hasCircle = keys.includes('circle');
     const hasVertices = keys.includes('vertices');

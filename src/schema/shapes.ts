@@ -14,20 +14,20 @@ const POSITIVE = { value: 0, open: true } as const;
 
 /** spec: solstice-format.md#cuboid */
 export const CUBOID: ParamSchema = {
-  size: { type: 'real3', required: true, min: POSITIVE, spec: 'cuboid' },
+  size: { type: 'real3', unit: 'length', required: true, min: POSITIVE, spec: 'cuboid' },
 };
 
 /** spec: solstice-format.md#cylinder */
 export const CYLINDER: ParamSchema = {
-  height: { type: 'real', required: true, min: POSITIVE, spec: 'cylinder' },
-  radius: { type: 'real', required: true, min: POSITIVE, spec: 'cylinder' },
+  height: { type: 'real', unit: 'length', required: true, min: POSITIVE, spec: 'cylinder' },
+  radius: { type: 'real', unit: 'length', required: true, min: POSITIVE, spec: 'cylinder' },
   slices: { type: 'int', min: { value: 4 }, max: { value: 4096 }, default: 16, spec: 'cylinder' },
   stacks: { type: 'int', min: { value: 1 }, max: { value: 4096 }, default: 1, spec: 'cylinder' },
 };
 
 /** spec: solstice-format.md#sphere — `stacks` defaults to `slices / 2` (see readShapeParams). */
 export const SPHERE: ParamSchema = {
-  radius: { type: 'real', required: true, min: POSITIVE, spec: 'sphere' },
+  radius: { type: 'real', unit: 'length', required: true, min: POSITIVE, spec: 'sphere' },
   slices: { type: 'int', min: { value: 4 }, max: { value: 4096 }, default: 16, spec: 'sphere' },
   stacks: {
     type: 'int',
@@ -59,14 +59,20 @@ export const PLANE: ParamSchema = {
 
 /** spec: solstice-format.md#parabol — `slices` unset = automatic (see quadric mesher). */
 export const PARABOL: ParamSchema = {
-  focal: { type: 'real', required: true, min: POSITIVE, spec: 'parabol' },
+  focal: { type: 'real', unit: 'length', required: true, min: POSITIVE, spec: 'parabol' },
   clip: CLIP,
   slices: { ...QUADRIC_SLICES, spec: 'parabol' },
 };
 
 /** spec: solstice-format.md#parabolic-cylinder */
 export const PARABOLIC_CYLINDER: ParamSchema = {
-  focal: { type: 'real', required: true, min: POSITIVE, spec: 'parabolic-cylinder' },
+  focal: {
+    type: 'real',
+    unit: 'length',
+    required: true,
+    min: POSITIVE,
+    spec: 'parabolic-cylinder',
+  },
   clip: CLIP,
   slices: { ...QUADRIC_SLICES, spec: 'parabolic-cylinder' },
 };
@@ -80,15 +86,15 @@ export const HYPERBOL: ParamSchema = {
 
 /** spec: solstice-format.md#hemisphere — `clip` optional, `slices` unset = automatic. */
 export const HEMISPHERE: ParamSchema = {
-  radius: { type: 'real', required: true, min: POSITIVE, spec: 'hemisphere' },
+  radius: { type: 'real', unit: 'length', required: true, min: POSITIVE, spec: 'hemisphere' },
   clip: { type: 'external', spec: 'clip' },
   slices: { ...QUADRIC_SLICES, spec: 'hemisphere' },
 };
 
 /** spec: solstice-format.md#hyperbol — `focals` mapping. */
 export const FOCALS: ParamSchema = {
-  real: { type: 'real', required: true, min: POSITIVE, spec: 'hyperbol' },
-  image: { type: 'real', required: true, min: POSITIVE, spec: 'hyperbol' },
+  real: { type: 'real', unit: 'length', required: true, min: POSITIVE, spec: 'hyperbol' },
+  image: { type: 'real', unit: 'length', required: true, min: POSITIVE, spec: 'hyperbol' },
 };
 
 /** Shapes the tool validates and draws. */

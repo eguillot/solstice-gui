@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { parseDocument } from 'yaml';
@@ -8,8 +9,16 @@ import { locate } from '../src/model/locate';
 import { getValue } from '../src/yaml/nodes';
 import { checkComponent, parseDecimal } from '../src/schema/fields';
 import { formSections } from '../src/schema/forms';
-import type { ParamSpec } from '../src/schema/params';
-import { CUBOID, CYLINDER, SPHERE } from '../src/schema/shapes';
+import type { ParamSchema, ParamSpec } from '../src/schema/params';
+import { ANCHOR } from '../src/schema/anchor';
+import { CIRCLE } from '../src/schema/clip';
+import { ENTITY } from '../src/schema/entity';
+import { MATERIAL_SCHEMAS } from '../src/schema/material';
+import { ATMOSPHERE, MEDIUM } from '../src/schema/medium';
+import { PIVOT_SCHEMAS, TARGET } from '../src/schema/pivot';
+import { CUBOID, CYLINDER, FOCALS, SHAPE_SCHEMAS, SPHERE } from '../src/schema/shapes';
+import { SUN, SUN_SHAPES } from '../src/schema/sun';
+import { TRANSFORM } from '../src/schema/transform';
 import { PARSE_OPTIONS } from '../src/yaml/load';
 import { PropertiesPanel } from '../src/ui/PropertiesPanel';
 
@@ -129,7 +138,7 @@ async function open(text: string): Promise<AppStore> {
 }
 
 function panel(store: AppStore) {
-  render(
+  return render(
     <StoreProvider store={store}>
       <PropertiesPanel />
     </StoreProvider>,
@@ -609,7 +618,7 @@ describe('names and anchors', () => {
       ['to.wer', /invalid character `\.`/],
       ['to wer', /invalid space or tabulation/],
       ['self', /`self` is reserved/],
-      ['field', /a sibling already has this name/],
+      ['field', /another entity has this name/],
     ] as const) {
       type('name', bad);
       expect(screen.getByRole('alert').textContent).toMatch(why);
@@ -627,7 +636,9 @@ describe('names and anchors', () => {
     act(() => store.getState().select('1/entity/anchors/0'));
     panel(store);
     type('name', 'low');
-    expect(screen.getByRole('alert').textContent).toMatch(/a sibling already has this name/);
+    expect(screen.getByRole('alert').textContent).toMatch(
+      /an anchor named `\w+` is already defined in this entity/,
+    );
     // `self` is not reserved for anchors.
     type('name', 'self');
     expect(text(store)).toContain('{name: self, position: [0, 0, 10]}');
@@ -664,14 +675,14 @@ describe('names and anchors', () => {
     act(() => store.getState().select('0/template'));
     panel(store);
     type('name', 'h1');
-    expect(screen.getByRole('alert').textContent).toMatch(/a sibling already has this name/);
+    expect(screen.getByRole('alert').textContent).toMatch(/another entity has this name/);
     expect(text(store)).toBe(T);
     cleanup();
     // And the other way round.
     act(() => store.getState().select('1/entity/children/0'));
     panel(store);
     type('name', 'heliostat');
-    expect(screen.getByRole('alert').textContent).toMatch(/a sibling already has this name/);
+    expect(screen.getByRole('alert').textContent).toMatch(/another entity has this name/);
     expect(text(store)).toBe(T);
   });
 });
@@ -769,6 +780,206 @@ describe('pivot form', () => {
 });
 
 // spec: solstice-format.md#clip — the polyclip list of a shape.
+describe('units (AUD-01, spec: solstice-format.md#units)', () => {
+  it('shows W/m² next to dni and ° next to rotation, the length unit once', async () => {
+    const store = await open(
+      '- sun: {dni: 1000, buie: {csr: 0.1}}\n- entity: {name: a, transform: {rotation: [0, 0, 90]}}\n',
+    );
+    act(() => store.getState().select('0/sun'));
+    const { unmount } = panel(store);
+    const described = (label: string) =>
+      screen
+        .getByLabelText(label)
+        .getAttribute('aria-describedby')
+        ?.split(' ')
+        .map((id) => document.getElementById(id)?.textContent);
+    expect(described('dni')).toEqual(['W/m²']);
+    expect(described('csr')).toBeUndefined();
+    expect(screen.queryByText(/scene unit/)).toBeNull();
+    unmount();
+    act(() => store.getState().select('1/entity'));
+    panel(store);
+    expect(described('rotation x')).toEqual(['°']);
+    expect(described('translation x')).toBeUndefined();
+    expect(screen.getAllByText('Lengths: scene unit (usually m)')).toHaveLength(1);
+  });
+
+  it('gives each parameter the unit of the spec table, and no other', () => {
+    const md = readFileSync('docs/solstice-format.md', 'utf8');
+    const rows = md.slice(md.indexOf('### Units'), md.indexOf('## YAML dialect'));
+    const table = new Map<string, string>();
+    for (const [, unit, names] of rows.matchAll(/^\| (\S+)\s*\| (`.*?)\s*\|$/gm))
+      for (const [, name] of (names ?? '').matchAll(/`(\w+)`/g)) table.set(name ?? '', unit ?? '');
+    expect(table.size).toBeGreaterThan(10);
+    const schemas = [
+      SUN,
+      ...Object.values(SUN_SHAPES),
+      TRANSFORM,
+      ...Object.values(SHAPE_SCHEMAS),
+      FOCALS,
+      CIRCLE,
+      ANCHOR,
+      ...Object.values(PIVOT_SCHEMAS),
+      TARGET,
+      ...Object.values(MATERIAL_SCHEMAS),
+      MEDIUM,
+      ATMOSPHERE,
+      ENTITY,
+    ] as ParamSchema[];
+    for (const schema of schemas)
+      for (const [name, spec] of Object.entries(schema))
+        expect(spec.unit, name).toBe(table.get(name));
+  });
+});
+
+describe('errors of the file on their field (AUD-02)', () => {
+  const invalid = (label: string) => screen.getByLabelText(label).getAttribute('aria-invalid');
+
+  it('marks the required parameter a switch leaves missing, until it is typed', async () => {
+    const store = await open('- sun: {dni: 1000, pillbox: {half_angle: 0.2664}}\n');
+    act(() => store.getState().select('0/sun'));
+    panel(store);
+    expect(invalid('half_angle')).toBeNull();
+    fireEvent.change(screen.getByLabelText('shape'), { target: { value: 'gaussian' } });
+    expect(invalid('std_dev')).toBe('true');
+    expect(invalid('dni')).toBeNull();
+    expect(screen.getByText(/missing required parameter `std_dev`/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('std_dev'), { target: { value: '0.2' } });
+    expect(invalid('std_dev')).toBeNull();
+    expect(screen.queryByText(/missing required parameter/)).toBeNull();
+  });
+
+  it('says what the diagnostic says of an invalid value, optional or not', async () => {
+    const store = await open(`- entity:
+    name: a
+    primary: 0
+    geometry:
+      - sphere: {radius: -1, slices: 2}
+        material: {mirror: {reflectivity: 2}}
+`);
+    act(() => store.getState().select('0/entity/geometry/0'));
+    panel(store);
+    const all = store
+      .getState()
+      .file?.scene.diagnostics.map((d) => d.message)
+      .join('\n');
+    for (const [label, message] of [
+      ['radius', '`radius` = -1 is out of ]0, INF)'],
+      ['slices', '`slices` = 2 is out of [4, 4096]'],
+      ['reflectivity', '`reflectivity` = 2 is out of [0, 1]'],
+      ['slope_error', 'missing required parameter `slope_error`'],
+    ] as const) {
+      expect(invalid(label), label).toBe('true');
+      expect(screen.getByText((t) => t.trim() === message)).toBeTruthy();
+      expect(all).toContain(message);
+    }
+    // An absent optional normal map misses nothing.
+    expect(invalid('path')).toBeNull();
+  });
+
+  it('marks a missing pivot target, a null direction and an anchor without position', async () => {
+    const store = await open(`- entity:
+    name: a
+    anchors: [{name: x}]
+    x_pivot: {}
+- entity:
+    name: b
+    x_pivot: {target: {direction: [0, 0, 0]}}
+`);
+    const all = store
+      .getState()
+      .file?.scene.diagnostics.map((d) => d.message)
+      .join('\n');
+    const shows = (id: string, label: string, message: string) => {
+      act(() => store.getState().select(id));
+      const { unmount } = panel(store);
+      expect(invalid(label), label).toBe('true');
+      expect(screen.getByText((t) => t.trim() === message)).toBeTruthy();
+      expect(all).toContain(message);
+      unmount();
+    };
+    shows('0/entity/x_pivot', 'target', 'missing required parameter `target`');
+    shows('1/entity/x_pivot', 'direction x', '`direction` must not be [0, 0, 0]');
+    shows(
+      '0/entity/anchors/0',
+      'position x',
+      'the position description is missing (`position` or `hyperboloid_image_focals`)',
+    );
+  });
+
+  it('leaves a parent that is not a mapping to its own diagnostic (review #68)', async () => {
+    const object = (yaml: string) => `- entity: {name: a, primary: 0, geometry: [{${yaml}}]}\n`;
+    for (const [yaml, id, labels, message] of [
+      [
+        object('sphere: {radius: 1}, material: {mirror: 3}'),
+        '0/entity/geometry/0',
+        ['reflectivity', 'slope_error', 'path'],
+        'expected a mapping',
+      ],
+      [
+        object(
+          'sphere: {radius: 1}, material: {mirror: {reflectivity: 1, slope_error: 0, normal_map: 3}}',
+        ),
+        '0/entity/geometry/0',
+        ['path'],
+        'normal_map: expected a mapping',
+      ],
+      ['- sun: {dni: 1000, buie: 3}\n', '0/sun', ['csr'], 'sun buie: expected a mapping'],
+    ] as const) {
+      const store = await open(yaml);
+      act(() => store.getState().select(id));
+      const { unmount } = panel(store);
+      for (const label of labels) expect(invalid(label), `${yaml} ${label}`).toBeNull();
+      expect(screen.queryByText(/missing required parameter/)).toBeNull();
+      expect(
+        store
+          .getState()
+          .file?.scene.diagnostics.map((d) => d.message)
+          .join('\n'),
+      ).toContain(message);
+      unmount();
+    }
+  });
+
+  it('names the missing focals, not the keys under them (review #68)', async () => {
+    const store = await open(
+      '- entity: {name: a, primary: 0, geometry: [{hyperbol: {clip: [{operation: AND, circle: {radius: 1}}]}, material: {virtual: }}]}\n',
+    );
+    act(() => store.getState().select('0/entity/geometry/0'));
+    panel(store);
+    for (const label of ['real', 'image']) expect(invalid(label)).toBe('true');
+    expect(
+      screen.getAllByText((t) => t.trim() === 'missing required parameter `focals`'),
+    ).toHaveLength(2);
+    expect(
+      store
+        .getState()
+        .file?.scene.diagnostics.map((d) => d.message)
+        .join('\n'),
+    ).toContain('hyperbol: missing required parameter `focals`');
+  });
+
+  it('says what the diagnostic says of a duplicate name (review #68)', async () => {
+    const store = await open(
+      '- entity: {name: a, anchors: [{name: x, position: [0, 0, 0]}, {name: x, position: [1, 0, 0]}]}\n- entity: {name: a}\n',
+    );
+    const all = store
+      .getState()
+      .file?.scene.diagnostics.map((d) => d.message)
+      .join('\n');
+    for (const [id, message] of [
+      ['1/entity', 'another entity has this name'],
+      ['0/entity/anchors/1', 'an anchor named `x` is already defined in this entity'],
+    ] as const) {
+      act(() => store.getState().select(id));
+      const { unmount } = panel(store);
+      expect(screen.getByText((t) => t.trim() === message)).toBeTruthy();
+      expect(all).toContain(message);
+      unmount();
+    }
+  });
+});
+
 describe('clip form', () => {
   const TEXT = `- entity:
     name: e
@@ -925,6 +1136,18 @@ describe('normal map form', () => {
     expect(screen.getByLabelText('path')).toHaveProperty('value', 'bumps.ppm');
     fireEvent.change(screen.getByLabelText('path'), { target: { value: 'b2.ppm' } });
     expect(text(store)).toContain('normal_map: {path: b2.ppm}}}');
+  });
+
+  it('does not invite to type one in a read-only form (review #54)', async () => {
+    const store = await open(`- geometry: &g
+    - sphere: {radius: 1}
+      material: {matte: {reflectivity: 0.5}}
+- entity: {name: a, primary: 0, geometry: *g}
+`);
+    act(() => store.getState().select('1/entity/geometry/0'));
+    panel(store);
+    expect(screen.getByLabelText('path')).toHaveProperty('readOnly', true);
+    expect(screen.queryByText(/type a value to add one/)).toBeNull();
   });
 
   it('offers none on virtual', async () => {

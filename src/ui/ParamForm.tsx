@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { isScalar, type Alias, type Document, type YAMLMap, type YAMLSeq } from 'yaml';
+import { isMap, isScalar, type Alias, type Document, type YAMLMap, type YAMLSeq } from 'yaml';
 import { useAppStore, useAppStoreApi } from '../app/storeContext';
 import { addPolyclip, movePolyclip, readClipList, removePolyclip } from '../edit/clips';
 import { readField, setField, type FieldState } from '../edit/params';
@@ -14,12 +14,12 @@ import {
   toSingleSided,
 } from '../edit/structure';
 import { CIRCLE, MAX_POLYCLIPS, OPERATION } from '../schema/clip';
-import { arity, checkField } from '../schema/fields';
+import { arity, checkField, identifierError } from '../schema/fields';
 import type { FormSection, KindChoice } from '../schema/forms';
-import type { ParamSpec } from '../schema/params';
+import { paramError, type ParamSpec } from '../schema/params';
 import { historyKey } from './keys';
 import { SpectrumEditor } from './SpectrumEditor';
-import { getValue } from '../yaml/nodes';
+import { deref, getValue, scalarText } from '../yaml/nodes';
 import { useSpecLink } from './spec';
 import { VerticesTable } from './VerticesTable';
 
@@ -31,6 +31,48 @@ function placeholder(spec: ParamSpec, c: number): string {
   if (Array.isArray(d)) return String(d[c] ?? '');
   if (d !== undefined) return String(d);
   return spec.defaultText ?? '';
+}
+
+/** A sibling's name (spec: #entity, #anchors), in the words of the diagnostics. */
+function takenError(section: FormSection, name: string, text: string): string | undefined {
+  if (!section.taken?.[name]?.includes(text)) return undefined;
+  return section.spec === 'anchors'
+    ? `an anchor named \`${text}\` is already defined in this entity`
+    : 'another entity has this name';
+}
+
+/**
+ * What is wrong in the file with the field `name` of `section`, in the words
+ * of its diagnostic: missing, invalid, or a name refused or already taken.
+ * Read through aliases, whatever the policy.
+ */
+function fileError(
+  doc: Document | undefined,
+  section: FormSection,
+  name: string,
+  spec: ParamSpec,
+): string | undefined {
+  if (!doc) return undefined;
+  let map: YAMLMap = section.base;
+  for (const key of section.prefix) {
+    const raw: unknown = getValue(map, key);
+    // The missing key is the mapping's (a hyperbol's `focals`), not those under
+    // it; an optional mapping that is not set misses nothing.
+    if (raw === undefined)
+      return spec.required && !section.optional
+        ? `missing required parameter \`${key}\``
+        : undefined;
+    const node: unknown = deref(doc, raw).node;
+    // Not a mapping: the diagnostic is about this value, not about the fields under it.
+    if (!isMap(node)) return undefined;
+    map = node;
+  }
+  const error = paramError(doc, map, name, spec);
+  if (error || !spec.identifier) return error;
+  const text = scalarText(deref(doc, getValue(map, name)).node);
+  if (text === undefined) return undefined;
+  if (spec.identifier.reserved?.includes(text)) return `the name \`${text}\` is reserved`;
+  return identifierError(text) ?? takenError(section, name, text);
 }
 
 /** The M3 alias policy, chosen in the properties panel. */
@@ -72,6 +114,7 @@ function ParamField(props: FieldProps) {
   // Through `*alias`, what the anchor holds decides between the table and the input.
   const target = state.kind === 'alias' && doc ? readSpectrum(section.base, path, doc) : state;
   const list = target.kind === 'list' || target.kind === 'complex';
+  const missing = list ? undefined : fileError(doc, section, name, spec);
   if (spec.type !== 'spectrum' && !list && !asTable) {
     return (
       <Field
@@ -83,7 +126,7 @@ function ParamField(props: FieldProps) {
     );
   }
   return (
-    <div className="sg-field sg-field--spectrum">
+    <div className={`sg-field sg-field--spectrum${missing ? ' sg-field--invalid' : ''}`}>
       <span className="sg-field__label">
         {name}
         {spec.required && <span aria-hidden> *</span>}{' '}
@@ -100,6 +143,7 @@ function ParamField(props: FieldProps) {
         policy={policy}
         {...(locked !== undefined ? { locked } : {})}
       />
+      {missing && <p className="sg-field__error">{missing}</p>}
       {asTable && !list && (
         <button
           type="button"
@@ -122,6 +166,7 @@ function ParamField(props: FieldProps) {
 function Field({ owner, section, name, spec, locked, policy, onSpectrum }: FieldProps) {
   const specLink = useSpecLink();
   const store = useAppStoreApi();
+  const doc = useAppStore((st) => st.file?.yaml.doc);
   const path = [...section.prefix, name];
   const state: FieldState = readField(section.base, path, spec, policy.shared);
   const n = arity(spec);
@@ -139,13 +184,8 @@ function Field({ owner, section, name, spec, locked, policy, onSpectrum }: Field
   // Absent and left blank: nothing to write, nothing to report.
   const blank = (texts: string[]) => state.kind !== 'value' && texts.every((t) => t.trim() === '');
   // A sibling's name is taken (spec: #entity, #anchors): reported, not written.
-  const taken = section.taken?.[name];
   const check = (texts: string[]) =>
-    checkField(spec, texts).map(
-      (e, c) =>
-        e ??
-        (taken?.includes((texts[c] ?? '').trim()) ? 'a sibling already has this name' : undefined),
-    );
+    checkField(spec, texts).map((e, c) => e ?? takenError(section, name, (texts[c] ?? '').trim()));
   const errors = drafts && !blank(drafts) ? check(fill(drafts)) : [];
   // Pivot targets naming the field's value when the node was selected: a rename leaves them.
   const [origin, setOrigin] = useState({ owner, text: source[0] ?? '' });
@@ -192,10 +232,17 @@ function Field({ owner, section, name, spec, locked, policy, onSpectrum }: Field
     }
   };
 
-  const error = errors.find((e) => e !== undefined) ?? failure ?? undefined;
+  const typed = errors.find((e) => e !== undefined) ?? failure ?? undefined;
+  // Nothing wrong being typed: what the file itself has wrong (AUD-02).
+  const inFile = typed ? undefined : fileError(doc, section, name, spec);
+  const error = typed ?? inFile;
+  const invalid = (c: number) => errors[c] !== undefined || inFile !== undefined;
+  const unit = spec.unit === 'length' ? undefined : spec.unit;
+  const described =
+    [unit && `${id}-unit`, error && `${id}-error`].filter(Boolean).join(' ') || undefined;
   return (
     <div
-      className="sg-field"
+      className={`sg-field${error ? ' sg-field--invalid' : ''}`}
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDrafts(null);
       }}
@@ -208,15 +255,19 @@ function Field({ owner, section, name, spec, locked, policy, onSpectrum }: Field
         {spec.type === 'enum' ? (
           <select
             id={`${id}-0`}
-            className={`sg-input${errors[0] ? ' sg-input--invalid' : ''}`}
+            className={`sg-input${invalid(0) ? ' sg-input--invalid' : ''}`}
             aria-label={name}
+            aria-invalid={invalid(0) ? true : undefined}
+            aria-describedby={described}
             value={shown[0] ?? ''}
             disabled={reason !== undefined}
             title={reason}
             onChange={(e) => change(0, e.target.value)}
           >
             {state.kind !== 'value' && (
-              <option value="">{`default: ${placeholder(spec, 0)}`}</option>
+              <option value="">
+                {spec.required ? '(none)' : `default: ${placeholder(spec, 0)}`}
+              </option>
             )}
             {/* A word the spec does not know stays shown, so that it can be replaced. */}
             {state.kind === 'value' && !spec.values?.includes(shown[0] ?? '') && (
@@ -233,14 +284,14 @@ function Field({ owner, section, name, spec, locked, policy, onSpectrum }: Field
             <input
               key={c}
               id={`${id}-${c}`}
-              className={`sg-input${errors[c] ? ' sg-input--invalid' : ''}`}
+              className={`sg-input${invalid(c) ? ' sg-input--invalid' : ''}`}
               type="text"
               inputMode={spec.type === 'string' ? 'text' : 'decimal'}
               spellCheck={false}
               autoComplete="off"
               aria-label={n > 1 ? `${name} ${AXES[c]}` : name}
-              aria-invalid={errors[c] ? true : undefined}
-              aria-describedby={error ? `${id}-error` : undefined}
+              aria-invalid={invalid(c) ? true : undefined}
+              aria-describedby={described}
               placeholder={state.kind === 'value' ? undefined : placeholder(spec, c)}
               value={t}
               readOnly={reason !== undefined}
@@ -259,6 +310,11 @@ function Field({ owner, section, name, spec, locked, policy, onSpectrum }: Field
               }}
             />
           ))
+        )}
+        {unit && (
+          <span className="sg-field__unit" id={`${id}-unit`}>
+            {unit}
+          </span>
         )}
       </div>
       {removable && (
@@ -320,7 +376,8 @@ function Field({ owner, section, name, spec, locked, policy, onSpectrum }: Field
         </p>
       )}
       {error && (
-        <p className="sg-field__error" id={`${id}-error`} role="alert">
+        // Announced as typed; what the file already had wrong is only described.
+        <p className="sg-field__error" id={`${id}-error`} role={typed ? 'alert' : undefined}>
           {error}{' '}
           <a href={specLink(spec.spec)} target="_blank" rel="noreferrer">
             spec
@@ -391,14 +448,16 @@ function KindSelect({
   };
 
   return (
-    <div className="sg-field">
+    <div className={`sg-field${choice.missing ? ' sg-field--invalid' : ''}`}>
       <label className="sg-field__label" htmlFor={id}>
         {choice.label}
       </label>
       <div className="sg-field__inputs">
         <select
           id={id}
-          className="sg-input"
+          className={`sg-input${choice.missing ? ' sg-input--invalid' : ''}`}
+          aria-invalid={choice.missing ? true : undefined}
+          aria-describedby={choice.missing ? `${id}-error` : undefined}
           value={choice.current ?? ''}
           disabled={reason !== undefined}
           title={reason}
@@ -412,6 +471,11 @@ function KindSelect({
           ))}
         </select>
       </div>
+      {choice.missing && (
+        <p className="sg-field__error" id={`${id}-error`}>
+          {choice.missing}
+        </p>
+      )}
       {state.kind === 'alias' && !locked && (
         <p className="sg-field__note sg-shared">
           Shared through <code>*{state.alias}</code>.{' '}
@@ -610,8 +674,10 @@ function ClipList({
         <p className="sg-field__note">Not a polyclip list: edit it in the YAML tab.</p>
       )}
       {state.kind === 'absent' && (
-        <p className="sg-field__note">
-          {clip.required ? 'No polyclip yet: add one.' : 'No clip: the whole surface is kept.'}
+        <p className={clip.required ? 'sg-field__error' : 'sg-field__note'}>
+          {clip.required
+            ? 'missing required parameter `clip`: add a polyclip'
+            : 'No clip: the whole surface is kept.'}
         </p>
       )}
       {state.kind === 'list' &&
@@ -763,7 +829,12 @@ function Polyclip({
         <KindSelect
           owner={owner}
           section={item}
-          choice={{ ...CONTOUR, ...(contour ? { current: contour } : { none: '(none)' }) }}
+          choice={{
+            ...CONTOUR,
+            ...(contour
+              ? { current: contour }
+              : { none: '(none)', missing: 'missing contour (`circle` or `vertices`)' }),
+          }}
           policy={policy}
           {...lock}
         />
@@ -813,7 +884,8 @@ function OptionalKey({
   if (!present) {
     return (
       <p className="sg-field__note sg-optional">
-        No <code>{key}</code>: type a value to add one.
+        No <code>{key}</code>
+        {locked ? '.' : ': type a value to add one.'}
       </p>
     );
   }
@@ -859,8 +931,13 @@ export function ParamForm({
   const specLink = useSpecLink();
   // Re-render on every text change: fields read their state from the current Document.
   useAppStore((s) => s.file);
+  const lengths = sections.some(
+    (s) => s.clip || Object.values(s.schema).some((p) => p.unit === 'length'),
+  );
   return (
     <form className="sg-form" onSubmit={(e) => e.preventDefault()} aria-label="Parameters">
+      {/* Lengths are free in Solstice (spec: #units): never "metres". */}
+      {lengths && <p className="sg-form__units">Lengths: scene unit (usually m)</p>}
       {sections.map((section) => (
         <fieldset key={`${section.title}:${section.prefix.join('.')}`} className="sg-form__section">
           <legend>

@@ -5,7 +5,7 @@ import { Box3, DoubleSide, Vector3, type Group } from 'three';
 import { sunDirection } from '../geometry/sun';
 import { useAppStore } from '../app/storeContext';
 import { PivotRays } from '../scene/PivotRays';
-import { RAY_COLORS } from '../scene/rays';
+import { RAY_COLORS, RAY_LABELS } from '../scene/rays';
 import { SceneContent } from '../scene/SceneContent';
 import { SunControl } from './SunControl';
 
@@ -166,9 +166,9 @@ export function Viewport({
         </label>
         {showRays && hasRays && (
           <ul className="sg-rays" aria-label="Pivot rays legend">
-            {Object.entries(RAY_COLORS).map(([kind, color]) => (
+            {(Object.keys(RAY_LABELS) as (keyof typeof RAY_LABELS)[]).map((kind) => (
               <li key={kind}>
-                <span style={{ background: color }} aria-hidden /> {kind}
+                <span style={{ background: RAY_COLORS[kind] }} aria-hidden /> {RAY_LABELS[kind]}
               </li>
             ))}
           </ul>

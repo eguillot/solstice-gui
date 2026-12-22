@@ -188,9 +188,9 @@ See [`EMBEDDING.md`](EMBEDDING.md).
 ## UX audit 2026-12-16 (cross-cutting)
 A user's notes (the owner's), in
 [`audits/2026-12-16-ux-audit.md`](audits/2026-12-16-ux-audit.md).
-- [ ] AUD-01 (#55): units next to values (W/m², °, µm); "scene unit
+- [x] AUD-01 (#55): units next to values (W/m², °, µm); "scene unit
       (usually m)" for lengths
-- [ ] AUD-02 (#56): a missing or invalid required parameter marked on its
+- [x] AUD-02 (#56): a missing or invalid required parameter marked on its
       field, with its diagnostic's message
 - [ ] AUD-05 (#57): names and anchors first in the tree, the kind as a detail
 - [ ] AUD-03 (#58): help text per parameter from the manual pages,
@@ -219,10 +219,6 @@ _Optional points_).
 - `.claude/skills/audit/SKILL.md` (#41): _Publishing_ step 1, "before
   creating anything else on GitHub (milestone, issues)", since the report
   PR itself is opened first.
-- `src/ui/ParamForm.tsx` (#54): `OptionalKey` shows "No `normal_map`: type
-  a value to add one" even when the section is locked (an alias, YAML
-  syntax errors), where typing is disabled: check `locked` first, or say
-  "No `normal_map`" alone then.
 - `.github/workflows/release.yml` (#47): make `publish` idempotent: delete
   a draft release `vX.Y.Z` left by a failed run before `gh release
   create`, so "Re-run failed jobs" needs no manual cleanup.

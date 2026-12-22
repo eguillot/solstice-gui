@@ -3,7 +3,7 @@ import type { OutlineKind } from '../model/outline';
 import { SHAPE_KEYS } from '../model/outline';
 import { locate } from '../model/locate';
 import { deref, getText, getValue, keysOf, scalarText } from '../yaml/nodes';
-import { ANCHOR } from './anchor';
+import { ANCHOR, POSITION_MISSING } from './anchor';
 import { ENTITY } from './entity';
 import { PIVOT_SCHEMAS, TARGET, type PivotKind } from './pivot';
 import {
@@ -63,6 +63,8 @@ export interface KindChoice {
   options: readonly string[];
   /** Label of "no kind", when the kind is optional (e.g. a point-source sun). */
   none?: string;
+  /** Set when a kind is required and none is chosen: what the diagnostics say. */
+  missing?: string;
   /** Keys of the old value kept by a switch. */
   carry: (from: string, to: string) => string[];
   /** Value of a new kind. */
@@ -232,7 +234,9 @@ function anchorSections(doc: Document, node: YAMLMap): FormSection[] {
     base: node,
     prefix: [],
     // Exactly one position descriptor: here `position`, which then cannot go.
-    schema: focals ? { name } : { name, position: { ...position, required: true } },
+    schema: focals
+      ? { name }
+      : { name, position: { ...position, required: true, missingText: POSITION_MISSING } },
     taken: { name: siblingNames(doc, node) },
     references: referencesTo(doc),
   };
@@ -346,7 +350,14 @@ function pivotSections(doc: Document, node: YAMLMap, id?: string): FormSection[]
       choice: {
         label: 'target',
         path: [kind, 'target'],
-        ...(current ? { current } : { none: '(none)' }),
+        ...(current
+          ? { current }
+          : {
+              none: '(none)',
+              missing: target
+                ? 'one of anchor, direction, position or sun is required'
+                : 'missing required parameter `target`',
+            }),
         options,
         carry: () => [],
         empty: (k) => (k === 'sun' && sun ? `*${sun}` : '""'),

@@ -139,7 +139,7 @@ describe('quadric params (spec: solstice-format.md#quadrics-common-rules)', () =
   });
   it('reports clip errors with the shape name', () => {
     expect(errors(read('plane', '{clip: [{operation: XOR, circle: {radius: 1}}]}'))).toEqual([
-      'plane: clip[0]: `operation` must be AND or SUB',
+      'plane: clip[0]: `operation` must be one of AND, SUB',
     ]);
   });
   it('rejects AND bounds thinner than 1e-6 (build_triangulated_plane)', () => {
