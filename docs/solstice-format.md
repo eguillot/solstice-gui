@@ -598,7 +598,8 @@ applied after the first reflector.
   `ssol_spectrum_setup` starts with
   `if(!spectrum || !nwlens || !get) { res = RES_BAD_ARG; … }`
   ([SSOL] `ssol_spectrum.c` l.179). The tool reports an empty list as an
-  error, and its form never writes one (Q16, resolved).
+  error (Q16, resolved). The form writes one only as a new top-level spectrum,
+  reported until its points are pasted.
 
 ## Front side and winding (for the viewer)
 

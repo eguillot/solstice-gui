@@ -140,6 +140,14 @@ export function writeSpectrum(
   const range = nodeRange(value);
   if (isSeq(value) && range) {
     const end = trimmedEnd(text, range[0], range[1]);
+    const key = nodeRange(pairOf(map, at.key)?.key);
+    if (value.items.length === 0 && rows.length > 0 && !map.flow && !at.viaAlias && key) {
+      // `key: []`, a list never filled in: one line per point, like a new one.
+      let start = range[0];
+      while (/[ \t]/.test(text[start - 1] ?? '')) start--;
+      const indent = ' '.repeat(key[0] - lineStart(text, key[0]) + 2);
+      return [{ start, end, insert: eol + indent + blockItems(rows, indent, eol) }];
+    }
     if (value.flow || rows.length === 0)
       return [{ start: range[0], end, insert: rows.length === 0 ? '[]' : flowList(rows) }];
     const indent = ' '.repeat(range[0] - lineStart(text, range[0]));

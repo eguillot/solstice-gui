@@ -25,8 +25,11 @@ patches. See the yaml-roundtrip skill.
   an alias would lose its anchor or name another one.
 - `geometry.ts`: add an object to a geometry (a shape without parameters),
   duplicate it, delete it (the last one takes the geometry and `primary`
-  along), and write its material: `*alias` or a new descriptor.
-- `lists.ts`: what both share: the span of a list item, the place of a new
+  along).
+- `shared.ts`: add an empty top-level material, medium or spectrum before
+  the first item that can use it, and write the value of a key: `*alias` or
+  a new descriptor.
+- `lists.ts`: what they share: the span of a list item, the place of a new
   one, the anchors that an alias can name there or that a deletion would lose.
 
 The store (`src/app/store.ts`) applies them: `edit`, `replaceText`, `undo`, `redo`.

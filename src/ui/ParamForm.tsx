@@ -10,9 +10,9 @@ import {
 } from 'yaml';
 import { useAppStore, useAppStoreApi } from '../app/storeContext';
 import { addPolyclip, movePolyclip, readClipList, removePolyclip } from '../edit/clips';
-import { materialsFor, setMaterial } from '../edit/geometry';
 import { readField, setField, type FieldState } from '../edit/params';
 import type { Patch } from '../edit/patch';
+import { setValue, sharedFor } from '../edit/shared';
 import { readSpectrum } from '../edit/spectrum';
 import {
   readMap,
@@ -25,7 +25,6 @@ import {
 import { CIRCLE, MAX_POLYCLIPS, OPERATION } from '../schema/clip';
 import { arity, checkField, identifierError } from '../schema/fields';
 import type { FormSection, KindChoice } from '../schema/forms';
-import { emptyDescriptor, MATERIAL_SCHEMAS } from '../schema/material';
 import { stepsOf, stepText } from '../schema/steps';
 import { paramError, type ParamSpec } from '../schema/params';
 import { historyKey } from './keys';
@@ -199,7 +198,12 @@ function ParamField(props: FieldProps) {
   const target = state.kind === 'alias' && doc ? readSpectrum(section.base, path, doc) : state;
   const list = target.kind === 'list' || target.kind === 'complex';
   const id = `sg-field-${owner}-${path.join('-')}`.replace(/[^\w-]/g, '_');
-  const missing = list ? undefined : fileError(doc, section, name, spec);
+  const empty = target.kind === 'list' && target.rows.length === 0;
+  const missing = list
+    ? empty
+      ? 'an empty spectrum: paste or import its points'
+      : undefined
+    : fileError(doc, section, name, spec);
   if (spec.type !== 'spectrum' && !list && !asTable) {
     return (
       <Field
@@ -219,6 +223,18 @@ function ParamField(props: FieldProps) {
         </a>
       </span>
       <HelpText id={id} spec={spec} open={help} />
+      {/* Not in a top-level spectrum itself, which is defined here. */}
+      {section.spec !== 'spectrum' && (
+        <ReferenceSelect
+          owner={owner}
+          section={section}
+          path={path}
+          kind="spectrum"
+          label="spectrum"
+          policy={policy}
+          {...(locked !== undefined ? { locked } : {})}
+        />
+      )}
       <SpectrumEditor
         owner={owner}
         section={section}
@@ -670,39 +686,59 @@ function KindSelect({
 }
 
 /**
- * The material of an object (spec: solstice-format.md#geometry): an alias to
- * a top-level one, or a new descriptor of its own, whose required
+ * The value at `path` as a whole: an alias to one of the file's top-level
+ * items `kind`, or a new one written here (`create`), whose required
  * parameters are then reported until filled in.
  */
-function MaterialSelect({
+function ReferenceSelect({
   owner,
-  object,
+  section,
+  path,
+  kind,
+  create = [],
+  label,
   locked,
+  policy,
 }: {
   owner: string;
-  object: YAMLMap;
+  section: FormSection;
+  path: readonly string[];
+  kind: 'material' | 'medium' | 'spectrum';
+  create?: readonly { label: string; value: string }[];
+  label: string;
   locked?: string;
+  policy: AliasPolicy;
 }) {
   const store = useAppStoreApi();
   const yaml = useAppStore((s) => s.file?.yaml);
   const [failure, setFailure] = useState<string | null>(null);
-  const raw = getValue(object, 'material');
+  const key = path[path.length - 1] ?? '';
+  // Read through the aliases above; written there only as the policy allows.
+  const above = path.slice(0, -1);
+  const seen = readMap(section.base, above, yaml?.doc);
+  const holder = readMap(section.base, above, policy.shared);
+  const map = seen.kind === 'map' ? seen.map : undefined;
+  const raw = map && getValue(map, key);
   const current = isAlias(raw) ? `*${raw.source}` : raw === undefined ? '' : 'own';
   const defined = useMemo(
-    () => (yaml ? materialsFor(yaml.text, yaml.doc, object).map((m) => `*${m}`) : []),
-    [yaml, object],
+    () => (yaml && map ? sharedFor(yaml.text, yaml.doc, map, key, kind).map((m) => `*${m}`) : []),
+    [yaml, map, key, kind],
   );
+  if (!map) return null;
+  const reason =
+    locked ?? (holder.kind === 'alias' ? `shared through *${holder.alias}` : undefined);
   const shared = isAlias(raw) && !defined.includes(current) ? [current, ...defined] : defined;
-  const id = `sg-material-${owner}`.replace(/[^\w-]/g, '_');
-  const missing = raw === undefined;
+  // A spectrum is offered next to the table, which says what is missing.
+  if (create.length === 0 && shared.length === 0) return null;
+  const id = `sg-ref-${owner}-${path.join('-')}`.replace(/[^\w-]/g, '_');
+  const missing = raw === undefined && create.length > 0;
 
-  const change = (value: string) => {
+  const change = (value: string, text: string) => {
     const file = store.getState().file;
     if (!file) return;
-    const text = value.startsWith('*') ? value : `{${value}: ${emptyDescriptor(value)}}`;
     try {
-      const patches = setMaterial(file.yaml.text, file.yaml.doc, object, text);
-      if (patches.length > 0) store.getState().edit(patches, { label: `Set material to ${value}` });
+      const patches = setValue(file.yaml.text, file.yaml.doc, map, key, value);
+      if (patches.length > 0) store.getState().edit(patches, { label: `Set ${key} to ${text}` });
       setFailure(null);
     } catch (e) {
       setFailure(e instanceof Error ? e.message : String(e));
@@ -712,7 +748,7 @@ function MaterialSelect({
   return (
     <div className={`sg-field${missing ? ' sg-field--invalid' : ''}`}>
       <label className="sg-field__label" htmlFor={id}>
-        material
+        {label}
       </label>
       <div className="sg-field__inputs">
         <select
@@ -721,14 +757,16 @@ function MaterialSelect({
           aria-invalid={missing ? true : undefined}
           aria-describedby={missing ? `${id}-error` : undefined}
           value={current}
-          disabled={locked !== undefined}
-          title={locked}
-          onChange={(e) => change(e.target.value)}
+          disabled={reason !== undefined}
+          title={reason}
+          onChange={(e) =>
+            change(e.target.value, e.target.selectedOptions[0]?.label ?? e.target.value)
+          }
         >
-          {missing && <option value="">(none)</option>}
+          {raw === undefined && <option value="">(none)</option>}
           {current === 'own' && <option value="own">defined here</option>}
           {shared.length > 0 && (
-            <optgroup label="Materials of the file">
+            <optgroup label="Defined in the file">
               {shared.map((m) => (
                 <option key={m} value={m}>
                   {m}
@@ -736,18 +774,20 @@ function MaterialSelect({
               ))}
             </optgroup>
           )}
-          <optgroup label="New, for this object">
-            {Object.keys(MATERIAL_SCHEMAS).map((k) => (
-              <option key={k} value={k}>
-                {k}
-              </option>
-            ))}
-          </optgroup>
+          {create.length > 0 && (
+            <optgroup label="New, only here">
+              {create.map((c) => (
+                <option key={c.label} value={c.value}>
+                  {c.label}
+                </option>
+              ))}
+            </optgroup>
+          )}
         </select>
       </div>
       {missing && (
         <p className="sg-field__error" id={`${id}-error`}>
-          missing required `material`
+          missing required `{key}`
         </p>
       )}
       {failure && (
@@ -1209,8 +1249,15 @@ export function ParamForm({
               spec
             </a>
           </legend>
-          {section.material && (
-            <MaterialSelect owner={owner} object={section.base} {...(locked ? { locked } : {})} />
+          {section.reference && (
+            <ReferenceSelect
+              owner={owner}
+              section={section}
+              {...section.reference}
+              label={section.reference.path[section.reference.path.length - 1] ?? ''}
+              policy={policy}
+              {...(locked ? { locked } : {})}
+            />
           )}
           {section.sides && (
             <SidesSelect

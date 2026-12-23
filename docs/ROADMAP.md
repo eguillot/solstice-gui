@@ -139,7 +139,9 @@ Tick a box in the same PR that delivers it.
 - [x] Add an entity, instantiate a template
 - [x] Add a geometry to an entity; add, duplicate and delete its objects; choose
       their shape and material
-- [ ] Add a top-level material, spectrum or medium
+- [x] Add, duplicate and delete a top-level material, spectrum or medium; choose
+      the media of a dielectric and a spectrum of the file
+- [ ] Rename an anchor (`&name`) with all its aliases
 - [ ] Distance measurement, screenshots
 - [ ] Report the upstream findings to Méso-Star (D10, D11, hemisphere disc
       return code — see OPEN_QUESTIONS)

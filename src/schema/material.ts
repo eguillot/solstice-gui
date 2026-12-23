@@ -105,6 +105,14 @@ const DESCRIPTOR_KEYS: Record<Exclude<MaterialKind, 'virtual'>, ParamSchema> = {
   },
 };
 
+/** Keys of a descriptor that take a medium (spec: solstice-format.md#medium). */
+export const mediaOf = (kind: MaterialKind): string[] =>
+  kind === 'virtual'
+    ? []
+    : Object.entries(DESCRIPTOR_KEYS[kind])
+        .filter(([, p]) => p === MEDIUM)
+        .map(([key]) => key);
+
 /**
  * Keys a switch from descriptor `from` to `to` keeps (same meaning in both),
  * e.g. `reflectivity` from `mirror` to `matte`. spec: solstice-format.md#material

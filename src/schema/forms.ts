@@ -12,6 +12,7 @@ import {
   emptyDescriptor,
   isMaterialKind,
   MATERIAL_SCHEMAS,
+  mediaOf,
   NORMAL_MAP_PARAMS,
 } from './material';
 import type { ParamSchema } from './params';
@@ -36,8 +37,15 @@ export interface FormSection {
   schema: ParamSchema;
   /** The kind of the section's node, when the form can switch it. */
   choice?: KindChoice;
-  /** An object's material as a whole is chosen here: a top-level one, or a descriptor of its own. */
-  material?: true;
+  /**
+   * The value of `path` as a whole is chosen here: an alias to one of the
+   * file's top-level items `kind`, or a new one of its own (`create`).
+   */
+  reference?: {
+    path: string[];
+    kind: 'material' | 'medium';
+    create: readonly { label: string; value: string }[];
+  };
   /** A material's sides, switched on its first section: the material mapping's path. */
   sides?: string[];
   /** Values a field may not take: the names of the node's siblings. */
@@ -122,6 +130,24 @@ function materialSections(
         empty: emptyDescriptor,
       },
     });
+    // spec: solstice-format.md#medium — on both sides of the interface.
+    for (const key of mediaOf(kind)) {
+      const params = deref(doc, getValue(at, kind)).node;
+      const present = isMap(params) && getValue(params, key) !== undefined;
+      const medium = [...path, kind, key];
+      out.push({
+        title: side ? `${side}: ${key}` : key,
+        spec: 'medium',
+        base,
+        prefix: medium,
+        schema: present ? MEDIUM : {},
+        reference: {
+          path: medium,
+          kind: 'medium',
+          create: [{ label: 'medium', value: '{}' }],
+        },
+      });
+    }
     // spec: solstice-format.md#normal-map — on every descriptor but `virtual`.
     if (kind !== 'virtual') {
       const image = [...path, kind, 'normal_map'];
@@ -448,7 +474,14 @@ export function formSections(
     base: node,
     prefix: ['(material)'],
     schema: {},
-    material: true,
+    reference: {
+      path: ['material'],
+      kind: 'material',
+      create: Object.keys(MATERIAL_SCHEMAS).map((k) => ({
+        label: k,
+        value: `{${k}: ${emptyDescriptor(k)}}`,
+      })),
+    },
   });
   if (material !== undefined) sections.push(...materialSections(doc, node, ['material'], material));
   // spec: solstice-format.md#transform — object transform, relative to the entity.

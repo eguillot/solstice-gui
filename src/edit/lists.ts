@@ -1,5 +1,6 @@
 import {
   isAlias,
+  isCollection,
   isMap,
   isNode,
   isScalar,
@@ -19,7 +20,8 @@ import type { Patch } from './patch';
 /**
  * Items of the lists of a scene (top level, `children`, `geometry`) as text:
  * where an item starts and ends, where a new one goes, and which anchors
- * its text holds. Shared by `entities.ts` and `geometry.ts`.
+ * its text holds. Shared by `entities.ts`,
+ * `geometry.ts` and `shared.ts`.
  */
 
 const lineStart = (text: string, at: number) => text.lastIndexOf('\n', at - 1) + 1;
@@ -51,7 +53,7 @@ export function itemSpan(text: string, list: YAMLSeq, index: number): [number, n
   return [lineStart(text, dash), lineEnd(text, end)];
 }
 
-const eolOf = (text: string) => (text.includes('\r\n') ? '\r\n' : '\n');
+export const eolOf = (text: string) => (text.includes('\r\n') ? '\r\n' : '\n');
 
 /** The place of a new item in a list. */
 export interface ListSlot<T> {
@@ -86,6 +88,28 @@ export function appendTo<T>(
       return { start: at, end: at, insert: open ? eol + body : body + eol };
     },
   };
+}
+
+/**
+ * Columns between a key and the dashes of its block list, as the file
+ * already writes them: like the first list of the same key, else like the
+ * first list.
+ */
+function listIndent(text: string, doc: Document, key: string): number {
+  let first: number | undefined;
+  let same: number | undefined;
+  visit(doc, {
+    Pair(_, { key: k, value }) {
+      if (!isScalar(k) || !isSeq(value) || value.flow || !k.range || !value.range) return undefined;
+      const column = (at: number) => at - lineStart(text, at);
+      const indent = Math.max(0, column(value.range[0]) - column(k.range[0]));
+      first ??= indent;
+      if (k.value !== key) return undefined;
+      same = indent;
+      return visit.BREAK;
+    },
+  });
+  return same ?? first ?? 0;
 }
 
 /**
@@ -125,9 +149,10 @@ export function slotIn<T>(
     if (parent.flow || parent.items.length === 0) {
       return insertPair(text, parent, key, `[${flow(e)}]`);
     }
-    // A block list under its key, at the same column.
+    // A block list under its key, indented like the file's others.
     const head = pair.insert.trimEnd();
-    const pad = ' '.repeat(head.length - `${key}:`.length - eolOf(text).length);
+    const column = head.length - `${key}:`.length - eolOf(text).length;
+    const pad = ' '.repeat(column + listIndent(text, doc, key));
     return {
       ...pair,
       insert:
@@ -196,13 +221,16 @@ export function checkUnused(doc: Document, removed: unknown, prefix = 'Not delet
   throw new Error(`${prefix}: the file still uses it through ${names.join(', ')}`);
 }
 
+/** Top-level items that the file refers to through aliases. */
+export type SharedKind = 'template' | 'material' | 'medium' | 'spectrum';
+
 /**
- * Anchors of the top-level items `key` (templates, materials) that an alias
+ * Anchors of the top-level items `key` that an alias
  * written at `at` can name: whole before it, and the last `&name` before it.
  */
 export function anchorsBefore(
   doc: Document,
-  key: 'template' | 'material',
+  key: SharedKind,
   at: number,
 ): { name: string; node: Node }[] {
   const root = doc.contents;
@@ -218,7 +246,7 @@ export function anchorsBefore(
   const found: { name: string; node: Node }[] = [];
   for (const item of root.items) {
     const node = isMap(item) ? getValue(item, key) : undefined;
-    if (!isMap(node) || !node.anchor || (nodeRange(node)?.[1] ?? Infinity) > at) continue;
+    if (!isCollection(node) || !node.anchor || (nodeRange(node)?.[1] ?? Infinity) > at) continue;
     if (inForce.get(node.anchor) === node) found.push({ name: node.anchor, node });
   }
   return found;

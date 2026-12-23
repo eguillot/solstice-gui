@@ -772,6 +772,11 @@
   margin: 0 0 0.3rem;
 }
 
+.sg-field--spectrum > .sg-field,
+.sg-field--spectrum > .sg-field__error {
+  grid-column: 1 / -1;
+}
+
 .sg-field--spectrum > .sg-field__reset {
   grid-row: 1;
   grid-column: 2;
@@ -901,5 +906,5 @@
 }
 
 .solstice-gui select.sg-add {
-  width: 7.5em;
+  width: 8.5em;
 }
