@@ -1,15 +1,5 @@
+import type { Example } from '../app/options';
 import type { InputFile } from '../app/store';
-
-/**
- * The scenes of _Load example_, bundled verbatim (`?raw`) so that they need no
- * local files. Each is a chunk of its own, loaded when chosen: the CAD parts
- * of the real installations weigh more than the editor's own code.
- */
-export interface Example {
-  id: string;
-  title: string;
-  load: () => Promise<InputFile[]>;
-}
 
 type Raw = Promise<{ default: string }>;
 
@@ -21,6 +11,12 @@ const files = async (raw: Record<string, Raw>): Promise<InputFile[]> =>
     })),
   );
 
+/**
+ * The scenes of _Load example_, bundled verbatim (`?raw`) so that they need no
+ * local files. Each is a chunk of its own, loaded when chosen: the CAD parts
+ * of the real installations weigh more than the editor's own code. Imported by
+ * the standalone app only (`main.tsx`), so that the library does not hold them.
+ */
 export const EXAMPLES: readonly Example[] = [
   {
     id: 'heliostat-field',

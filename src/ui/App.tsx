@@ -29,7 +29,7 @@ export function App() {
   const undo = useAppStore((s) => s.undo);
   const redo = useAppStore((s) => s.redo);
   const [tab, setTab] = useState<RightTab>('properties');
-  const { guardUnsaved, toolbar, panes } = useEditorOptions();
+  const { guardUnsaved, toolbar, examples, panes } = useEditorOptions();
   // The `panes` option (EMBEDDING.md): which areas exist at all.
   const tabs = TABS.filter((t) => panes[t.value]);
   const areas = { left: panes.tree, view: panes.view3d, right: tabs.length > 0 };
@@ -42,8 +42,11 @@ export function App() {
   const [dragging, setDragging] = useState(false);
   const [focus, setFocus] = useState<Focus>('both');
   const size = useLayoutSize(ref);
-  const shown = effectiveFocus(focus, size, areas);
   const compact = size === 'compact';
+  // Without the switch, nothing could undo a focus chosen while it was shown
+  // (a phone turned, a pane of the host resized): both.
+  const canSwitch = canSwitchFocus(areas) && (toolbar.focus || compact);
+  const shown = effectiveFocus(canSwitch ? focus : 'both', size, areas);
 
   const onDrop = (e: DragEvent) => {
     e.preventDefault();
@@ -83,7 +86,7 @@ export function App() {
     >
       <Toolbar
         focus={shown}
-        onFocus={canSwitchFocus(areas) ? setFocus : undefined}
+        onFocus={canSwitch ? setFocus : undefined}
         compact={compact}
         project={project}
       />
@@ -92,11 +95,11 @@ export function App() {
           <h2>Scene</h2>
           {file ? (
             <OutlineTree nodes={file.outline} />
-          ) : toolbar.open || toolbar.example ? (
+          ) : toolbar.open || examples.length > 0 ? (
             <p className="sg-hint">
               {toolbar.open &&
                 'Open or drop a Solstice .yaml file, or the folder that holds it and its STL and PPM files. '}
-              {toolbar.example && (
+              {examples.length > 0 && (
                 <>
                   Pick a demo scene in <em>Load example</em>.
                 </>

@@ -47,11 +47,17 @@ describe('resolveOptions', () => {
     });
   });
   it('merges toolbar buttons one by one, all off by default', () => {
-    expect(DEFAULT_OPTIONS.toolbar).toEqual({ open: false, example: false, export: false });
+    expect(DEFAULT_OPTIONS.toolbar).toEqual({
+      open: false,
+      export: false,
+      title: false,
+      focus: false,
+    });
     expect(resolveOptions({ toolbar: { export: true, open: undefined } }).toolbar).toEqual({
       open: false,
-      example: false,
       export: true,
+      title: false,
+      focus: false,
     });
   });
 });

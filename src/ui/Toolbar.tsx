@@ -8,7 +8,6 @@ import { exportYaml } from '../yaml/load';
 import type { Focus } from './layout';
 import { confirmDiscard } from './unsaved';
 import type { Project } from './useProject';
-import { EXAMPLES } from './examples';
 
 /** Files from an <input>, keyed by their path inside the chosen folder if any. */
 function inputFiles(e: ChangeEvent<HTMLInputElement>): InputFile[] {
@@ -27,7 +26,7 @@ const FOCI: { value: Focus; label: string; title: string }[] = [
 interface ToolbarProps {
   /** Focus actually shown (see effectiveFocus). */
   focus: Focus;
-  /** Absent when there is no choice (a pane turned off by the `panes` option). */
+  /** Absent when the switch is not shown (options `panes` and `toolbar.focus`). */
   onFocus?: ((focus: Focus) => void) | undefined;
   /** Compact layout: no side by side panes, so no `Both`. */
   compact: boolean;
@@ -60,7 +59,9 @@ export function Toolbar({ focus, onFocus, compact, project }: ToolbarProps) {
   const markSaved = useAppStore((s) => s.markSaved);
   const canSave = useAppStore((s) => s.file !== null && s.writable.has(s.file.path));
   const canReload = useAppStore((s) => s.canReload);
-  const { guardUnsaved, toolbar } = useEditorOptions();
+  // A host that states the run folder decides it (EMBEDDING.md, "Run folder").
+  const hostRunDir = useAppStore((s) => s.runDirPinned === 'host');
+  const { guardUnsaved, toolbar, examples } = useEditorOptions();
   const undoStep = history.undo.at(-1);
   const redoStep = history.redo.at(-1);
 
@@ -68,7 +69,7 @@ export function Toolbar({ focus, onFocus, compact, project }: ToolbarProps) {
   /** The latest example asked for: a slower, earlier one must not replace it. */
   const asked = useRef('');
   const openExample = async (id: string) => {
-    const example = EXAMPLES.find((x) => x.id === id);
+    const example = examples.find((x) => x.id === id);
     if (!example || !confirmDiscard(edited, guardUnsaved)) return;
     asked.current = id;
     try {
@@ -87,7 +88,7 @@ export function Toolbar({ focus, onFocus, compact, project }: ToolbarProps) {
 
   return (
     <header className="sg-toolbar">
-      <strong className="sg-toolbar__title">Solstice GUI</strong>
+      {toolbar.title && <strong className="sg-toolbar__title">Solstice GUI</strong>}
       {onFocus && (
         <span className="sg-focus" role="group" aria-label="Panes">
           {FOCI.filter((f) => !(compact && f.value === 'both')).map((f) => (
@@ -143,7 +144,7 @@ export function Toolbar({ focus, onFocus, compact, project }: ToolbarProps) {
           />
         </>
       )}
-      {toolbar.example && (
+      {examples.length > 0 && (
         // A menu: always back on its title, since the open file is shown beside.
         <select
           className="sg-example"
@@ -154,7 +155,7 @@ export function Toolbar({ focus, onFocus, compact, project }: ToolbarProps) {
           <option value="" disabled>
             Load example…
           </option>
-          {EXAMPLES.map((x) => (
+          {examples.map((x) => (
             <option key={x.id} value={x.id}>
               {x.title}
             </option>
@@ -248,7 +249,7 @@ export function Toolbar({ focus, onFocus, compact, project }: ToolbarProps) {
           </span>
         )}
       </span>
-      {file && folders.length > 1 ? (
+      {file && folders.length > 1 && !hostRunDir ? (
         <label
           className="sg-toolbar__run"
           title="Folder Solstice would be run from: relative STL and PPM paths are resolved from it"

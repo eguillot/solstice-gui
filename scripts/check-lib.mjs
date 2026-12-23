@@ -33,6 +33,12 @@ need(
   'default spec URL not pinned to a commit',
 );
 
+// The demo scenes belong to the standalone app (src/main.tsx), 1.8 MB with their STL files.
+need(
+  !chunks.some((f) => /PROMES-CNRS|control-room\.stl/.test(readFileSync(join(dir, f), 'utf8'))),
+  'the built-in examples are in the library',
+);
+
 const css = readFileSync(join(dir, 'style.css'), 'utf8');
 need(css.includes('.solstice-gui'), 'style.css: no .solstice-gui rule');
 need(!/(^|[}\s,])(html|body|:root)\s*[{,]/.test(css), 'style.css: page-level rule');

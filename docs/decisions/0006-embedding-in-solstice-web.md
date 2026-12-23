@@ -49,8 +49,8 @@ these constraints (details and the proposed API in
    and versioned, so solstice-web can show solstice-gui diagnostics next to
    the solver's own.
 
-The library build (`dist-lib/`, an npm package or a git dependency) comes
-with M3; constraints 2 and 5 are applied before M3 because editing builds on
+The library build (a release archive that installs as a package, see
+EMBEDDING.md) comes with M3; constraints 2 and 5 are applied before M3 because editing builds on
 the store.
 
 ## Consequences
