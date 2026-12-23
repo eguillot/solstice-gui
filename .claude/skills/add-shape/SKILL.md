@@ -24,7 +24,7 @@ Work through the steps in order; each ends with green tests.
    (front side), degenerate inputs at the bounds.
 5. **Scene** — register in `src/scene/` (shape name → mesher), apply the
    object transform then the entity transform, set `userData.nodeId`.
-6. **Form** (M3+) — generated from the schema; add only custom widgets.
+6. **Form** — generated from the schema; add only custom widgets.
 7. **Fixture/example** — add a minimal YAML to `tests/fixtures/` (and to an
    example if it helps users); round-trip test must still pass.
 8. **Docs** — tick the box in `docs/ROADMAP.md`; update the spec if you

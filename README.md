@@ -5,36 +5,65 @@ YAML scene files** — the solar concentrator simulator by Méso-Star.
 
 Load a scene written by hand (cuboids, cylinders, clipped planes, parabols,
 STL meshes, templates, pivots…), explore its entities in a tree and in 3D,
-and — soon — tweak parameters through validated forms and export a YAML that
-stays **identical to your original** except for what you changed (comments,
+edit it through validated forms or as text, and get back a YAML that stays
+**identical to your original** except for what you changed (comments,
 anchors/aliases and ordering preserved).
 
 Everything runs in your browser: no backend, your files never leave your machine.
 
-<!-- TODO: screenshot once M1 renders shapes -->
-<!-- ![Screenshot](docs/images/screenshot.png) -->
+**Try it online: <https://eguillot.github.io/solstice-gui/>** (pick a scene in
+_Load example_ or open your own file).
 
-> **Status: M1 — simple shapes.** Cuboids, cylinders, spheres and STL meshes
-> are rendered with their transforms and entity hierarchy; clipped surfaces
-> (planes, parabols…) arrive in M2. See the [roadmap](docs/ROADMAP.md).
+![The MICROSOL-R example: scene tree, 3D view with the pivots turned for the sun, and the form of the selected parabolic-cylinder](docs/images/screenshot.webp)
+
+It does not run simulations: Solstice does, on your machine or in the browser
+with [solstice-web](https://github.com/eguillot/solstice-web), which this
+editor is meant to join.
 
 ## Features
 
-|       | Feature                                                                                                                                              |
-| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ✅    | Open a `.yaml` scene with its STL and PPM files (files, or a folder, picked or dropped), YAML 1.1 like Solstice; save into the folder (Chrome, Edge) |
-| ✅    | Scene tree: sun, entities and children, templates and their instances, geometries, pivots, anchors; anchors/aliases flagged with usage counts        |
-| ✅    | 3D rendering of cuboid, cylinder, sphere (same meshes as Solstice) and STL, with transforms, entity hierarchy and template instances                 |
-| ✅    | Colours by material; Solstice front/back side check                                                                                                  |
-| ✅    | Selection synchronised between the tree and the 3D view; raw YAML of the selected node                                                               |
-| ✅    | Diagnostics: YAML syntax, shape parameters (with links to the spec), missing STL and PPM files                                                       |
-| ✅    | Byte-for-byte faithful export                                                                                                                        |
-| ⏳ M2 | Clipped quadrics: plane, parabol, parabolic-cylinder, hemisphere, hyperbol; anchors                                                                  |
-| ⏳ M3 | Validated forms, undo/redo, synchronised YAML editor, shared-alias handling, full spec diagnostics                                                   |
-| ⏳ M4 | Sun azimuth/elevation control, `x_pivot` / `zx_pivot` resolution                                                                                     |
-| ⏳ M5 | Measurements                                                                                                                                         |
+**Open and save**
 
-## Quick start
+- A `.yaml` scene with its STL and PPM files: single files, or a folder,
+  picked or dropped. Read as YAML 1.1, like Solstice.
+- _Export_ downloads the YAML, with nothing changed but your edits.
+- In Chrome and Edge, a scene opened from a folder (or dropped) can be written
+  back with _Save_ (Ctrl+S) and read again with _Reload_.
+- Examples, with real installations by PROMES-CNRS: MICROSOL-R parabolic
+  troughs, a linear Fresnel system, a solar tower with 393 heliostats.
+
+**See**
+
+- Scene tree: sun, atmosphere, entities, templates and instances, geometries,
+  materials, media, spectra, pivots and anchors, with the aliases flagged.
+- 3D view of every Solstice shape: cuboid, cylinder, sphere, STL, and the
+  clipped plane, parabol, parabolic-cylinder, hyperbol and hemisphere, meshed
+  as Solstice does. Colours by material, front and back sides, anchors.
+- Sun direction (azimuth and elevation, as `solstice -D` takes them): pivots
+  turn as Solstice turns them, with the sunlight, normal, reflected ray and
+  target of each one.
+- Diagnostics on the whole file, from the Solstice format, each with its line
+  and a link to the rule. Normal maps (PPM) are checked, not drawn.
+
+**Edit**
+
+- Forms with units, bounds and help for transforms, shapes and their clips,
+  the sun, materials, spectra (table, paste, CSV import), media, pivots, names
+  and anchors.
+- Add, duplicate and delete entities, template instances, objects, materials,
+  media and spectra; rename an anchor with all its aliases.
+- A YAML editor in step with the tree, the forms and the 3D view, and one
+  undo/redo history for all of them.
+- Text shared through an alias is changed only once you choose: _Edit all
+  usages_ or _Copy here_.
+
+It also works on phones and tablets (not yet checked on a real iPhone or
+iPad), and can be [embedded in another web page](docs/EMBEDDING.md).
+
+Next: distance measurement, screenshots, faster drawing of large heliostat
+fields. See the [roadmap](docs/ROADMAP.md) and the [changelog](CHANGELOG.md).
+
+## Development
 
 Requires Node.js ≥ 20.19.
 
@@ -43,11 +72,9 @@ npm install
 npm run dev        # http://localhost:5173
 ```
 
-Then open [`examples/heliostat-field.yaml`](examples/heliostat-field.yaml).
-
-Other commands: `npm test`, `npm run e2e` (Playwright), `npm run lint`, `npm run typecheck`, `npm run build`, `npm run build:lib` (library for host pages, `docs/EMBEDDING.md`), `npm run preview`.
-
-**Online demo: <https://eguillot.github.io/solstice-gui/>** (pick a scene in _Load example_ or open your own file).
+Other commands: `npm test`, `npm run e2e` (Playwright), `npm run lint`,
+`npm run typecheck`, `npm run build`, `npm run preview`, and
+`npm run build:lib` (library for host pages, `docs/EMBEDDING.md`).
 
 ## Documentation
 

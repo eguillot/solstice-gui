@@ -22,7 +22,7 @@ flowchart LR
   SC --> UI
   UI -->|user intent| C[Commands<br/>edit/]
   C -->|text patch| S
-  S -->|source text| E[Export]
+  S -->|source text| E[Export / Save<br/>io/]
 ```
 
 **Single source of truth = the source text and its parsed `yaml` Document.**
@@ -37,7 +37,7 @@ re-quote scalars, re-flow collections, re-indent and re-space comments). So:
 1. **Read**: `parseDocument(text, { version: '1.1', keepSourceTokens: true })`.
    Every node carries `range = [start, valueEnd, nodeEnd]` offsets into the text.
 2. **Export without edits**: return the original text (BOM and line endings included).
-3. **Edit** (M3): a command computes a minimal **text patch** — replace the
+3. **Edit**: a command computes a minimal **text patch** — replace the
    source span of one scalar/collection with a freshly stringified fragment
    matching the local style (flow vs block, indentation) — then the text is
    re-parsed. Undo = inverse patch. Tests assert that the diff is limited to
@@ -46,10 +46,10 @@ re-quote scalars, re-flow collections, re-indent and re-space comments). So:
    the model, outline and STL entries are derived again from the new text.
 4. `doc.toJS()` + re-serialisation is forbidden for export.
 
-Shared nodes: an edit targeting a node reached through an alias (`*name`)
-reports the number of alias usages and offers **edit for all** (patch the
-anchored node) or **duplicate locally** (replace the alias with a copy of the
-anchored text, then patch the copy).
+Shared nodes: a node reached through an alias (`*name`)
+is read-only until the user chooses **Edit all usages** (patch the anchored
+node; a note lists its usages) or **Copy here** (replace the alias with a copy
+of the anchored text, then patch the copy).
 
 ## Modules
 
@@ -75,14 +75,20 @@ leaf so meshers stay unit-testable in Node.
   file: {
     path, name,                    // YAML path among the opened files
     yaml: { text, doc, diagnostics },
-    outline, scene,                // derived once per load
+    outline, scene,                // derived again from the text on each load and edit
     pivots: { poses, aims, diagnostics }, // model/pivots.ts: pivot transforms for `sun`, recomputed by setSun
     assets: Map<path, Blob>,       // files opened with the scene (folder or multi-select)
-    stl: Map<ref, StlEntry>,       // parsed asynchronously after load
+    runDir,                        // folder standing for Solstice's working directory (Q5)
+    stl: Map<ref, StlEntry>,       // read asynchronously, kept across edits
+    images: Map<ref, ImageEntry>,  // normal maps (PPM), likewise
+    meshDiagnostics,               // found while meshing, reported by the 3D view
   } | null,
   candidates: string[],            // YAML files available (folder with several scenes)
   selection: NodeId | null,        // id = usage path, e.g. "6/entity/children/0"
   history: { undo: Step[], redo: Step[] }, // text patches + inverses (ADR 0007), per file
+  edited: Set<path>,               // files whose text differs from the one read or saved
+  writable: Set<path>, canReload,  // what Save and Reload can do (ADR 0008)
+  editCount, loadCount,            // tell an edit from a file being shown
   sun: { azimuth, elevation } | null, // the run's `solstice -D`, not in the file
 }
 ```
@@ -134,8 +140,8 @@ Transforms follow [solstice-format.md#transform](solstice-format.md#transform):
 ## Diagnostics
 
 `{ severity: 'error'|'warning'|'info', message, range: [start, end], spec?: anchor }`.
-Phase 0: YAML syntax errors/warnings only. M3: every schema rule, each linked
-to a section of `solstice-format.md`. `model/scene.ts` collects them while it
+YAML syntax errors and warnings, then every schema rule, each linked to a
+section of `solstice-format.md`. `model/scene.ts` collects them while it
 builds the scene: the top-level items, each instantiated entity
 (`readEntity`, `readPivot`, sibling names), its transforms, anchors and
 objects, every top-level geometry, the sun (`readSun`), every top-level
@@ -153,7 +159,9 @@ final list holds each diagnostic once.
 - **Vitest** for `yaml/`, `model/`, `schema/`, `geometry/`, `edit/` (Node).
 - `tests/roundtrip.test.ts`: every fixture exports byte for byte.
 - Mesher tests compare to analytic values (`verify-geometry` skill).
-- Playwright smoke tests later (M1+).
+- Components (forms, tree, `mount`) in Vitest with jsdom, the 3D view mocked.
+- Playwright in `e2e/`, on the production build, desktop, phone and tablet
+  viewports, and the library in a host page (ADR 0004).
 
 ## Embedding
 
