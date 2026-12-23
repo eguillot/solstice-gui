@@ -47,7 +47,7 @@ const read = (): Promise<InputFile[]> =>
   Promise.resolve(
     [...disk].map(([path, bytes]) => ({ path, blob: new Blob([bytes]), handle: handleOf(path) })),
   );
-const open = async () => state().openFiles(await read(), undefined, undefined, read);
+const open = async () => state().openFiles(await read(), undefined, read);
 const edit = (text: string) => state().replaceText(text, { label: 'edit' });
 const text = () => state().file?.yaml.text;
 
@@ -199,7 +199,7 @@ describe('reload', () => {
   it('drops its result when other files were opened meanwhile', async () => {
     let answer: (files: InputFile[]) => void = () => undefined;
     const slow = vi.fn(() => new Promise<InputFile[]>((ok) => (answer = ok)));
-    await state().openFiles(await read(), undefined, undefined, slow);
+    await state().openFiles(await read(), undefined, slow);
     const reloading = state().reload();
     await state().openFiles([{ path: 'x.yaml', blob: new Blob(['# x\n']) }]);
     put('p/a.yaml', '# theirs\n');

@@ -102,15 +102,10 @@ export interface AppState {
   setSun: (sun: SunAngles | null) => void;
   /**
    * Open a set of files; the YAML shown is `prefer` or the first one found.
-   * `runDir`, when given, is pinned (a host's project root); otherwise the
-   * run folder is the YAML's folder. `read` reads the files again, for `reload`.
+   * The run folder is the host's (`createAppStore`), else the YAML's folder.
+   * `read` reads the files again, for `reload`.
    */
-  openFiles: (
-    files: InputFile[],
-    prefer?: string,
-    runDir?: string,
-    read?: ReadAgain,
-  ) => Promise<void>;
+  openFiles: (files: InputFile[], prefer?: string, read?: ReadAgain) => Promise<void>;
   /** Switch to another YAML among the already opened files (keeps a pinned run folder). */
   switchTo: (path: string) => Promise<void>;
   /**
@@ -197,8 +192,9 @@ export type AppStore = StoreApi<AppState>;
  * A new, independent editor state. One per editor instance (ADR 0006): nothing
  * lives at module level, so several editors can share a page and an unmounted
  * one leaves nothing behind. Components reach it through `StoreProvider`.
+ * `runDir`: the run folder a host states, kept whatever is opened and however.
  */
-export function createAppStore(): AppStore {
+export function createAppStore({ runDir }: { runDir?: string | undefined } = {}): AppStore {
   return createStore<AppState>((set, get) => {
     /** Bumped when another file or run folder is shown: STL loads for the previous one are dropped. */
     let generation = 0;
@@ -427,7 +423,7 @@ export function createAppStore(): AppStore {
       edited: new Set(),
       writable: new Set(),
       canReload: false,
-      openFiles: async (files, prefer, runDir, read) => {
+      openFiles: async (files, prefer, read) => {
         const assets = new Map(files.map((f) => [f.path, f.blob]));
         origins = [{ folder: '', files, read }];
         setHandles(files);
@@ -437,9 +433,9 @@ export function createAppStore(): AppStore {
         set({ edited: new Set() });
         const candidates = [...assets.keys()].filter(isYaml).sort();
         const path = prefer && assets.has(prefer) ? prefer : candidates[0];
-        const pinned = runDir !== undefined;
-        set({ candidates, folders: folders(assets.keys()), runDirPinned: pinned && 'host' });
-        if (path) await show(path, assets, pinned ? runDir : defaultRunDir(path));
+        const runDirPinned = runDir !== undefined && 'host';
+        set({ candidates, folders: folders(assets.keys()), runDirPinned });
+        if (path) await show(path, assets, runDir ?? defaultRunDir(path));
       },
       switchTo: async (path) => {
         const file = get().file;

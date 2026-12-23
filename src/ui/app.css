@@ -75,6 +75,17 @@
   border-radius: 4px;
 }
 
+/* The browser's own values, against a host's rules on bare controls (solstice-web pads them). */
+.solstice-gui select:not(.sg-input) {
+  padding: 0;
+}
+
+.solstice-gui input[type='range'] {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
 /*
  * Layout follows the app's own size (src/ui/layout.ts), not the window, so it
  * also works embedded in a host page: the app fills its parent.

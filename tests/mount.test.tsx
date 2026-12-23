@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, fireEvent, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { mount, type EditorHandle } from '../src/app/mount';
+import { mount, type EditorHandle, type MountOptions } from '../src/app/mount';
 import { ALL_BUTTONS } from '../src/app/options';
 
 // ADR 0006 rules 1 and 3 — mount() is the entry point; I/O through options and callbacks.
@@ -85,6 +85,25 @@ describe('mount', () => {
     // Still there once used, to change it back.
     fireEvent.change(runFrom(free) as HTMLElement, { target: { value: '' } });
     await vi.waitFor(() => expect(runFrom(free)).toHaveProperty('value', ''));
+  });
+
+  it('keeps the run folder the host states for a scene picked in the editor', async () => {
+    const blob = new Blob([SCENE.replace('box', 'picked')]);
+    const examples = [
+      { id: 'x', title: 'X', load: () => Promise.resolve([{ path: 'demo/x.yaml', blob }]) },
+    ];
+    const pick = async (options: MountOptions) => {
+      const el = host();
+      const h = await open(el, { examples, ...options });
+      fireEvent.change(within(el).getByLabelText('Load example'), { target: { value: 'x' } });
+      await act(() => vi.waitFor(() => expect(h.getText()).toContain('picked')));
+      return within(el).queryByLabelText('Run folder');
+    };
+    // Stated, with or without a scene open before: no menu to change it.
+    expect(await pick({ runDir: '' })).toBeNull();
+    expect(await pick({ runDir: '', yaml: { path: 'a.yaml', text: SCENE } })).toBeNull();
+    // Not stated: the folder of the scene.
+    expect(await pick({})).toHaveProperty('value', 'demo');
   });
 
   it('shows the layout switch when asked, or where the panes do not fit', async () => {
