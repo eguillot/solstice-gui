@@ -26,17 +26,19 @@ function AutoFit({
   const invalidate = useThree((s) => s.invalidate);
   const yaml = useAppStore((s) => s.file?.yaml);
   const stl = useAppStore((s) => s.file?.stl);
-  const editCount = useAppStore((s) => s.editCount);
-  const seen = useRef<{ yaml: unknown; editCount: number } | null>(null);
+  const loadCount = useAppStore((s) => s.loadCount);
+  const loaded = useRef<number | null>(null);
   const framed = useRef<Box3 | null>(null);
 
   useEffect(() => {
-    // A new text without an edit is a load (see `editCount`).
-    if (!seen.current || (seen.current.yaml !== yaml && seen.current.editCount === editCount)) {
+    // Another file is shown: not an edit, nor files read again.
+    if (loaded.current !== loadCount) {
+      loaded.current = loadCount;
       movedRef.current = false;
       framed.current = null;
     }
-    seen.current = { yaml, editCount };
+    // STL files read again are away for a moment: wait for them.
+    if (framed.current && [...(stl?.values() ?? [])].some((e) => e.status === 'loading')) return;
     if (movedRef.current) return;
     const id = requestAnimationFrame(() => {
       const box = boxOf(content.current);
@@ -46,7 +48,7 @@ function AutoFit({
       invalidate(); // the framing is animated from the next frame on
     });
     return () => cancelAnimationFrame(id);
-  }, [bounds, invalidate, movedRef, content, yaml, stl, editCount]);
+  }, [bounds, invalidate, movedRef, content, yaml, stl, loadCount]);
   return null;
 }
 

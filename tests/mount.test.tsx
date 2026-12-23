@@ -2,6 +2,7 @@
 import { act, fireEvent, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mount, type EditorHandle } from '../src/app/mount';
+import { ALL_BUTTONS } from '../src/app/options';
 
 // ADR 0006 rules 1 and 3 — mount() is the entry point; I/O through options and callbacks.
 
@@ -237,5 +238,24 @@ describe('mount', () => {
     expect(a.innerHTML).toBe('');
     expect(hb.getText()).toContain('other');
     act(() => ha.select('0/entity')); // no-op after unmount
+  });
+});
+
+// ADR 0008. jsdom, like Firefox and Safari, has no showDirectoryPicker.
+describe('Save', () => {
+  const yaml = { path: 'a.yaml', text: SCENE };
+  const save = (el: HTMLElement) => within(el).queryByRole('button', { name: 'Save' });
+
+  it('is disabled and says why where the browser cannot write files', async () => {
+    const el = host();
+    await open(el, { yaml, toolbar: ALL_BUTTONS });
+    expect(save(el)).toHaveProperty('disabled', true);
+    expect(save(el)?.title).toContain('This browser cannot write files');
+  });
+
+  it('is not shown in an embedded editor, whose host owns the files', async () => {
+    const el = host();
+    await open(el, { yaml });
+    expect(save(el)).toBeNull();
   });
 });

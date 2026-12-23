@@ -3,10 +3,11 @@ import type { InputFile } from '../app/store';
 import { useEditorOptions } from '../app/options';
 import { useAppStore } from '../app/storeContext';
 import { downloadText } from '../io/files';
+import { canPickFolder, pickFolder } from '../io/project';
 import { exportYaml } from '../yaml/load';
 import type { Focus } from './layout';
 import { confirmDiscard } from './unsaved';
-import type { Opener } from './useOpener';
+import type { Project } from './useProject';
 import { EXAMPLES } from './examples';
 
 /** Files from an <input>, keyed by their path inside the chosen folder if any. */
@@ -30,10 +31,20 @@ interface ToolbarProps {
   onFocus?: ((focus: Focus) => void) | undefined;
   /** Compact layout: no side by side panes, so no `Both`. */
   compact: boolean;
-  opener: Opener;
+  project: Project;
 }
 
-export function Toolbar({ focus, onFocus, compact, opener }: ToolbarProps) {
+/** What Save does, or why it cannot: a disabled button alone would not say. */
+function saveTitle(open: boolean, canSave: boolean, canPick: boolean): string {
+  if (canSave || !open) return 'Write your edits to the file on the disk (Ctrl+S)';
+  return canPick
+    ? 'This scene was not opened from a folder on your disk, so there is no file to write. ' +
+        'Export it, then use “Open folder…” on the folder that holds it.'
+    : 'This browser cannot write files from this page: use Export. ' +
+        'Chrome and Edge can, on an HTTPS or localhost address.';
+}
+
+export function Toolbar({ focus, onFocus, compact, project }: ToolbarProps) {
   const filesRef = useRef<HTMLInputElement>(null);
   const folderRef = useRef<HTMLInputElement>(null);
   const file = useAppStore((s) => s.file);
@@ -47,6 +58,8 @@ export function Toolbar({ focus, onFocus, compact, opener }: ToolbarProps) {
   const redo = useAppStore((s) => s.redo);
   const edited = useAppStore((s) => s.edited);
   const markSaved = useAppStore((s) => s.markSaved);
+  const canSave = useAppStore((s) => s.file !== null && s.writable.has(s.file.path));
+  const canReload = useAppStore((s) => s.canReload);
   const { guardUnsaved, toolbar } = useEditorOptions();
   const undoStep = history.undo.at(-1);
   const redoStep = history.redo.at(-1);
@@ -68,7 +81,7 @@ export function Toolbar({ focus, onFocus, compact, opener }: ToolbarProps) {
   };
 
   const onPick = (e: ChangeEvent<HTMLInputElement>) => {
-    void opener.open(inputFiles(e));
+    void project.open({ files: inputFiles(e) });
     e.target.value = '';
   };
 
@@ -109,7 +122,12 @@ export function Toolbar({ focus, onFocus, compact, opener }: ToolbarProps) {
           />
           <button
             type="button"
-            onClick={() => folderRef.current?.click()}
+            onClick={() => {
+              // Chrome and Edge: a folder that can be saved to and read again (ADR 0008).
+              const ask = () => folderRef.current?.click();
+              if (canPickFolder()) void project.open(pickFolder(ask));
+              else ask();
+            }}
             title="Open a project folder: the YAML scenes, and the STL and PPM files they refer to"
           >
             Open folder…
@@ -143,7 +161,7 @@ export function Toolbar({ focus, onFocus, compact, opener }: ToolbarProps) {
           ))}
         </select>
       )}
-      {opener.error && <span role="alert">{opener.error}</span>}
+      {project.error && <span role="alert">{project.error}</span>}
       {exampleError && <span role="alert">The example could not be loaded.</span>}
       <span className="sg-group" role="group" aria-label="History">
         <button
@@ -165,6 +183,25 @@ export function Toolbar({ focus, onFocus, compact, opener }: ToolbarProps) {
           ↷
         </button>
       </span>
+      {(toolbar.open || canSave) && (
+        <button
+          type="button"
+          disabled={!file || !canSave || !edited.has(file.path)}
+          onClick={() => void project.save()}
+          title={saveTitle(file !== null, canSave, canPickFolder())}
+        >
+          Save
+        </button>
+      )}
+      {canReload && (
+        <button
+          type="button"
+          onClick={() => void project.reload()}
+          title="Read the files again from the disk: STL, PPM and scenes changed by another program"
+        >
+          Reload
+        </button>
+      )}
       {toolbar.export && (
         <button
           type="button"
@@ -173,9 +210,13 @@ export function Toolbar({ focus, onFocus, compact, opener }: ToolbarProps) {
             if (!file) return;
             downloadText(file.name, exportYaml(file.yaml));
             // An export is the save of a browser app: the text becomes the baseline.
-            markSaved();
+            // Not with Save: the file on the disk is still the old one.
+            if (!canSave) markSaved();
           }}
-          title="Download the YAML: the original text with your edits, nothing else changed. Counts as a save."
+          title={
+            'Download the YAML: the original text with your edits, nothing else changed.' +
+            (canSave ? '' : ' Counts as a save.')
+          }
         >
           Export
         </button>
@@ -190,6 +231,7 @@ export function Toolbar({ focus, onFocus, compact, opener }: ToolbarProps) {
             {candidates.map((c) => (
               <option key={c} value={c}>
                 {c}
+                {edited.has(c) && c !== file.path ? ' ●' : ''}
               </option>
             ))}
           </select>
@@ -197,7 +239,10 @@ export function Toolbar({ focus, onFocus, compact, opener }: ToolbarProps) {
           (file?.path ?? 'No file')
         )}
         {file && edited.has(file.path) && (
-          <span className="sg-toolbar__edited" title="Edited: Export to keep the changes">
+          <span
+            className="sg-toolbar__edited"
+            title={`Edited: ${canSave ? 'Save' : 'Export'} to keep the changes`}
+          >
             {' '}
             ●
           </span>

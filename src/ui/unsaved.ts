@@ -8,7 +8,9 @@ import { useEffect } from 'react';
 export function confirmDiscard(edited: ReadonlySet<string>, guard = true): boolean {
   if (edited.size === 0 || !guard) return true;
   const names = [...edited].join(', ');
-  return window.confirm(`Discard the unsaved changes to ${names}? Use Export first to keep them.`);
+  return window.confirm(
+    `Discard the unsaved changes to ${names}? Save or Export first to keep them.`,
+  );
 }
 
 /** Warn before leaving the page while edits are unsaved (unless `guard` is off). */

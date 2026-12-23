@@ -20,19 +20,19 @@ Everything runs in your browser: no backend, your files never leave your machine
 
 ## Features
 
-|       | Feature                                                                                                                                       |
-| ----- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| ✅    | Open a `.yaml` scene with its STL and PPM files (files, or a folder, picked or dropped), YAML 1.1 like Solstice                               |
-| ✅    | Scene tree: sun, entities and children, templates and their instances, geometries, pivots, anchors; anchors/aliases flagged with usage counts |
-| ✅    | 3D rendering of cuboid, cylinder, sphere (same meshes as Solstice) and STL, with transforms, entity hierarchy and template instances          |
-| ✅    | Colours by material; Solstice front/back side check                                                                                           |
-| ✅    | Selection synchronised between the tree and the 3D view; raw YAML of the selected node                                                        |
-| ✅    | Diagnostics: YAML syntax, shape parameters (with links to the spec), missing STL and PPM files                                                |
-| ✅    | Byte-for-byte faithful export                                                                                                                 |
-| ⏳ M2 | Clipped quadrics: plane, parabol, parabolic-cylinder, hemisphere, hyperbol; anchors                                                           |
-| ⏳ M3 | Validated forms, undo/redo, synchronised YAML editor, shared-alias handling, full spec diagnostics                                            |
-| ⏳ M4 | Sun azimuth/elevation control, `x_pivot` / `zx_pivot` resolution                                                                              |
-| ⏳ M5 | Saving into the project folder, measurements                                                                                                  |
+|       | Feature                                                                                                                                              |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ✅    | Open a `.yaml` scene with its STL and PPM files (files, or a folder, picked or dropped), YAML 1.1 like Solstice; save into the folder (Chrome, Edge) |
+| ✅    | Scene tree: sun, entities and children, templates and their instances, geometries, pivots, anchors; anchors/aliases flagged with usage counts        |
+| ✅    | 3D rendering of cuboid, cylinder, sphere (same meshes as Solstice) and STL, with transforms, entity hierarchy and template instances                 |
+| ✅    | Colours by material; Solstice front/back side check                                                                                                  |
+| ✅    | Selection synchronised between the tree and the 3D view; raw YAML of the selected node                                                               |
+| ✅    | Diagnostics: YAML syntax, shape parameters (with links to the spec), missing STL and PPM files                                                       |
+| ✅    | Byte-for-byte faithful export                                                                                                                        |
+| ⏳ M2 | Clipped quadrics: plane, parabol, parabolic-cylinder, hemisphere, hyperbol; anchors                                                                  |
+| ⏳ M3 | Validated forms, undo/redo, synchronised YAML editor, shared-alias handling, full spec diagnostics                                                   |
+| ⏳ M4 | Sun azimuth/elevation control, `x_pivot` / `zx_pivot` resolution                                                                                     |
+| ⏳ M5 | Measurements                                                                                                                                         |
 
 ## Quick start
 

@@ -6,8 +6,8 @@ import { canSwitchFocus, effectiveFocus, gridTemplate, useLayoutSize, type Focus
 import { OutlineTree } from './OutlineTree';
 import { PropertiesPanel } from './PropertiesPanel';
 import { isTextField, useUnsavedWarning } from './unsaved';
-import { useOpener } from './useOpener';
-import { droppedFiles } from '../io/drop';
+import { useProject, useSaveKey } from './useProject';
+import { droppedFiles } from '../io/project';
 import { historyKey } from './keys';
 import { Toolbar } from './Toolbar';
 
@@ -35,11 +35,12 @@ export function App() {
   const areas = { left: panes.tree, view: panes.view3d, right: tabs.length > 0 };
   const shownTab = tabs.some((t) => t.value === tab) ? tab : tabs[0]?.value;
   const canDrop = toolbar.open;
-  const opener = useOpener();
+  const ref = useRef<HTMLDivElement>(null);
+  const project = useProject();
+  useSaveKey(ref, project.save);
   useUnsavedWarning(edited.size > 0, guardUnsaved);
   const [dragging, setDragging] = useState(false);
   const [focus, setFocus] = useState<Focus>('both');
-  const ref = useRef<HTMLDivElement>(null);
   const size = useLayoutSize(ref);
   const shown = effectiveFocus(focus, size, areas);
   const compact = size === 'compact';
@@ -47,12 +48,14 @@ export function App() {
   const onDrop = (e: DragEvent) => {
     e.preventDefault();
     setDragging(false);
-    void opener.open(droppedFiles(e.dataTransfer));
+    void project.open(droppedFiles(e.dataTransfer));
   };
 
   return (
     <div
       ref={ref}
+      // A click in the 3D view gives the app the focus, hence its keys (undo, redo).
+      tabIndex={-1}
       className={`solstice-gui sg-app sg-app--${size} sg-app--focus-${shown}${dragging ? ' sg-app--dragging' : ''}`}
       style={{ gridTemplate: gridTemplate(size, shown, areas) }}
       // Dropping files opens them: only where the host lets the editor open files.
@@ -82,7 +85,7 @@ export function App() {
         focus={shown}
         onFocus={canSwitchFocus(areas) ? setFocus : undefined}
         compact={compact}
-        opener={opener}
+        project={project}
       />
       {areas.left && (
         <aside className="sg-panel sg-panel--left">

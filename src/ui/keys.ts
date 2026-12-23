@@ -14,3 +14,12 @@ export function historyKey(e: {
   if (key === 'y') return 'redo';
   return undefined;
 }
+
+/** Mod+S: save the open scene to its file (ADR 0008). */
+export const isSaveKey = (e: {
+  key: string;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  shiftKey: boolean;
+  altKey: boolean;
+}): boolean => (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 's';
