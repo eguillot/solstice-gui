@@ -17,7 +17,7 @@ export interface MeshResult {
 }
 
 /**
- * Quadric meshes by parameters: template instances and aliased shapes share
+ * Meshes by parameters: template instances and aliased shapes share
  * one mesh instead of re-clipping it. Keys hold only mesh inputs, so an entry
  * is never stale; the cache is least-recently-used, bounded by its total
  * vertex count, so the current scene's meshes stay while older ones go.
@@ -26,26 +26,49 @@ export interface MeshResult {
  * Shared by every editor on the page on purpose (ADR 0006 allows it): a memo
  * of a pure function, keyed only by mesh inputs, holding no editor state.
  */
-const quadricCache = new Map<
-  string,
-  {
-    mesh?: Mesh;
-    slices: number;
-    drawn: number;
-    uncut: readonly number[];
-    unchecked: readonly number[];
-    error?: string;
-  }
->();
+interface CachedMesh {
+  mesh?: Mesh;
+  slices: number;
+  drawn: number;
+  uncut: readonly number[];
+  unchecked: readonly number[];
+  error?: string;
+}
+const meshCache = new Map<string, CachedMesh>();
 const MAX_CACHED_VERTICES = 4_000_000;
 let cachedVertices = 0;
 
 const verticesOf = (m?: Mesh) => (m ? m.positions.length / 3 : 0);
 
-/** Empty the quadric mesh cache (tests). */
+/** Empty the mesh cache (tests). */
 export function clearMeshCache(): void {
-  quadricCache.clear();
+  meshCache.clear();
   cachedVertices = 0;
+}
+
+/** The mesh of `key`, made once. An exception of `make` is kept as its error. */
+function remember(key: string, make: () => CachedMesh): CachedMesh {
+  let entry = meshCache.get(key);
+  if (entry) {
+    meshCache.delete(key); // most recently used last
+    meshCache.set(key, entry);
+    return entry;
+  }
+  try {
+    entry = make();
+  } catch (e) {
+    const error = e instanceof Error ? e.message : String(e);
+    entry = { slices: 0, drawn: 0, uncut: [], unchecked: [], error };
+  }
+  while (meshCache.size > 0 && cachedVertices + verticesOf(entry.mesh) > MAX_CACHED_VERTICES) {
+    const [oldest, old] = meshCache.entries().next().value ?? [];
+    if (oldest === undefined) break;
+    meshCache.delete(oldest);
+    cachedVertices -= verticesOf(old?.mesh);
+  }
+  meshCache.set(key, entry);
+  cachedVertices += verticesOf(entry.mesh);
+  return entry;
 }
 
 function cachedQuadric(object: SceneObject, surface: QuadricSurface): MeshResult {
@@ -55,41 +78,19 @@ function cachedQuadric(object: SceneObject, surface: QuadricSurface): MeshResult
   const clips = (object.clips ?? []).map(({ operation, contour }) => ({ operation, contour }));
   const slices = typeof params.slices === 'number' ? params.slices : undefined;
   const key = JSON.stringify([surface, slices, clips]);
-  let entry = quadricCache.get(key);
-  if (entry) {
-    quadricCache.delete(key); // most recently used last
-    quadricCache.set(key, entry);
-  } else {
-    try {
-      const r = meshQuadric(
-        slices === undefined ? { surface, clips } : { surface, clips, slices },
-        MAX_DISPLAY_CELLS,
-      );
-      entry = {
-        mesh: r.mesh,
-        slices: r.slices,
-        drawn: r.drawnSlices,
-        uncut: r.uncut,
-        unchecked: r.unchecked,
-      };
-    } catch (e) {
-      entry = {
-        slices: 0,
-        drawn: 0,
-        uncut: [],
-        unchecked: [],
-        error: e instanceof Error ? e.message : String(e),
-      };
-    }
-    while (quadricCache.size > 0 && cachedVertices + verticesOf(entry.mesh) > MAX_CACHED_VERTICES) {
-      const [oldest, old] = quadricCache.entries().next().value ?? [];
-      if (oldest === undefined) break;
-      quadricCache.delete(oldest);
-      cachedVertices -= verticesOf(old?.mesh);
-    }
-    quadricCache.set(key, entry);
-    cachedVertices += verticesOf(entry.mesh);
-  }
+  const entry = remember(key, () => {
+    const r = meshQuadric(
+      slices === undefined ? { surface, clips } : { surface, clips, slices },
+      MAX_DISPLAY_CELLS,
+    );
+    return {
+      mesh: r.mesh,
+      slices: r.slices,
+      drawn: r.drawnSlices,
+      uncut: r.uncut,
+      unchecked: r.unchecked,
+    };
+  });
   const diagnostics: Diagnostic[] = [];
   const at = (i: number) => {
     const range = object.clips?.[i]?.range;
@@ -137,7 +138,19 @@ function cachedQuadric(object: SceneObject, surface: QuadricSurface): MeshResult
   return entry.mesh ? { mesh: entry.mesh, diagnostics } : { diagnostics };
 }
 
-const plain = (mesh: Mesh): MeshResult => ({ mesh, diagnostics: [] });
+/** A cuboid, cylinder or sphere: every parameter is a mesh input. */
+function cachedSolid(object: SceneObject, make: () => Mesh): MeshResult {
+  const entry = remember(JSON.stringify(object.params), () => ({
+    mesh: make(),
+    slices: 0,
+    drawn: 0,
+    uncut: [],
+    unchecked: [],
+  }));
+  if (entry.error !== undefined) throw new Error(entry.error);
+  return entry.mesh ? { mesh: entry.mesh, diagnostics: [] } : none;
+}
+
 const none: MeshResult = { diagnostics: [] };
 
 /** Mesh of a supported object (none when unsupported, invalid or STL), with meshing diagnostics. */
@@ -147,9 +160,9 @@ export function meshOf(object: SceneObject): MeshResult {
   const n = (k: string) => Number(params[k]);
   switch (params.shape) {
     case 'cuboid':
-      return plain(meshCuboid(params.size as [number, number, number]));
+      return cachedSolid(object, () => meshCuboid(params.size as [number, number, number]));
     case 'cylinder':
-      return plain(
+      return cachedSolid(object, () =>
         meshCylinder({
           radius: n('radius'),
           height: n('height'),
@@ -158,7 +171,9 @@ export function meshOf(object: SceneObject): MeshResult {
         }),
       );
     case 'sphere':
-      return plain(meshSphere({ radius: n('radius'), slices: n('slices'), stacks: n('stacks') }));
+      return cachedSolid(object, () =>
+        meshSphere({ radius: n('radius'), slices: n('slices'), stacks: n('stacks') }),
+      );
     case 'stl':
       return none; // loaded asynchronously, see app/store.ts
     case 'plane':
@@ -191,4 +206,33 @@ export function toBufferGeometry(mesh: Mesh): BufferGeometry {
   flat.computeVertexNormals();
   flat.computeBoundingSphere();
   return flat;
+}
+
+/** The three.js geometry of each mesh and its number of users: identical objects share one. */
+const geometries = new WeakMap<Mesh, { geometry: BufferGeometry; users: number }>();
+
+function sharedEntry(mesh: Mesh) {
+  let entry = geometries.get(mesh);
+  if (!entry) {
+    entry = { geometry: toBufferGeometry(mesh), users: 0 };
+    geometries.set(mesh, entry);
+  }
+  return entry;
+}
+
+/** The geometry of `mesh`, built once. Held with `holdGeometry` while drawn. */
+export const sharedGeometry = (mesh: Mesh): BufferGeometry => sharedEntry(mesh).geometry;
+
+/**
+ * Count one more user of the geometry of `mesh`; the returned function
+ * releases it. The last release frees its GPU buffers, which three.js
+ * uploads again if the geometry is drawn later.
+ */
+export function holdGeometry(mesh: Mesh): () => void {
+  const entry = sharedEntry(mesh);
+  entry.users++;
+  return () => {
+    entry.users--;
+    if (entry.users === 0) entry.geometry.dispose();
+  };
 }

@@ -79,8 +79,15 @@ function span(text: string, pair: Pair): [number, number] {
   if (!k) throw new Error('pair without a source range');
   let end = Math.max(k[1], nodeRange(pair.value)?.[1] ?? k[1]);
   // A block collection's range runs to the start of the next line.
-  while (end > k[1] && /\s/.test(text[end - 1] ?? '')) end--;
-  return [k[0], end];
+  const column = k[0] - lineStart(text, k[0]);
+  for (;;) {
+    while (end > k[1] && /\s/.test(text[end - 1] ?? '')) end--;
+    // A comment below it, no deeper than its key, is about what follows (review #76).
+    const line = lineStart(text, end);
+    const comment = line > k[1] ? /^( *)#/.exec(text.slice(line, end)) : null;
+    if (!comment || (comment[1]?.length ?? 0) > column) return [k[0], end];
+    end = line;
+  }
 }
 
 function lineStart(text: string, at: number): number {

@@ -1,31 +1,52 @@
 import { Bounds, Grid, OrbitControls, useBounds } from '@react-three/drei';
-import { Canvas } from '@react-three/fiber';
+import { Canvas, useThree } from '@react-three/fiber';
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { Box3, DoubleSide, Vector3, type Group } from 'three';
+import { DoubleSide, Vector3, type Box3, type Group } from 'three';
 import { sunDirection } from '../geometry/sun';
 import { useAppStore } from '../app/storeContext';
+import { boxOf, needsFraming } from '../scene/framing';
 import { PivotRays } from '../scene/PivotRays';
 import { RAY_COLORS, RAY_LABELS } from '../scene/rays';
 import { SceneContent } from '../scene/SceneContent';
 import { SunControl } from './SunControl';
 
 /**
- * Re-frames the camera when a scene is loaded, and again when an STL arrives
- * unless the user has moved the camera since.
+ * Frames the camera on a scene when it is loaded. Later, when an edit or an
+ * STL that arrives changes its extent, unless the user has moved the camera
+ * since: an edit never takes their view away.
  */
-function AutoFit({ movedRef }: { movedRef: RefObject<boolean> }) {
+function AutoFit({
+  movedRef,
+  content,
+}: {
+  movedRef: RefObject<boolean>;
+  content: RefObject<Group | null>;
+}) {
   const bounds = useBounds();
+  const invalidate = useThree((s) => s.invalidate);
   const yaml = useAppStore((s) => s.file?.yaml);
   const stl = useAppStore((s) => s.file?.stl);
-  useEffect(() => {
-    movedRef.current = false;
-  }, [movedRef, yaml]);
+  const editCount = useAppStore((s) => s.editCount);
+  const seen = useRef<{ yaml: unknown; editCount: number } | null>(null);
+  const framed = useRef<Box3 | null>(null);
 
   useEffect(() => {
+    // A new text without an edit is a load (see `editCount`).
+    if (!seen.current || (seen.current.yaml !== yaml && seen.current.editCount === editCount)) {
+      movedRef.current = false;
+      framed.current = null;
+    }
+    seen.current = { yaml, editCount };
     if (movedRef.current) return;
-    const id = requestAnimationFrame(() => bounds.refresh().fit());
+    const id = requestAnimationFrame(() => {
+      const box = boxOf(content.current);
+      if (!needsFraming(framed.current, box)) return;
+      framed.current = box;
+      bounds.refresh(box.clone()).fit();
+      invalidate(); // the framing is animated from the next frame on
+    });
     return () => cancelAnimationFrame(id);
-  }, [bounds, movedRef, yaml, stl]);
+  }, [bounds, invalidate, movedRef, content, yaml, stl, editCount]);
   return null;
 }
 
@@ -36,7 +57,7 @@ function useSceneFrame(content: RefObject<Group | null>) {
   const [frame, setFrame] = useState<{ centre: Vector3; diagonal: number } | null>(null);
   useEffect(() => {
     const id = requestAnimationFrame(() => {
-      const box = content.current ? new Box3().setFromObject(content.current) : new Box3();
+      const box = boxOf(content.current);
       setFrame({
         centre: box.isEmpty() ? new Vector3() : box.getCenter(new Vector3()),
         diagonal: box.getSize(new Vector3()).length(), // 0 when empty
@@ -100,7 +121,8 @@ export function Viewport({
   return (
     <div className="sg-viewport__inner">
       <Canvas
-        frameloop={hidden ? 'never' : 'always'}
+        // Drawn when something changes, not 60 times a second: a large field is costly.
+        frameloop={hidden ? 'never' : 'demand'}
         camera={{ position: [60, -80, 50], up: [0, 0, 1], fov: 45, near: 0.1, far: 50000 }}
         gl={{ preserveDrawingBuffer: true }}
         onPointerMissed={() => select(null)}
@@ -126,7 +148,7 @@ export function Viewport({
           <group ref={content}>
             <SceneContent showBack={showBack} showAnchors={showAnchors} />
           </group>
-          <AutoFit movedRef={movedRef} />
+          <AutoFit movedRef={movedRef} content={content} />
         </Bounds>
         <OrbitControls
           makeDefault

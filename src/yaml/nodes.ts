@@ -13,7 +13,13 @@ import {
 import type { Range } from './types';
 
 /** Alias → anchored node, per parsed document (documents are never mutated). */
-const aliasIndex = new WeakMap<Document, WeakMap<Alias, Node | undefined>>();
+const aliasIndex = new WeakMap<Document, AliasIndex>();
+
+interface AliasIndex {
+  targets: WeakMap<Alias, Node | undefined>;
+  /** Every node with an anchor, in document order. */
+  anchored: Node[];
+}
 
 /**
  * Targets of every alias of `doc`, found in one pass. `Alias.resolve(doc)`
@@ -22,25 +28,43 @@ const aliasIndex = new WeakMap<Document, WeakMap<Alias, Node | undefined>>();
  * `yaml` library and libyaml: an alias refers to the last node with that
  * anchor before it, in document order.
  */
-function aliasTargets(doc: Document): WeakMap<Alias, Node | undefined> {
+function indexOf(doc: Document): AliasIndex {
   const index = aliasIndex.get(doc);
   if (index) return index;
-  const built = new WeakMap<Alias, Node | undefined>();
+  const targets = new WeakMap<Alias, Node | undefined>();
+  const anchored: Node[] = [];
   const anchors = new Map<string, Node>();
   visit(doc, {
     Node(_, node) {
-      if (isAlias(node)) built.set(node, anchors.get(node.source));
-      else if (node.anchor) anchors.set(node.anchor, node);
+      if (isAlias(node)) targets.set(node, anchors.get(node.source));
+      else if (node.anchor) {
+        anchors.set(node.anchor, node);
+        anchored.push(node);
+      }
     },
   });
+  const built = { targets, anchored };
   aliasIndex.set(doc, built);
   return built;
+}
+
+/** The nodes of `doc` that declare an anchor, in document order. */
+export const anchoredNodes = (doc: Document): readonly Node[] => indexOf(doc).anchored;
+
+/** The node each anchor stands for at offset `at`: the last `&name` before it. */
+export function anchorsInForce(doc: Document, at: number): Map<string, Node> {
+  const inForce = new Map<string, Node>();
+  for (const node of anchoredNodes(doc)) {
+    if ((nodeRange(node)?.[0] ?? 0) >= at) break;
+    if (node.anchor) inForce.set(node.anchor, node);
+  }
+  return inForce;
 }
 
 /** Follow an alias to its anchored node (one level; YAML forbids alias chains). */
 export function deref(doc: Document, node: unknown): { node: unknown; alias?: string } {
   if (isAlias(node)) {
-    return { node: aliasTargets(doc).get(node), alias: node.source };
+    return { node: indexOf(doc).targets.get(node), alias: node.source };
   }
   return { node };
 }

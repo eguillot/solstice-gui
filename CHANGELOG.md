@@ -69,6 +69,9 @@ release (`scripts/release-notes.sh`, skill `release`).
   solar tower with 393 heliostats. _Load example_ is now a menu (AUD-09, #63).
 - _Add entity_ (tree) and _Add child_ (properties): an empty entity, or one
   holding an instance of a template of the file.
+- Large scenes: the 3D view draws only when something changes, identical
+  objects share one mesh, and an edit no longer moves a camera the user has
+  placed.
 - Rename an anchor (`&name`) in the properties, with all its aliases.
 - _Add shared_: a top-level material, medium or spectrum, placed before what
   can use it, its required parameters then marked until filled in. The media

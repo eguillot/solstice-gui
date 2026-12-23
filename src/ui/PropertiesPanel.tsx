@@ -22,6 +22,11 @@ export function PropertiesPanel() {
     () => (file && selection ? locate(file.yaml.doc, selection) : undefined),
     [file, selection],
   );
+  const sections = useMemo(
+    () =>
+      file && node && located ? formSections(node.kind, located.node, file.yaml.doc, node.id) : [],
+    [file, node, located],
+  );
   // M3 alias policy: shared text is read-only until the user picks "edit all
   // usages" (for this selection only) or "copy here".
   const [editAllFor, setEditAllFor] = useState<string | null>(null);
@@ -39,7 +44,6 @@ export function PropertiesPanel() {
   if (!node) return null;
   const source = node.range ? sourceSnippet(file.yaml.text, node.range) : '';
   const line = node.range ? file.yaml.text.slice(0, node.range[0]).split('\n').length : undefined;
-  const sections = located ? formSections(node.kind, located.node, file.yaml.doc, node.id) : [];
   const syntaxErrors = file.yaml.doc.errors.length > 0;
   const editAll = editAllFor === selection && !syntaxErrors;
   const via = located?.via ?? [];

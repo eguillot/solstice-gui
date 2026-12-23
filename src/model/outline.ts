@@ -90,7 +90,7 @@ const TOP_LEVEL_KINDS: Record<string, OutlineKind> = {
 };
 
 class Builder {
-  private readonly usage: Map<string, number>;
+  private readonly usage: ReadonlyMap<string, number>;
   /** Anchored nodes currently on the recursion stack (cycle guard). */
   private readonly stack = new Set<unknown>();
   /** YAML node of each outline node (aliases resolved), and of the material of each object. */

@@ -6,14 +6,14 @@ import {
   MeshBasicMaterial,
   OctahedronGeometry,
   Vector3,
-  type BufferGeometry,
+  type Material,
   type Mesh,
 } from 'three';
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import { useAppStore } from '../app/storeContext';
 import { multiply, toMatrix4Array, type Mat34 } from '../geometry/transform';
 import type { SceneAnchor, SceneEntity, SceneObject } from '../model/scene';
-import { meshOf, toBufferGeometry } from './buffers';
+import { holdGeometry, meshOf, sharedGeometry } from './buffers';
 import { clickTarget } from './pick';
 import { ANCHOR_COLOR, BACK_TINT, LOOKS, SELECTED } from './materials';
 
@@ -24,6 +24,12 @@ function isSelected(id: string, selection: string | null): boolean {
   return selection !== null && (id === selection || id.startsWith(`${selection}/`));
 }
 
+/**
+ * Ref of an object's material: frees it when the object goes. The mesh's
+ * `dispose={null}`, which keeps the shared geometry, also covers its children.
+ */
+const freeMaterial = (material: Material | null) => () => material?.dispose();
+
 function ObjectMesh({ object, showBack }: { object: SceneObject; showBack: boolean }) {
   const select = useAppStore((s) => s.select);
   const selected = useAppStore((s) => isSelected(object.id, s.selection));
@@ -33,8 +39,8 @@ function ObjectMesh({ object, showBack }: { object: SceneObject; showBack: boole
 
   const report = useAppStore((s) => s.reportMeshDiagnostics);
   const { params, clips } = object;
-  // Depends on the shape only: when M3 rebuilds the model on each edit, the
-  // geometry should be rebuilt for the edited objects only (stable params).
+  // An edit rebuilds the model, so `params` is new each time; the mesh comes
+  // from a cache keyed by its values, and the geometry follows the mesh.
   const built = useMemo(() => {
     if (!params) return { diagnostics: [] };
     if (params.shape === 'stl')
@@ -42,11 +48,9 @@ function ObjectMesh({ object, showBack }: { object: SceneObject; showBack: boole
     return meshOf({ ...object, params, ...(clips ? { clips } : {}) });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `object` identity is not a mesh input
   }, [params, clips, stl]);
-  const geometry: BufferGeometry | undefined = useMemo(
-    () => (built.mesh ? toBufferGeometry(built.mesh) : undefined),
-    [built],
-  );
-  useEffect(() => () => geometry?.dispose(), [geometry]);
+  const { mesh } = built;
+  const geometry = useMemo(() => (mesh ? sharedGeometry(mesh) : undefined), [mesh]);
+  useEffect(() => (mesh ? holdGeometry(mesh) : undefined), [mesh]);
   useEffect(() => {
     report(object.id, built.diagnostics);
     return () => report(object.id, []); // removed or re-meshed: drop its diagnostics
@@ -68,8 +72,9 @@ function ObjectMesh({ object, showBack }: { object: SceneObject; showBack: boole
   return (
     <group matrix={matrix} matrixAutoUpdate={false} userData={{ nodeId: object.id }}>
       {sides.map(({ side, look, tint }) => (
-        <mesh key={side} geometry={geometry} onClick={onClick}>
+        <mesh key={side} geometry={geometry} onClick={onClick} dispose={null}>
           <meshStandardMaterial
+            ref={freeMaterial}
             side={side}
             color={tint ?? look.color}
             metalness={look.metalness}
