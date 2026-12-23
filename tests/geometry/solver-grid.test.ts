@@ -74,6 +74,14 @@ describe('solverD10', () => {
     const meshed = clipSheet(triangulatedPlane(bounds, 10), wide).uncut;
     expect(solverD10(bounds, 10, wide)).toEqual({ uncut: meshed, unchecked: [] });
   });
+  it('bounds the work on many crossings, not on many vertices', () => {
+    const many = SUB(circleContour(0.05, [3.7, 2.2], 50_000));
+    expect(solverD10(bounds, 10, [many])).toEqual({ uncut: [0], unchecked: [] });
+    // A star polygon of 101 vertices: about 5,000 crossings.
+    const circle = circleContour(4, [5, 5], 101);
+    const star = circle.map((_, i): Vec2 => circle[(i * 50) % 101] ?? [0, 0]);
+    expect(solverD10(bounds, 1000, [SUB(star)]).unchecked).toEqual([0]);
+  });
   it('agrees with the meshed solver grid on random contours', () => {
     let seed = 7;
     const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;

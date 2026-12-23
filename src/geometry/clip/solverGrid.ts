@@ -130,6 +130,10 @@ export function solverD10(bounds: Bounds2, slices: number, clips: readonly Polyc
     const seen = new Set<string>();
     let unchecked = false;
     for (const p of loopPoints(clip.contour)) {
+      if (seen.size * clip.contour.length > MAX_WORK) {
+        unchecked = true;
+        break;
+      }
       for (const [key, triangle] of trianglesAt(bounds, slices, p)) {
         if (seen.has(key)) continue;
         seen.add(key);
@@ -143,10 +147,6 @@ export function solverD10(bounds: Bounds2, slices: number, clips: readonly Polyc
           out.uncut.push(i);
           return;
         }
-      }
-      if (seen.size * clip.contour.length > MAX_WORK) {
-        unchecked = true;
-        break;
       }
     }
     if (unchecked) out.unchecked.push(i);
