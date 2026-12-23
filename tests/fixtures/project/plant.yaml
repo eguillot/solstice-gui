@@ -1,0 +1,16 @@
+# A project folder: the scene, an STL and a normal map beside it.
+- sun: {dni: 1000}
+- entity:
+    name: facet
+    primary: 1
+    geometry:
+      - plane: {clip: [{operation: AND, vertices: [[-1, -1], [-1, 1], [1, 1], [1, -1]]}]}
+        material:
+          mirror: {reflectivity: 0.9, slope_error: 0, normal_map: {path: maps/flat.ppm}}
+- entity:
+    name: wedge
+    primary: 0
+    transform: {translation: [4, 0, 0]}
+    geometry:
+      - stl: {path: meshes/wedge.stl}
+        material: {matte: {reflectivity: 0.5}}

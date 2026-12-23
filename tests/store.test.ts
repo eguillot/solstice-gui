@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { createAppStore, type AppStore, type InputFile } from '../src/app/store';
+import { allDiagnostics, createAppStore, type AppStore, type InputFile } from '../src/app/store';
 
 // spec: solstice-format.md#stl, OPEN_QUESTIONS Q5 — run folder standing for Solstice's CWD.
 
@@ -91,5 +91,60 @@ describe('mesh diagnostics', () => {
     state().reportMeshDiagnostics('o', []);
     await Promise.resolve();
     expect(state().file?.meshDiagnostics.has('o')).toBe(false);
+  });
+});
+
+// spec: solstice-format.md#normal-map — read by Solstice for the material of an object.
+describe('normal maps', () => {
+  const mirror = (path: string) =>
+    `{mirror: {reflectivity: 1, slope_error: 0, normal_map: {path: ${path}}}}`;
+  const plane = 'plane: {clip: [{operation: AND, circle: {radius: 1}}]}';
+  const scene = (path: string) =>
+    `- sun: {dni: 1}\n- entity: {name: e, primary: 0, geometry: [{material: ${mirror(path)}, ${plane}}]}\n`;
+  const messages = () => {
+    const opened = state().file;
+    return opened ? allDiagnostics(opened).map((d) => `${d.severity}: ${d.message}`) : [];
+  };
+  beforeEach(() => {
+    store = createAppStore();
+  });
+
+  it('reports a missing, an invalid and a valid image', async () => {
+    await state().openFiles([file('p/a.yaml', scene('n.ppm'))]);
+    expect(messages()).toEqual([expect.stringMatching(/^warning: PPM not found: "n.ppm"/)]);
+    await state().addAssets([file('n.ppm', 'P5')]);
+    expect(messages()).toEqual([expect.stringMatching(/^error: PPM "n.ppm": not a PPM image/)]);
+    await state().addAssets([file('n.ppm', 'P3 1 1 100 1 2 3')]);
+    expect(messages()).toEqual([expect.stringMatching(/^warning: PPM "n.ppm": the maximum/)]);
+    await state().addAssets([file('n.ppm', 'P3 1 1 255 1 2 3')]);
+    expect(messages()).toEqual([]);
+  });
+
+  it('reads both sides, and not the image of an unused material', async () => {
+    const sides = `{front: ${mirror('f.ppm')}, back: ${mirror('b.ppm')}}`;
+    await state().openFiles([
+      file(
+        'a.yaml',
+        `- sun: {dni: 1}\n- material: &unused ${mirror('u.ppm')}\n` +
+          `- entity: {name: e, primary: 0, geometry: [{material: ${sides}, ${plane}}]}\n`,
+      ),
+    ]);
+    expect([...(state().file?.images.keys() ?? [])]).toEqual(['f.ppm', 'b.ppm']);
+  });
+});
+
+describe('addAssets', () => {
+  it('adds files next to the scene, keeping the text, the history and the selection', async () => {
+    store = createAppStore();
+    await state().openFiles([file('p/a.yaml', yaml('meshes/t.stl'))]);
+    state().replaceText(yaml('meshes/t.stl') + '# more\n', { label: 'edit' });
+    state().select('1/entity');
+    expect(stlStatus()).toBe('missing');
+    await state().addAssets([file('meshes/t.stl', stl)]);
+    expect(stlStatus()).toBe('ok');
+    expect(state().file?.yaml.text).toContain('# more');
+    expect(state().history.undo).toHaveLength(1);
+    expect(state().selection).toBe('1/entity');
+    expect(state().edited.has('p/a.yaml')).toBe(true);
   });
 });

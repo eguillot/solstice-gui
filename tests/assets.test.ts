@@ -3,8 +3,10 @@ import {
   basename,
   defaultRunDir,
   dirname,
+  filePaths,
   folders,
   normalizePath,
+  relativePath,
   resolveAsset,
 } from '../src/io/assets';
 
@@ -72,5 +74,16 @@ describe('resolveAsset', () => {
       error: 'missing',
       sameName: [],
     });
+  });
+});
+
+describe('filePaths', () => {
+  it('writes the paths as Solstice reads them from the run folder', () => {
+    const opened = files('p/a.yaml', 'p/meshes/t.stl', 'p/U.STL', 'other/v.stl', 'p/n.ppm');
+    expect(filePaths(opened, 'p', 'stl')).toEqual(['../other/v.stl', 'U.STL', 'meshes/t.stl']);
+    for (const runDir of ['', 'p', 'p/meshes', 'other/deep']) {
+      for (const key of opened.keys())
+        expect(resolveAsset(opened, runDir, relativePath(runDir, key))).toEqual({ key });
+    }
   });
 });

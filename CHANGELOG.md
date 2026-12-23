@@ -69,6 +69,11 @@ release (`scripts/release-notes.sh`, skill `release`).
   solar tower with 393 heliostats. _Load example_ is now a menu (AUD-09, #63).
 - _Add entity_ (tree) and _Add child_ (properties): an empty entity, or one
   holding an instance of a template of the file.
+- Project folder: drop a folder on the app, as well as opening it with its
+  button; open the STL or PPM files a scene is missing to add them to it;
+  choose an STL or a normal map among the opened files. Normal maps are now
+  checked as Solstice reads them (missing file, unreadable PPM, CRLF, 16-bit
+  binary byte order).
 - Large scenes: the 3D view draws only when something changes, identical
   objects share one mesh, and an edit no longer moves a camera the user has
   placed.

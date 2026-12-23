@@ -1,5 +1,5 @@
 import { isMap, isScalar, type Document, type YAMLMap } from 'yaml';
-import { deref, getValue, keysOf, nodeRange, scalarText } from '../yaml/nodes';
+import { deref, getValue, keysOf, nodeRange, scalarText, getText } from '../yaml/nodes';
 import type { Diagnostic } from '../yaml/types';
 import { readMedium } from './medium';
 import { asMap, readParams, type ParamSchema } from './params';
@@ -86,6 +86,7 @@ export const NORMAL_MAP_PARAMS: ParamSchema = {
   path: {
     help: 'Path to a PPM image, relative to the folder Solstice runs from, whose pixels are normals in the tangent space of the surface.',
     type: 'string',
+    file: 'ppm',
     required: true,
     spec: 'normal-map',
   },
@@ -125,22 +126,26 @@ export function carriedKeys(from: string, to: string): string[] {
 }
 
 /**
- * Whether a descriptor of the material `raw` (either side) has a
- * `normal_map`. spec: solstice-format.md#normal-map
+ * The `normal_map` of each descriptor of the material `raw` that has one, as
+ * its path (undefined when it is not a valid one).
+ * spec: solstice-format.md#normal-map
  */
-export function hasNormalMap(doc: Document, raw: unknown): boolean {
+export function normalMapsOf(doc: Document, raw: unknown): (string | undefined)[] {
   const { node } = deref(doc, raw);
-  if (!isMap(node)) return false;
+  if (!isMap(node)) return [];
   const keys = keysOf(node);
   const descriptors =
     keys.includes('front') || keys.includes('back')
       ? [getValue(node, 'front'), getValue(node, 'back')]
       : [node];
-  return descriptors.some((d) => {
+  return descriptors.flatMap((d) => {
     const m = deref(doc, d).node;
     const kind = isMap(m) ? keysOf(m)[0] : undefined;
     const params = isMap(m) && kind !== undefined ? deref(doc, getValue(m, kind)).node : undefined;
-    return isMap(params) && getValue(params, 'normal_map') !== undefined;
+    const image = isMap(params) ? getValue(params, 'normal_map') : undefined;
+    if (image === undefined) return [];
+    const map = deref(doc, image).node;
+    return [(isMap(map) && getText(doc, map, 'path')) || undefined];
   });
 }
 

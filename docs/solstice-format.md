@@ -15,7 +15,7 @@ section of this file** (e.g. `spec: solstice-format.md#cylinder`).
 | **[S3DUT]** | Mesh generators for cuboid, cylinder, sphere — `src/s3dut_*.c` in <https://gitlab.com/meso-star/star-3dut> | `master`, 2026-12 |
 | **[SSOL]** | Quadric meshing and clipping — `src/ssol_shape.c`; spectra — `src/ssol_spectrum.c` in <https://gitlab.com/meso-star/solstice-solver> | commit `fb1b04c`, 2026-09-07 |
 | **[SCPR]** | Polygon clipping of meshes (wraps Clipper2) — `src/scpr_mesh.c`, `src/scpr_device.c` in <https://gitlab.com/meso-star/star-cpr> | commit `8f201ed`, 2024-09-11 |
-| **[RSYS]** | Matrix helpers — `src/real33.h`; number parsing — `src/cstr.h` (`cstr_to_double`, `cstr_to_long`) in <https://gitlab.com/vaplv/rsys> (column-major storage) | `master`, 2026-12 |
+| **[RSYS]** | Matrix helpers — `src/real33.h`; number parsing — `src/cstr.h` (`cstr_to_double`, `cstr_to_long`); PPM images — `src/image.c` in <https://gitlab.com/vaplv/rsys> (column-major storage) | `master`, 2026-12 |
 
 Where the man page and the code disagree, the divergence is listed in
 [Divergences](#divergences-between-man5-and-the-code) and tracked in
@@ -335,6 +335,14 @@ tangent space, default `{0,0,1}`. Allowed on **every descriptor except
 `hyperbol`, `parabol`, `plane`, `parabolic-cylinder` (mapped in {X,Y});
 undefined behaviour on mesh shapes → tool warning, not error. Relative path
 resolution: same as [stl](#stl). [MAN5 Normal map]
+Solstice reads the image when it creates the material of an object
+(`load_image`, `src/solstice_material.c`), so not for an unused material. The
+reader is [RSYS] `image_read_ppm_stream` (`src/image.c`): `P3` or `P6`, then
+width, height and maximum value in `[1, 65535]`, 8 bits per value up to 255,
+else 16; words separated by spaces, tabs and newlines only (a CRLF file is
+refused), `#` comments to the end of the line; the pixels of a `P6` start
+after the line of the maximum value. Too few pixels, or a `P3` value above
+255 (65535 in 16 bits), is an error. See also [D17](#divergences-between-man5-and-the-code).
 The value is a mapping whose only key is `path`, required: anything else
 is an error (`parse_image`, [PARSER] `solparser_image.c`).
 
@@ -643,3 +651,4 @@ counter-clockwise order appears tinted from outside.
 | D14 | Spectrum `wavelength` | `[0, INF)` | [PARSER] `solparser_spectrum.c` reads it with `parse_real(…, nextafter(0, DBL_MAX), DBL_MAX, …)`: `]0, INF)` | follow the parser: `]0, INF)` |
 | D15 | Pivot under a pivot | "a pivot cannot be the child of another pivot" | [ANIM] `is_after_pivot` checks every ancestor, but Solstice builds the tree bottom-up, so only a **direct** pivot child is refused (see [Entity](#entity)) | follow Solstice: report a direct pivot child only |
 | D16 | `self.` anchor target on a `zx_pivot` | — | [PARSER] `flush_deferred_target_aliases` stores every deferred `self.` target into `x_pivots[i]`, `i` being the pivot's index among the `zx_pivot`s: the `zx_pivot`'s own target is never set, and an `x_pivot`'s target is overwritten (or memory past the list written). Solstice then looks up an anchor that does not exist (`get_anchor_node`) and aims at an unattached node | **warn**, and draw the pivot aiming at the written anchor. TODO(verify): Q17 |
+| D17 | PPM details | "PPM (8 or 16 bits, ASCII or binary)" | [RSYS] `src/image.c`: 16-bit binary values are read with `fread` in the machine's byte order, while PPM stores the high byte first; the maximum value only chooses between 8 and 16 bits, and `load_image` divides by 255 or 65535 whatever it is; a line is read 511 characters at a time, so a number across the cut is read as two | **warn** in the three cases |

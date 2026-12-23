@@ -2,7 +2,7 @@ import { isAlias, isMap, isPair, isScalar, isSeq, visit, YAMLMap, type Document 
 import { fromTransform, IDENTITY, type Mat34, type Vec3 } from '../geometry/transform';
 import { readAnchors } from '../schema/anchor';
 import { entityName, readEntity } from '../schema/entity';
-import { hasNormalMap, readMaterial } from '../schema/material';
+import { normalMapsOf, readMaterial } from '../schema/material';
 import { readAtmosphere, readMedium } from '../schema/medium';
 import { asMap, readParams, readSpectrumList, type ParamValues } from '../schema/params';
 import { isSupportedShape, readShapeParams, type SupportedShape } from '../schema/shapes';
@@ -47,6 +47,8 @@ export interface SceneObject {
   /** Solstice front/back material kinds (equal for single-sided materials). */
   front: MaterialKind;
   back: MaterialKind;
+  /** Paths of the material's normal maps, as written. spec: solstice-format.md#normal-map */
+  normalMaps?: readonly string[];
   /** Object transform, relative to the entity. */
   transform: Mat34;
 }
@@ -611,6 +613,7 @@ class SceneBuilder {
     const shape = shapes[0];
     if (!shape) return undefined;
     const material = getValue(node, 'material');
+    const images = normalMapsOf(this.doc, material);
     // spec: solstice-format.md#geometry — an object is a shape and a material.
     if (material === undefined) {
       this.error(`${entityName} ${shape}: missing required \`material\``, node, 'geometry');
@@ -620,7 +623,7 @@ class SceneBuilder {
       );
       // spec: solstice-format.md#normal-map — mapped in the quadrics' {X, Y}
       // plane; undefined on a mesh shape: a warning, Solstice accepts it.
-      if (!QUADRICS.includes(shape) && hasNormalMap(this.doc, material)) {
+      if (!QUADRICS.includes(shape) && images.length > 0) {
         const d: Diagnostic = {
           severity: 'warning',
           message: `${entityName} ${shape}: a normal map is only defined on quadric shapes (${QUADRICS.join(', ')})`,
@@ -640,6 +643,8 @@ class SceneBuilder {
       back,
       transform: this.transform(node, `${entityName} object`),
     };
+    const paths = images.filter((p) => p !== undefined);
+    if (paths.length > 0) out.normalMaps = paths;
     if (!isSupportedShape(shape)) {
       this.unsupported.set(shape, (this.unsupported.get(shape) ?? 0) + 1);
       return out;
@@ -716,10 +721,21 @@ export function buildSceneModel(doc: Document): SceneModel {
 }
 
 /** All STL paths referenced by rendered objects (for asset loading). */
-export function stlPaths(model: SceneModel): string[] {
+export const stlPaths = (model: SceneModel): string[] =>
+  collect(model, (o) => (o.params?.shape === 'stl' ? [String(o.params.path)] : []));
+
+/**
+ * All normal map paths of the entities' materials: Solstice reads an image
+ * when it creates the material of an object (`solstice_material.c`), so not
+ * those of an unused material. spec: solstice-format.md#normal-map
+ */
+export const normalMapPaths = (model: SceneModel): string[] =>
+  collect(model, (o) => o.normalMaps ?? []);
+
+function collect(model: SceneModel, of: (o: SceneObject) => readonly string[]): string[] {
   const out = new Set<string>();
   const walk = (e: SceneEntity) => {
-    e.objects.forEach((o) => o.params?.shape === 'stl' && out.add(String(o.params.path)));
+    for (const o of e.objects) for (const path of of(o)) out.add(path);
     e.children.forEach(walk);
   };
   model.roots.forEach(walk);

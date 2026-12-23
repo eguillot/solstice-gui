@@ -49,6 +49,8 @@ export interface ParamSpec {
    * spec: solstice-format.md#units
    */
   unit?: 'W/m²' | '°' | 'length';
+  /** `string`: the path of a file with this extension, which the form can pick. */
+  file?: 'stl' | 'ppm';
   /** What the parameter is, in a line or two, from the manual page ([MAN5]) and the spec. */
   help?: string;
   /** Steps of its field, when the ones of its type and unit do not fit (`steps.ts`). */
