@@ -50,7 +50,14 @@ export function itemSpan(text: string, list: YAMLSeq, index: number): [number, n
   if (dash === undefined || text.slice(lineStart(text, dash), dash).trim() !== '') {
     throw new Error('this item does not start its own line');
   }
-  return [lineStart(text, dash), lineEnd(text, end)];
+  const start = lineStart(text, dash);
+  let after = lineEnd(text, end);
+  // Comments below it, indented deeper than its dash, are about it (review #75).
+  for (;;) {
+    const comment = /^( *)#/.exec(text.slice(after, lineEnd(text, after)));
+    if ((comment?.[1]?.length ?? 0) <= dash - start) return [start, after];
+    after = lineEnd(text, after);
+  }
 }
 
 export const eolOf = (text: string) => (text.includes('\r\n') ? '\r\n' : '\n');

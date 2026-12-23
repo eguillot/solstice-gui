@@ -29,6 +29,7 @@ patches. See the yaml-roundtrip skill.
 - `shared.ts`: add an empty top-level material, medium or spectrum before
   the first item that can use it, and write the value of a key: `*alias` or
   a new descriptor.
+- `anchors.ts`: rename an anchor `&name` with the aliases that refer to it.
 - `lists.ts`: what they share: the span of a list item, the place of a new
   one, the anchors that an alias can name there or that a deletion would lose.
 

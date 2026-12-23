@@ -314,6 +314,12 @@
   margin: 0;
 }
 
+/* The anchor's name, on the line of its number of uses. */
+.solstice-gui input.sg-anchor {
+  width: 11em;
+  font-family: monospace;
+}
+
 .sg-props__actions {
   display: flex;
   flex-wrap: wrap;

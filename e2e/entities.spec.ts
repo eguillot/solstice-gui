@@ -113,3 +113,18 @@ test('fills a shared spectrum and gives it to a mirror', async ({ page }) => {
   await expect(page.getByRole('textbox', { name: 'reflectivity data 1' })).toHaveValue('0.9');
   await expect(errors).toHaveCount(0);
 });
+
+test('renames an anchor with its aliases', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('combobox', { name: 'Load example' }).selectOption('heliostat-field');
+  await page.locator('.sg-tree__label', { hasText: 'concrete' }).first().click();
+  const name = page.getByRole('textbox', { name: 'Anchor name' });
+  await name.fill('mirror');
+  await expect(page.locator('.sg-props')).toContainText('&mirror is already in the file');
+  await name.fill('cement');
+  await name.press('Enter');
+  await expect(page.locator('.sg-tree__label--selected')).toContainText('cement');
+  await expect(page.locator('.sg-tag', { hasText: '*cement' })).toHaveCount(2);
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(page.locator('.sg-tag', { hasText: '*concrete' })).toHaveCount(2);
+});

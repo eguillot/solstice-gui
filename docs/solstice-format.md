@@ -47,6 +47,10 @@ doubt (D6), and nothing for a medium.
   ("compact") notation, anchors `&name`, aliases `*name`. [MAN5 DESCRIPTION]
 - Aliases are the *only* reuse mechanism: templates, shared geometries,
   materials, media and spectra are referenced with `*name`.
+- An anchor name is made of ASCII letters, digits, `_` and `-`: libyaml stops
+  at any other character (`IS_ALPHA` in `yaml_parser_scan_anchor`,
+  `scanner.c`, read in the 0.1.7 sources). `*name` is the last `&name` before
+  it, so the tool never gives a name twice.
 - **Duplicate keys are rejected** by the parser at every level ("… is already
   defined"). [PARSER]
 - Unknown keys are rejected ("unknown … parameter"). [PARSER]

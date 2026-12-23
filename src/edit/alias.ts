@@ -130,27 +130,47 @@ export interface AnchorText {
   cut: [number, number];
 }
 
+/** Blanks, comments and a tag: all that can stand between `&name` and its node. */
+const BETWEEN = /^(?:\s|#[^\n]*\n|!\S*)*$/;
+
+/**
+ * Span of the `&name` of `node`, written after offset `from`: the first one
+ * with nothing but blanks, comments and a tag up to the node, since such a
+ * comment can mention `&name` too.
+ */
+export function ownAnchor(text: string, node: Node, from: number): [number, number] | undefined {
+  const r = nodeRange(node);
+  if (!r || isAlias(node) || !node.anchor) return undefined;
+  const token = `&${node.anchor}`;
+  let found: [number, number] | undefined;
+  for (
+    let pos = text.lastIndexOf(token, r[0]);
+    pos >= from;
+    pos = pos > 0 ? text.lastIndexOf(token, pos - 1) : -1
+  ) {
+    const end = pos + token.length;
+    // Not `&ab` when looking for `&a`.
+    const own = !/\S/.test(text[end] ?? ' ') && BETWEEN.test(text.slice(end, r[0]));
+    if (own) found = [pos, end];
+    else if (found) break;
+  }
+  return found;
+}
+
 /** The anchors `&name` declared by `root` and inside it, written after offset `from`. */
 export function anchorsIn(text: string, root: unknown, from: number): AnchorText[] {
   const found: AnchorText[] = [];
   visit(root as Node, {
     Node(_, node) {
       if (isAlias(node) || !node.anchor) return;
-      const r = nodeRange(node);
-      if (!r) return;
-      const token = `&${node.anchor}`;
-      let pos = text.lastIndexOf(token, r[0]);
-      while (pos >= from && /\S/.test(text[pos + token.length] ?? ' ')) {
-        pos = text.lastIndexOf(token, pos - 1); // `&ab` when looking for `&a`
-      }
-      if (pos < from) return;
-      const end = pos + token.length;
-      let [a, b] = [pos, end];
+      const token = ownAnchor(text, node, from);
+      if (!token) return;
+      let [a, b] = token;
       while (text[b] === ' ') b++;
       if (b >= text.length || /[\r\n]/.test(text[b] ?? '')) {
         while (a > from && text[a - 1] === ' ') a--; // `key: &x⏎` → `key:⏎`
       }
-      found.push({ node, name: node.anchor, token: [pos, end], cut: [a, b] });
+      found.push({ node, name: node.anchor, token, cut: [a, b] });
     },
   });
   return found;

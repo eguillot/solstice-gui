@@ -144,7 +144,7 @@ export function writeSpectrum(
     if (value.items.length === 0 && rows.length > 0 && !map.flow && !at.viaAlias && key) {
       // `key: []`, a list never filled in: one line per point, like a new one.
       let start = range[0];
-      while (/[ \t]/.test(text[start - 1] ?? '')) start--;
+      while (/\s/.test(text[start - 1] ?? '')) start--;
       const indent = ' '.repeat(key[0] - lineStart(text, key[0]) + 2);
       return [{ start, end, insert: eol + indent + blockItems(rows, indent, eol) }];
     }
