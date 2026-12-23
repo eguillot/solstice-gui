@@ -1,10 +1,18 @@
 import { Bounds, Grid, OrbitControls, useBounds } from '@react-three/drei';
 import { Canvas, useThree } from '@react-three/fiber';
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { DoubleSide, Vector3, type Box3, type Group } from 'three';
+import {
+  DoubleSide,
+  Vector3,
+  type AxesHelper,
+  type Box3,
+  type Group,
+  type Material,
+  type Mesh,
+} from 'three';
 import { sunDirection } from '../geometry/sun';
 import { useAppStore } from '../app/storeContext';
-import { boxOf, needsFraming } from '../scene/framing';
+import { boxOf, boxToFrame, needsFraming, START } from '../scene/framing';
 import { PivotRays } from '../scene/PivotRays';
 import { RAY_COLORS, RAY_LABELS } from '../scene/rays';
 import { SceneContent } from '../scene/SceneContent';
@@ -13,7 +21,8 @@ import { SunControl } from './SunControl';
 /**
  * Frames the camera on a scene when it is loaded. Later, when an edit or an
  * STL that arrives changes its extent, unless the user has moved the camera
- * since: an edit never takes their view away.
+ * since: an edit never takes their view away. Always from the same direction,
+ * whatever the camera was left on by the previous scene.
  */
 function AutoFit({
   movedRef,
@@ -24,6 +33,7 @@ function AutoFit({
 }) {
   const bounds = useBounds();
   const invalidate = useThree((s) => s.invalidate);
+  const camera = useThree((s) => s.camera);
   const yaml = useAppStore((s) => s.file?.yaml);
   const stl = useAppStore((s) => s.file?.stl);
   const loadCount = useAppStore((s) => s.loadCount);
@@ -44,11 +54,18 @@ function AutoFit({
       const box = boxOf(content.current);
       if (!needsFraming(framed.current, box)) return;
       framed.current = box;
-      bounds.refresh(box.clone()).fit();
+      const target = boxToFrame(box);
+      bounds.refresh(target);
+      // fit() keeps the direction from the box's centre to the camera, which
+      // may be below it: give it the usual one, then animate from where it is.
+      const from = camera.position.clone();
+      camera.position.copy(START).add(target.getCenter(new Vector3()));
+      bounds.fit();
+      camera.position.copy(from);
       invalidate(); // the framing is animated from the next frame on
     });
     return () => cancelAnimationFrame(id);
-  }, [bounds, invalidate, movedRef, content, yaml, stl, loadCount]);
+  }, [bounds, camera, invalidate, movedRef, content, yaml, stl, loadCount]);
   return null;
 }
 
@@ -102,6 +119,33 @@ function SunDrawing({
 }
 
 /**
+ * Draws the grid as if a little farther than it is: a ground at z = 0, in the
+ * same plane, then always hides it instead of flickering against it.
+ */
+function behindGround(grid: Mesh | null) {
+  if (!grid) return;
+  const material = grid.material as Material;
+  material.polygonOffset = true;
+  material.polygonOffsetFactor = 1;
+  material.polygonOffsetUnits = 16;
+}
+
+/**
+ * The axes lie on such a ground too, but show on it: drawn 1 % closer to the
+ * camera, at the same place on screen (a polygon offset does not apply to lines).
+ */
+function beforeGround(axes: AxesHelper | null) {
+  if (!axes) return;
+  (axes.material as Material).onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <project_vertex>',
+      `#include <project_vertex>
+      gl_Position = projectionMatrix * vec4(0.99 * mvPosition.xyz, 1.0);`,
+    );
+  };
+}
+
+/**
  * 3D view. World frame = Solstice frame: right-handed, Z up
  * (spec: solstice-format.md#coordinate-system-summary-for-the-viewer).
  */
@@ -125,7 +169,7 @@ export function Viewport({
       <Canvas
         // Drawn when something changes, not 60 times a second: a large field is costly.
         frameloop={hidden ? 'never' : 'demand'}
-        camera={{ position: [60, -80, 50], up: [0, 0, 1], fov: 45, near: 0.1, far: 50000 }}
+        camera={{ position: START.toArray(), up: [0, 0, 1], fov: 45, near: 0.1, far: 50000 }}
         gl={{ preserveDrawingBuffer: true }}
         onPointerMissed={() => select(null)}
       >
@@ -134,6 +178,7 @@ export function Viewport({
         <directionalLight position={[60, -40, 120]} intensity={1.6} />
         {/* drei's Grid lies in XZ; rotate it into the XY ground plane (Z up). */}
         <Grid
+          ref={behindGround}
           rotation={[Math.PI / 2, 0, 0]}
           infiniteGrid
           cellSize={1}
@@ -144,7 +189,7 @@ export function Viewport({
           fadeStrength={1.5}
           side={DoubleSide}
         />
-        <axesHelper args={[10]} />
+        <axesHelper ref={beforeGround} args={[10]} />
         <SunDrawing content={content} showRays={showRays} />
         <Bounds margin={1.3}>
           <group ref={content}>

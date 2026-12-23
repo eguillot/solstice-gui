@@ -274,6 +274,15 @@ any host rule wins, whatever the stylesheet order:
 .solstice-gui { --sg-accent: #4fa3ff; --sg-font: Inter, sans-serif; }
 ```
 
+The host's own rules on bare elements (`button`, `select`, `input`) do not
+change the font, padding, border or background of the editor's buttons, menus,
+fields and sliders. The rest gets through:
+- the properties the editor does not set, such as `margin`, `min-height`,
+  `text-transform`, `letter-spacing` or `box-shadow`;
+- `background` on checkboxes;
+- any rule with a class, an ID or `!important` (`.page select { … }`), which
+  may win over the editor's.
+
 The editor sets nothing outside its root: no rule on `html`, `body`, `:root`
 or bare elements. The standalone app's page rules (margins, full-screen
 height, and its 14 px base size) live in `src/ui/standalone.css`, which a

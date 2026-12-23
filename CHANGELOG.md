@@ -7,6 +7,15 @@ release (`scripts/release-notes.sh`, skill `release`).
 
 ## [Unreleased]
 
+### Fixed
+
+- 3D view: a scene opened after another is seen from the same angle as when it
+  is opened first (it could be framed from below, #84).
+- 3D view: a ground at z = 0 hides the grid instead of flickering against it,
+  and the axes show on it (#85).
+- Embedded: the menus and sliders keep the browser's own padding and border,
+  whatever the host page sets on them.
+
 ## [0.3.0] — 2026-12-23
 
 The library is ready for solstice-web: it installs as a package, and leaves to

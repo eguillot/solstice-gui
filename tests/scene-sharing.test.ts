@@ -1,7 +1,7 @@
 import { Box3, BoxGeometry, Group, Matrix4, Mesh, Vector3 } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { holdGeometry, meshOf, sharedGeometry } from '../src/scene/buffers';
-import { boxOf, needsFraming } from '../src/scene/framing';
+import { boxOf, boxToFrame, needsFraming, START } from '../src/scene/framing';
 import type { SceneObject } from '../src/model/scene';
 
 const object = (params: SceneObject['params'], id = 'a'): SceneObject => ({
@@ -51,6 +51,16 @@ describe('needsFraming', () => {
     expect(needsFraming(box(10), box(20))).toBe(true);
     expect(needsFraming(box(20), box(10))).toBe(true);
     expect(needsFraming(box(10), new Box3())).toBe(false);
+  });
+});
+
+describe('boxToFrame', () => {
+  it("is the scene's box, or a box around the origin for an empty scene", () => {
+    const box = new Box3(new Vector3(1, 2, 3), new Vector3(4, 5, 6));
+    expect(boxToFrame(box)).toEqual(box);
+    const empty = boxToFrame(new Box3());
+    expect(empty.getCenter(new Vector3()).length()).toBe(0);
+    expect(empty.getSize(new Vector3()).x).toBeCloseTo(START.length());
   });
 });
 
