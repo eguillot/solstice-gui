@@ -354,8 +354,7 @@ is an error (`parse_image`, [PARSER] `solparser_image.c`).
 ```
 Default surrounding medium: vacuum (`refractive_index: 1`, `extinction: 0`),
 or the atmosphere's extinction if one is defined. A ray in medium A may only
-meet interfaces whose `medium_i` is A — the tool can check this statically for
-simple cases (M3+).
+meet interfaces whose `medium_i` is A — solstice-gui does not check this.
 
 ## Entity
 

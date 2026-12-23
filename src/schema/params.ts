@@ -5,7 +5,7 @@ import type { Diagnostic } from '../yaml/types';
 
 /**
  * Declarative parameter definitions: one source for validation, defaults and
- * (from M3) generated forms. Every definition cites the spec.
+ * generated forms. Every definition cites the spec.
  */
 /** `external`: a structured value (e.g. a clip list) validated by a dedicated reader; readParams only checks presence. */
 /** `spectrum`: a `<spectrum-data-list>` only (the sun's `spectrum`), bounded like its data. */

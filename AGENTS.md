@@ -5,7 +5,7 @@
 solstice-gui is a static web app (no backend) to view and edit the YAML scene
 files of [Solstice](https://gitlab.com/meso-star/solstice), Méso-Star's solar
 concentrator simulator. It loads a YAML file, shows the entity tree and the 3D
-geometry, and (later) edits parameters through validated forms while
+geometry, and edits it through validated forms or as text while
 exporting a YAML **identical to the original except for the edited spans**.
 
 ## Commands

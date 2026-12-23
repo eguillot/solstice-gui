@@ -237,7 +237,8 @@ _Optional points_).
   PR itself is opened first.
 - `src/app/store.ts`, `src/ui/Toolbar.tsx` (#79): when the first scene of a
   folder cannot be read, show the next one, or keep the open project whole;
-  say so when an unreadable scene is chosen in the menu.
+  say so when an unreadable scene is chosen in the menu; Save's tooltip
+  says "not opened from a folder" for a scene whose file was deleted since.
 - `.github/workflows/release.yml` (#47): make `publish` idempotent: delete
   a draft release `vX.Y.Z` left by a failed run before `gh release
   create`, so "Re-run failed jobs" needs no manual cleanup.

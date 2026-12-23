@@ -1,6 +1,6 @@
 # ADR 0006 — Embeddable in solstice-web
 
-**Status:** accepted (2026-12); the API in EMBEDDING.md is a proposal
+**Status:** accepted (2026-12); the API in EMBEDDING.md is implemented, 0.1.0 released
 
 ## Context
 [solstice-web](https://github.com/eguillot/solstice-web) runs Solstice in the

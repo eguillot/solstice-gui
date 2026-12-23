@@ -1,15 +1,15 @@
 # Embedding solstice-gui
 
-Status: **proposal** ([ADR 0006](decisions/0006-embedding-in-solstice-web.md)).
+Status: **implemented on this side**, not used by a host yet ([ADR 0006](decisions/0006-embedding-in-solstice-web.md)).
 Written for [solstice-web](https://github.com/eguillot/solstice-web), whose M3
-plans to use solstice-gui's scene editor with its WASM engine. Nothing below is
-implemented yet unless marked ✅; names may change until the first library
-release.
+is to integrate this scene editor with its WASM engine; how (React as a
+dependency or not) is to be decided there by an ADR. What is marked ✅ is in the
+code and tested. Names may still change before 1.0: pin a version.
 
 ## What the host gets
 A scene editor for one Solstice YAML file: outline tree, properties, 3D view,
-diagnostics, and (from M3) validated forms and text edits that leave the rest
-of the file byte-for-byte intact. The host keeps the project (files,
+diagnostics, and validated forms and text edits that leave the rest of the
+file byte-for-byte intact. The host keeps the project (files,
 storage, runs); the editor reads the scene and the assets the host gives it
 and reports changes back.
 
@@ -222,7 +222,7 @@ the node.
 | - | ---- | --- | ----- |
 | 1 | `mount(element, options)` is the only entry point; React is internal | the host is vanilla JS | ✅ (`src/app/mount.tsx`; `src/main.tsx` uses it; tests in `tests/mount.test.tsx`) |
 | 2 | One store per instance, passed by React context; no module-level state | two editors on a page, clean unmount | ✅ (`createAppStore`, `StoreProvider`). Shared on purpose, no editor state: the quadric mesh cache (a memo of a pure function), the anchor marker geometry and materials and a scratch vector (`SceneContent.tsx`; each WebGL renderer keeps its own GPU buffers) |
-| 3 | I/O through options and callbacks; Open/Example/Export buttons optional | the host owns files and storage | ✅ (`yaml`, `assets`, `runDir`, the callbacks; `toolbar` buttons off by default, drag and drop with `open`; `panes` to hide the tree, the properties, the 3D view or the YAML editor) |
+| 3 | I/O through options and callbacks; file buttons optional | the host owns files and storage | ✅ (`yaml`, `assets`, `runDir`, the callbacks; `toolbar` buttons off by default, `open` covers drag and drop, Save and Reload too; `panes` to hide the tree, the properties, the 3D view or the YAML editor) |
 | 4 | `src/yaml`, `src/schema`, `src/model`, `src/geometry` import no React, DOM or three.js scene object | reuse in a Worker or the host | ✅ (rule 3 of AGENTS.md) |
 | 5 | CSS scoped under `.solstice-gui`, classes prefixed `sg-`; theme through `--sg-*` custom properties | no leak into the host page, no clash with its classes (solstice-web has `.panel`, `.muted`…) | ✅ (`src/ui/app.css`, checked by `tests/css-scope.test.ts`; page rules in `standalone.css`) |
 | 6 | No fixed URL, no global (`window`, `localStorage`, `location`) unless opted in | several hosts, offline use | ✅ for the spec URL (`specUrl`, default: this repository's `docs/solstice-format.md`) and the unsaved-edits guard (`guardUnsaved`, default on: `window.confirm` before discarding, `beforeunload` warning); both in `src/app/options.ts`, one `OptionsProvider` per instance |
@@ -273,8 +273,8 @@ silently); solstice-web, which saves itself, passes `false`.
 
 ## Points to agree with solstice-web
 - **YAML text editor.** solstice-web has CodeMirror 6 (its ADR 0009);
-  solstice-gui M3 plans one too. Options: solstice-gui embeds its own and the
-  host hides its editor for the scene file, or the host keeps its editor and
+  solstice-gui has one too (its YAML tab). Options: the host uses that one and
+  hides its own editor for the scene file, or the host keeps its editor and
   sets `panes.yaml: false`, syncing through `onChange` / `setYaml`. Text
   patches keep both in step either way.
 - **three.js.** Both use 0.187. The library build bundles its own copy; a host

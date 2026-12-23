@@ -43,7 +43,7 @@ export interface Panes {
 }
 
 export interface ToolbarButtons {
-  /** Open files…, Open folder… and drag and drop. */
+  /** Open files…, Open folder…, drag and drop, and Save and Reload (ADR 0008). */
   open: boolean;
   /** Load example. */
   example: boolean;
