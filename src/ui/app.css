@@ -590,6 +590,7 @@
     font-size: 1.1429rem;
   }
 
+  .solstice-gui button.sg-diag__place,
   .solstice-gui button.sg-help {
     min-width: 32px;
     min-height: 32px;
@@ -641,6 +642,27 @@
 
 .sg-diag a {
   color: var(--sg-info);
+}
+
+.sg-diag__target {
+  cursor: pointer;
+}
+
+.sg-diag__target:hover {
+  background: var(--sg-highlight);
+}
+
+.sg-diag > .sg-tag {
+  margin-left: 0;
+}
+
+.solstice-gui button.sg-diag__place {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 1em;
+  text-decoration: underline;
 }
 
 .sg-diag--info strong {

@@ -10,6 +10,7 @@ export type {
   Bytes,
   ChangeEvent,
   EditorHandle,
+  HostDiagnostic,
   MountOptions,
   SelectEvent,
   YamlFile,
@@ -20,4 +21,4 @@ export type { Patch } from './edit/patch';
 export type { InputFile } from './app/store';
 export type { SunAngles } from './geometry/sun';
 export type { OutlineKind } from './model/outline';
-export type { Diagnostic } from './yaml/types';
+export type { Diagnostic, Severity } from './yaml/types';
