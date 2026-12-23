@@ -34,7 +34,7 @@ const editor = mount(element, {
   guardUnsaved: false,                     // no window.confirm / beforeunload
   onChange({ path, text, patches }) {},    // after every edit, undo, redo (not setYaml)
   onSelect({ id, kind, name }) {},         // outline / 3D / YAML selection; id: usage path
-  onDiagnostics(diagnostics) {},           // parse, schema, STL, mesh and pivot diagnostics, on change
+  onDiagnostics(diagnostics) {},           // parse, schema, STL, PPM, mesh and pivot diagnostics, on change
   sun: { azimuth: 225, elevation: 35 },    // solstice -D225,35: see "Sun direction"
   onSunChange(sun) {},                     // the sun control or setSun changed it (null: unset)
 });

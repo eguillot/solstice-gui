@@ -1,8 +1,9 @@
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { Mesh } from '../geometry/mesh';
+import { readPpm } from '../geometry/ppm';
 import { parseStl } from '../geometry/stl';
 import type { SunAngles } from '../geometry/sun';
-import { defaultRunDir, folders, resolveAsset, type AssetFiles } from '../io/assets';
+import { defaultRunDir, dirname, folders, resolveAsset, type AssetFiles } from '../io/assets';
 import {
   EMPTY_HISTORY,
   record,
@@ -18,15 +19,26 @@ import { readTextFile } from '../io/files';
 import { buildOutline, type OutlineNode } from '../model/outline';
 import { DEFAULT_TREE_VIEW, openTo, type TreeView } from '../model/treeView';
 import { orientPivots, type PivotPoses } from '../model/pivots';
-import { buildSceneModel, stlPaths, type SceneModel } from '../model/scene';
+import { buildSceneModel, normalMapPaths, stlPaths, type SceneModel } from '../model/scene';
 import { loadYaml, type LoadedYaml } from '../yaml/load';
 import type { Diagnostic } from '../yaml/types';
 
-export type StlEntry =
+/** A file the scene refers to: `T` is what is kept of it once read. */
+export type AssetEntry<T> =
   | { status: 'loading' }
-  | { status: 'ok'; mesh: Mesh; binary: boolean; key: string }
+  | ({ status: 'ok'; key: string } & T)
   | { status: 'missing'; absolute: boolean; sameName: string[] }
   | { status: 'error'; message: string };
+export type StlEntry = AssetEntry<{ mesh: Mesh; binary: boolean }>;
+/** A normal map: checked as Solstice reads it, not drawn. */
+export type ImageEntry = AssetEntry<{ warnings: readonly string[] }>;
+
+/** A reference still to be read: the path written, and the file it stands for. */
+interface Pending {
+  kind: 'stl' | 'images';
+  ref: string;
+  key: string;
+}
 
 export interface OpenFile {
   /** Path of the YAML among the opened files (e.g. `plant/scene.yaml`). */
@@ -47,6 +59,8 @@ export interface OpenFile {
   meshDiagnostics: ReadonlyMap<string, readonly Diagnostic[]>;
   /** STL meshes by path as written in the YAML. */
   stl: ReadonlyMap<string, StlEntry>;
+  /** Normal maps (PPM) by path as written in the YAML. */
+  images: ReadonlyMap<string, ImageEntry>;
 }
 
 export interface InputFile {
@@ -84,6 +98,11 @@ export interface AppState {
    * selection. For a host whose project changed (ADR 0006).
    */
   setAssets: (files: InputFile[]) => Promise<void>;
+  /**
+   * Add files next to the open YAML (paths relative to its folder), or
+   * replace those of the same path: a scene opened without its STL or PPM.
+   */
+  addAssets: (files: InputFile[]) => Promise<void>;
   /** Pin the run folder and re-resolve the STL paths. */
   setRunDir: (dir: string) => Promise<void>;
   /** Select a node; the tree opens down to it. */
@@ -130,7 +149,7 @@ export interface AppState {
   reportMeshDiagnostics: (objectId: string, diagnostics: readonly Diagnostic[]) => void;
 }
 
-const isYaml = (p: string) => /\.ya?ml$/i.test(p);
+export const isYaml = (p: string) => /\.ya?ml$/i.test(p);
 const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 
 export type AppStore = StoreApi<AppState>;
@@ -163,30 +182,35 @@ export function createAppStore(): AppStore {
       assets: AssetFiles,
       runDir: string,
       previous?: OpenFile,
-    ): { file: OpenFile; pending: [string, string][] } {
+    ): { file: OpenFile; pending: Pending[] } {
       const yaml = loadYaml(text);
       const scene = buildSceneModel(yaml.doc);
-      const stl = new Map<string, StlEntry>();
-      const pending: [string, string][] = [];
-      for (const ref of stlPaths(scene)) {
-        const r = resolveAsset(assets, runDir, ref);
-        if ('key' in r) {
-          const before = previous?.stl.get(ref);
-          if (before?.status === 'ok' && before.key === r.key) stl.set(ref, before);
-          else if (before?.status === 'loading')
-            stl.set(ref, before); // already on its way
-          else {
-            stl.set(ref, { status: 'loading' });
-            pending.push([ref, r.key]);
+      const pending: Pending[] = [];
+      /** Entry of each path: kept when already read, looked up otherwise. */
+      const resolve = <T>(
+        kind: Pending['kind'],
+        refs: readonly string[],
+        known: ReadonlyMap<string, AssetEntry<T>> | undefined,
+      ): Map<string, AssetEntry<T>> => {
+        const out = new Map<string, AssetEntry<T>>();
+        for (const ref of refs) {
+          const r = resolveAsset(assets, runDir, ref);
+          if ('key' in r) {
+            const before = known?.get(ref);
+            if (before?.status === 'ok' && before.key === r.key) out.set(ref, before);
+            else if (before?.status === 'loading')
+              out.set(ref, before); // already on its way
+            else {
+              out.set(ref, { status: 'loading' });
+              pending.push({ kind, ref, key: r.key });
+            }
+          } else {
+            const { error, sameName } = r;
+            out.set(ref, { status: 'missing', absolute: error === 'absolute', sameName });
           }
-        } else {
-          stl.set(ref, {
-            status: 'missing',
-            absolute: r.error === 'absolute',
-            sameName: r.sameName,
-          });
         }
-      }
+        return out;
+      };
       const file: OpenFile = {
         path,
         name: nameOf(path),
@@ -196,28 +220,37 @@ export function createAppStore(): AppStore {
         pivots: orientPivots(scene, get().sun),
         assets,
         runDir,
-        stl,
+        stl: resolve('stl', stlPaths(scene), previous?.stl),
+        images: resolve('images', normalMapPaths(scene), previous?.images),
         meshDiagnostics: previous?.meshDiagnostics ?? new Map(),
       };
       return { file, pending };
     }
 
-    async function loadStl(gen: number, assets: AssetFiles, pending: [string, string][]) {
-      for (const [ref, key] of pending) {
-        let entry: StlEntry;
+    async function load(gen: number, assets: AssetFiles, pending: readonly Pending[]) {
+      /** Set the entry of `ref`, if it is still wanted; false once another file is shown. */
+      const put = (kind: Pending['kind'], ref: string, entry: StlEntry | ImageEntry): boolean => {
+        const file = get().file;
+        if (gen !== generation || !file) return false;
+        // An edit may have removed the reference meanwhile.
+        if (file[kind].get(ref)?.status === 'loading')
+          set({ file: { ...file, [kind]: new Map<string, unknown>(file[kind]).set(ref, entry) } });
+        return true;
+      };
+      for (const { kind, ref, key } of pending) {
+        let entry: StlEntry | ImageEntry;
         try {
           const blob = assets.get(key);
           if (!blob) throw new Error(`${key} is no longer available`);
-          const { mesh, binary } = parseStl(await blob.arrayBuffer());
-          entry = { status: 'ok', mesh, binary, key };
+          const data = await blob.arrayBuffer();
+          entry =
+            kind === 'stl'
+              ? { status: 'ok', key, ...parseStl(data) }
+              : { status: 'ok', key, warnings: readPpm(data).warnings };
         } catch (e) {
           entry = { status: 'error', message: e instanceof Error ? e.message : String(e) };
         }
-        const file = get().file;
-        if (gen !== generation || !file) return; // another file was opened meanwhile
-        // An edit may have removed the reference meanwhile.
-        if (file.stl.get(ref)?.status !== 'loading') continue;
-        set({ file: { ...file, stl: new Map(file.stl).set(ref, entry) } });
+        if (!put(kind, ref, entry)) return; // another file was opened meanwhile
       }
     }
 
@@ -236,7 +269,7 @@ export function createAppStore(): AppStore {
         history: session?.history ?? EMPTY_HISTORY,
         tree: { ...DEFAULT_TREE_VIEW, grouped: s.tree.grouped },
       }));
-      await loadStl(gen, assets, pending);
+      await load(gen, assets, pending);
     }
 
     /** Replace the open file's text after an edit, undo or redo. */
@@ -267,7 +300,7 @@ export function createAppStore(): AppStore {
       if (text === originals.get(file.path)) edited.delete(file.path);
       else edited.add(file.path);
       if (edited.size !== get().edited.size) set({ edited });
-      void loadStl(generation, file.assets, pending);
+      void load(generation, file.assets, pending);
     }
 
     /** State change selecting `id`: the tree opens down to it. */
@@ -322,7 +355,15 @@ export function createAppStore(): AppStore {
         // No `previous`: an STL may have changed under the same path.
         const { file: next, pending } = derive(file.path, file.yaml.text, assets, file.runDir);
         set({ file: next });
-        await loadStl(gen, assets, pending);
+        await load(gen, assets, pending);
+      },
+      addAssets: async (files) => {
+        const file = get().file;
+        if (!file) return;
+        const folder = dirname(file.path);
+        const added = files.map((f) => ({ ...f, path: folder ? `${folder}/${f.path}` : f.path }));
+        const kept = [...file.assets].map(([path, blob]) => ({ path, blob }));
+        await get().setAssets([...kept, ...added]);
       },
       setRunDir: async (dir) => {
         const file = get().file;
@@ -331,7 +372,7 @@ export function createAppStore(): AppStore {
         const gen = ++generation;
         const { file: next, pending } = derive(file.path, file.yaml.text, file.assets, dir);
         set({ file: next });
-        await loadStl(gen, file.assets, pending);
+        await load(gen, file.assets, pending);
       },
       select: (id) => set((s) => selecting(s, id)),
       tree: DEFAULT_TREE_VIEW,
@@ -401,10 +442,16 @@ export function createAppStore(): AppStore {
 
 const joinPath = (dir: string, ref: string) => (dir ? `${dir}/${ref}` : ref);
 
-/** STL diagnostics. spec: solstice-format.md#stl */
-function stlDiagnostics(file: OpenFile): Diagnostic[] {
+/** Diagnostics of the files the scene refers to: missing, unreadable, or read otherwise. */
+function assetDiagnostics<T>(
+  file: OpenFile,
+  what: string,
+  spec: string,
+  entries: ReadonlyMap<string, AssetEntry<T>>,
+  warningsOf: (entry: T, ref: string) => readonly string[],
+): Diagnostic[] {
   const out: Diagnostic[] = [];
-  for (const [ref, e] of file.stl) {
+  for (const [ref, e] of entries) {
     if (e.status === 'missing') {
       const where = e.absolute
         ? 'absolute paths cannot be mapped to the opened files'
@@ -414,24 +461,31 @@ function stlDiagnostics(file: OpenFile): Diagnostic[] {
         e.sameName.length > 0 ? ` A file with that name was opened: ${e.sameName.join(', ')}.` : '';
       out.push({
         severity: 'warning',
-        message: `STL not found: "${ref}" (${where}).${hint}`,
-        spec: 'stl',
+        message: `${what} not found: "${ref}" (${where}).${hint}`,
+        spec,
       });
     } else if (e.status === 'error') {
-      out.push({ severity: 'error', message: `STL "${ref}": ${e.message}`, spec: 'stl' });
+      out.push({ severity: 'error', message: `${what} "${ref}": ${e.message}`, spec });
     } else if (e.status === 'ok') {
-      if (e.binary) {
-        out.push({
-          severity: 'warning',
-          message:
-            `STL "${ref}" is binary; ` + 'Solstice documents ASCII STL only (OPEN_QUESTIONS Q10).',
-          spec: 'stl',
-        });
-      }
+      for (const message of warningsOf(e, ref)) out.push({ severity: 'warning', message, spec });
     }
   }
   return out;
 }
+
+/** spec: solstice-format.md#stl */
+const stlDiagnostics = (file: OpenFile) =>
+  assetDiagnostics(file, 'STL', 'stl', file.stl, (e, ref) =>
+    e.binary
+      ? [`STL "${ref}" is binary; Solstice documents ASCII STL only (OPEN_QUESTIONS Q10).`]
+      : [],
+  );
+
+/** spec: solstice-format.md#normal-map */
+const imageDiagnostics = (file: OpenFile) =>
+  assetDiagnostics(file, 'PPM', 'normal-map', file.images, (e, ref) =>
+    e.warnings.map((w) => `PPM "${ref}": ${w}.`),
+  );
 
 /** Mesh diagnostics, once each: template instances repeat the same messages. */
 function meshDiagnostics(file: OpenFile): Diagnostic[] {
@@ -454,6 +508,7 @@ export function allDiagnostics(file: OpenFile): Diagnostic[] {
     ...file.scene.diagnostics,
     ...file.pivots.diagnostics,
     ...stlDiagnostics(file),
+    ...imageDiagnostics(file),
     ...meshDiagnostics(file),
   ];
 }

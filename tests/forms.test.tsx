@@ -1267,3 +1267,36 @@ describe('normal map form', () => {
     expect(screen.queryByLabelText('path')).toBeNull();
   });
 });
+
+// spec: solstice-format.md#stl, #normal-map — paths relative to the run folder (Q5).
+describe('choosing a file', () => {
+  const PROJECT =
+    '- sun: {dni: 1}\n- entity: {name: e, primary: 0, geometry: [{material: {matte: {reflectivity: 1, normal_map: {path: n.ppm}}}, stl: {path: old.stl}}]}\n';
+  const openProject = async (...paths: string[]) => {
+    const store = createAppStore();
+    const files = paths.map((path) => ({ path, blob: new Blob(['']) }));
+    await store.getState().openFiles([{ path: 'p/s.yaml', blob: new Blob([PROJECT]) }, ...files]);
+    act(() => store.getState().select('1/entity/geometry/0'));
+    panel(store);
+    return store;
+  };
+
+  it('offers the opened files with the right extension, and writes the path', async () => {
+    const store = await openProject('p/meshes/a, b.stl', 'c.stl', 'p/n.ppm');
+    const [stl, ppm] = screen.getAllByLabelText('Choose the file of path') as HTMLSelectElement[];
+    if (!stl || !ppm) throw new Error('no menu');
+    const options = (s: HTMLSelectElement) => [...s.options].slice(1).map((o) => o.value);
+    expect(options(stl)).toEqual(['../c.stl', 'meshes/a, b.stl']);
+    expect(options(ppm)).toEqual(['n.ppm']);
+    expect([stl.value, ppm.value]).toEqual(['', 'n.ppm']); // `old.stl` is not opened
+    fireEvent.change(stl, { target: { value: 'meshes/a, b.stl' } });
+    expect(store.getState().file?.yaml.text).toBe(PROJECT.replace('old.stl', '"meshes/a, b.stl"'));
+    expect(store.getState().file?.stl.has('meshes/a, b.stl')).toBe(true);
+    expect(stl.value).toBe('meshes/a, b.stl');
+  });
+
+  it('shows no menu when no such file is opened', async () => {
+    await openProject();
+    expect(screen.queryByLabelText('Choose the file of path')).toBeNull();
+  });
+});

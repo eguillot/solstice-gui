@@ -88,6 +88,11 @@ diverges where noted in [format: divergences](solstice-format.md#divergences-bet
   `flush_deferred_target_aliases` (`solparser.c`) stores every deferred
   target into `x_pivots`, using an index among the `zx_pivot`s (Q17). The
   deferred alias should record the pivot's kind.
+- **D17 — PPM reading**: [RSYS] `image_read_ppm_stream` reads 16-bit binary
+  values in the machine's byte order (PPM: high byte first), `load_image`
+  (`solstice_material.c`) ignores the maximum value, and `parser_next_token`
+  splits a number that crosses its 511-character buffer. Read in the code,
+  not run.
 
 ## Resolved
 

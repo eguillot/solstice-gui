@@ -21,7 +21,7 @@ export function readExample(name: string): string {
 /** Absolute paths of every YAML fixture and example. */
 export function yamlFiles(): string[] {
   return [FIXTURES, EXAMPLES].flatMap((dir) =>
-    readdirSync(dir)
+    readdirSync(dir, { recursive: true, encoding: 'utf8' })
       .filter((f) => /\.ya?ml$/.test(f))
       .map((f) => join(dir, f)),
   );

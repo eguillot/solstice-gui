@@ -391,6 +391,12 @@
   grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
 }
 
+/* The opened files a path may name: under the path. */
+.solstice-gui select.sg-file {
+  grid-column: 2;
+  min-width: 0;
+}
+
 /* The help of a field: a small button after its name. */
 .solstice-gui button.sg-help {
   min-width: 0;

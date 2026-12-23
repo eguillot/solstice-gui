@@ -72,3 +72,20 @@ export function resolveAsset(files: AssetFiles, runDir: string, ref: string): Re
   const key = normalizePath(runDir ? `${runDir}/${ref}` : ref);
   return files.has(key) ? { key } : { error: 'missing', sameName: sameName() };
 }
+
+/** `key` as a path written in a scene run from `runDir` (`../` goes up), as `resolveAsset` reads it. */
+export function relativePath(runDir: string, key: string): string {
+  const from = runDir ? normalizePath(runDir).split('/') : [];
+  const to = normalizePath(key).split('/');
+  let common = 0;
+  while (common < from.length && common < to.length - 1 && from[common] === to[common]) common++;
+  return [...from.slice(common).map(() => '..'), ...to.slice(common)].join('/');
+}
+
+/** Paths, as written in a scene run from `runDir`, of the files with this extension. */
+export function filePaths(files: AssetFiles, runDir: string, extension: string): string[] {
+  return [...files.keys()]
+    .filter((k) => k.toLowerCase().endsWith(`.${extension}`))
+    .map((k) => relativePath(runDir, k))
+    .sort();
+}

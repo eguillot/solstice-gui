@@ -22,6 +22,7 @@ import {
   toDoubleSided,
   toSingleSided,
 } from '../edit/structure';
+import { filePaths } from '../io/assets';
 import { CIRCLE, MAX_POLYCLIPS, OPERATION } from '../schema/clip';
 import { arity, checkField, identifierError } from '../schema/fields';
 import type { FormSection, KindChoice } from '../schema/forms';
@@ -112,6 +113,44 @@ function HelpText({ id, spec, open }: { id: string; spec: ParamSpec; open: boole
     <p className="sg-field__note" id={`${id}-help`} hidden={!open}>
       {spec.help}
     </p>
+  );
+}
+
+/** The opened files a path may name, relative to the run folder; none, no menu. */
+function FileSelect({
+  extension,
+  name,
+  value,
+  onPick,
+}: {
+  extension: string;
+  name: string;
+  value: string;
+  onPick: (path: string) => void;
+}) {
+  const assets = useAppStore((s) => s.file?.assets);
+  const runDir = useAppStore((s) => s.file?.runDir ?? '');
+  const paths = useMemo(
+    () => (assets ? filePaths(assets, runDir, extension) : []),
+    [assets, runDir, extension],
+  );
+  if (paths.length === 0) return null;
+  return (
+    <select
+      className="sg-input sg-file"
+      aria-label={`Choose the file of ${name}`}
+      value={paths.includes(value) ? value : ''}
+      onChange={(e) => onPick(e.target.value)}
+    >
+      <option value="" disabled>
+        Choose an opened .{extension} file…
+      </option>
+      {paths.map((p) => (
+        <option key={p} value={p}>
+          {p}
+        </option>
+      ))}
+    </select>
   );
 }
 
@@ -505,6 +544,17 @@ function Field({ owner, section, name, spec, locked, policy, onSpectrum }: Field
           </span>
         )}
       </div>
+      {spec.file && reason === undefined && (
+        <FileSelect
+          extension={spec.file}
+          name={name}
+          value={source[0] ?? ''}
+          onPick={(path) => {
+            write([path]);
+            setDrafts(null);
+          }}
+        />
+      )}
       {removable && (
         <button
           type="button"

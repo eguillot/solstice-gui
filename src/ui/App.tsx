@@ -1,11 +1,13 @@
-import { lazy, Suspense, useCallback, useRef, useState, type DragEvent } from 'react';
+import { lazy, Suspense, useRef, useState, type DragEvent } from 'react';
 import { useEditorOptions } from '../app/options';
 import { useAppStore } from '../app/storeContext';
 import { DiagnosticsBar } from './DiagnosticsBar';
 import { canSwitchFocus, effectiveFocus, gridTemplate, useLayoutSize, type Focus } from './layout';
 import { OutlineTree } from './OutlineTree';
 import { PropertiesPanel } from './PropertiesPanel';
-import { confirmDiscard, isTextField, useUnsavedWarning } from './unsaved';
+import { isTextField, useUnsavedWarning } from './unsaved';
+import { useOpener } from './useOpener';
+import { droppedFiles } from '../io/drop';
 import { historyKey } from './keys';
 import { Toolbar } from './Toolbar';
 
@@ -22,7 +24,6 @@ const YamlEditor = lazy(() => import('./YamlEditor').then((m) => ({ default: m.Y
 type RightTab = 'properties' | 'yaml';
 
 export function App() {
-  const openFiles = useAppStore((s) => s.openFiles);
   const file = useAppStore((s) => s.file);
   const edited = useAppStore((s) => s.edited);
   const undo = useAppStore((s) => s.undo);
@@ -34,6 +35,7 @@ export function App() {
   const areas = { left: panes.tree, view: panes.view3d, right: tabs.length > 0 };
   const shownTab = tabs.some((t) => t.value === tab) ? tab : tabs[0]?.value;
   const canDrop = toolbar.open;
+  const opener = useOpener();
   useUnsavedWarning(edited.size > 0, guardUnsaved);
   const [dragging, setDragging] = useState(false);
   const [focus, setFocus] = useState<Focus>('both');
@@ -42,15 +44,11 @@ export function App() {
   const shown = effectiveFocus(focus, size, areas);
   const compact = size === 'compact';
 
-  const onDrop = useCallback(
-    async (e: DragEvent) => {
-      e.preventDefault();
-      setDragging(false);
-      const dropped = Array.from(e.dataTransfer.files).map((f) => ({ path: f.name, blob: f }));
-      if (dropped.length > 0 && confirmDiscard(edited, guardUnsaved)) await openFiles(dropped);
-    },
-    [openFiles, edited, guardUnsaved],
-  );
+  const onDrop = (e: DragEvent) => {
+    e.preventDefault();
+    setDragging(false);
+    void opener.open(droppedFiles(e.dataTransfer));
+  };
 
   return (
     <div
@@ -69,7 +67,7 @@ export function App() {
       onDragLeave={(e) => {
         if (e.currentTarget === e.target) setDragging(false);
       }}
-      onDrop={canDrop ? (e) => void onDrop(e) : undefined}
+      onDrop={canDrop ? onDrop : undefined}
       onKeyDown={(e) => {
         // Undo/redo anywhere but in a text field (the YAML pane has its own keys).
         // Form fields map these keys to the store themselves (ParamForm).
@@ -84,6 +82,7 @@ export function App() {
         focus={shown}
         onFocus={canSwitchFocus(areas) ? setFocus : undefined}
         compact={compact}
+        opener={opener}
       />
       {areas.left && (
         <aside className="sg-panel sg-panel--left">
@@ -92,7 +91,8 @@ export function App() {
             <OutlineTree nodes={file.outline} />
           ) : toolbar.open || toolbar.example ? (
             <p className="sg-hint">
-              {toolbar.open && 'Open or drop a Solstice .yaml file (with its STL files). '}
+              {toolbar.open &&
+                'Open or drop a Solstice .yaml file, or the folder that holds it and its STL and PPM files. '}
               {toolbar.example && (
                 <>
                   Pick a demo scene in <em>Load example</em>.

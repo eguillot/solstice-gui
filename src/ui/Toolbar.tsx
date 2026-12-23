@@ -6,6 +6,7 @@ import { downloadText } from '../io/files';
 import { exportYaml } from '../yaml/load';
 import type { Focus } from './layout';
 import { confirmDiscard } from './unsaved';
+import type { Opener } from './useOpener';
 import { EXAMPLES } from './examples';
 
 /** Files from an <input>, keyed by their path inside the chosen folder if any. */
@@ -29,9 +30,10 @@ interface ToolbarProps {
   onFocus?: ((focus: Focus) => void) | undefined;
   /** Compact layout: no side by side panes, so no `Both`. */
   compact: boolean;
+  opener: Opener;
 }
 
-export function Toolbar({ focus, onFocus, compact }: ToolbarProps) {
+export function Toolbar({ focus, onFocus, compact, opener }: ToolbarProps) {
   const filesRef = useRef<HTMLInputElement>(null);
   const folderRef = useRef<HTMLInputElement>(null);
   const file = useAppStore((s) => s.file);
@@ -48,9 +50,6 @@ export function Toolbar({ focus, onFocus, compact }: ToolbarProps) {
   const { guardUnsaved, toolbar } = useEditorOptions();
   const undoStep = history.undo.at(-1);
   const redoStep = history.redo.at(-1);
-  const open = (files: InputFile[]) => {
-    if (confirmDiscard(edited, guardUnsaved)) void openFiles(files);
-  };
 
   const [exampleError, setExampleError] = useState(false);
   /** The latest example asked for: a slower, earlier one must not replace it. */
@@ -69,7 +68,7 @@ export function Toolbar({ focus, onFocus, compact }: ToolbarProps) {
   };
 
   const onPick = (e: ChangeEvent<HTMLInputElement>) => {
-    open(inputFiles(e));
+    void opener.open(inputFiles(e));
     e.target.value = '';
   };
 
@@ -96,7 +95,7 @@ export function Toolbar({ focus, onFocus, compact }: ToolbarProps) {
           <button
             type="button"
             onClick={() => filesRef.current?.click()}
-            title="Open a YAML scene, with its STL files if any"
+            title="Open a YAML scene, with its STL and PPM files if any; or add those files to the open scene"
           >
             Open files…
           </button>
@@ -111,7 +110,7 @@ export function Toolbar({ focus, onFocus, compact }: ToolbarProps) {
           <button
             type="button"
             onClick={() => folderRef.current?.click()}
-            title="Open a folder: the YAML scene and the STL files it references"
+            title="Open a project folder: the YAML scenes, and the STL and PPM files they refer to"
           >
             Open folder…
           </button>
@@ -144,6 +143,7 @@ export function Toolbar({ focus, onFocus, compact }: ToolbarProps) {
           ))}
         </select>
       )}
+      {opener.error && <span role="alert">{opener.error}</span>}
       {exampleError && <span role="alert">The example could not be loaded.</span>}
       <span className="sg-group" role="group" aria-label="History">
         <button
@@ -206,7 +206,7 @@ export function Toolbar({ focus, onFocus, compact }: ToolbarProps) {
       {file && folders.length > 1 ? (
         <label
           className="sg-toolbar__run"
-          title="Folder Solstice would be run from: relative STL paths are resolved from it"
+          title="Folder Solstice would be run from: relative STL and PPM paths are resolved from it"
         >
           Run from{' '}
           <select

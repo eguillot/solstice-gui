@@ -93,6 +93,7 @@ export const STL: ParamSchema = {
   path: {
     help: 'Path to an ASCII STL file, relative to the folder Solstice runs from. A triangle shows its front when its vertices turn clockwise.',
     type: 'string',
+    file: 'stl',
     required: true,
     spec: 'stl',
   },
