@@ -36,6 +36,8 @@ export interface FormSection {
   schema: ParamSchema;
   /** The kind of the section's node, when the form can switch it. */
   choice?: KindChoice;
+  /** An object's material as a whole is chosen here: a top-level one, or a descriptor of its own. */
+  material?: true;
   /** A material's sides, switched on its first section: the material mapping's path. */
   sides?: string[];
   /** Values a field may not take: the names of the node's siblings. */
@@ -71,6 +73,9 @@ export interface KindChoice {
   /** Value of a new kind. */
   empty: (kind: string) => string;
 }
+
+const hasClip = (shape: string) =>
+  isSupportedShape(shape) && 'clip' in (SHAPE_SCHEMAS[shape] as ParamSchema);
 
 function editable(schema: ParamSchema): ParamSchema {
   return Object.fromEntries(Object.entries(schema).filter(([, p]) => p.type !== 'external'));
@@ -395,6 +400,25 @@ export function formSections(
   if (kind !== 'object') return [];
   const shape = keysOf(node).find((k) => (SHAPE_KEYS as readonly string[]).includes(k));
   const sections: FormSection[] = [];
+  const choice: KindChoice = {
+    label: 'shape',
+    path: [],
+    ...(shape ? { current: shape } : { none: '(none)', missing: 'missing shape' }),
+    options: SHAPE_KEYS,
+    // A polyclip list is the same on every quadric (spec: #clip); the rest differs.
+    carry: (from, to) => (hasClip(from) && hasClip(to) ? ['clip'] : []),
+    empty: () => '{}',
+  };
+  if (!shape) {
+    sections.push({
+      title: 'shape',
+      spec: 'shapes',
+      base: node,
+      prefix: ['(shape)'],
+      schema: {},
+      choice,
+    });
+  }
   if (shape && isSupportedShape(shape)) {
     const clip = (SHAPE_SCHEMAS[shape] as ParamSchema).clip;
     sections.push({
@@ -403,6 +427,7 @@ export function formSections(
       base: node,
       prefix: [shape],
       schema: editable(SHAPE_SCHEMAS[shape]),
+      choice,
       ...(clip ? { clip: { path: [shape, 'clip'], required: clip.required === true } } : {}),
     });
     if (shape === 'hyperbol') {
@@ -416,6 +441,15 @@ export function formSections(
     }
   }
   const material = getValue(node, 'material');
+  // spec: solstice-format.md#geometry — an object is a shape and a material.
+  sections.push({
+    title: 'material',
+    spec: 'material',
+    base: node,
+    prefix: ['(material)'],
+    schema: {},
+    material: true,
+  });
   if (material !== undefined) sections.push(...materialSections(doc, node, ['material'], material));
   // spec: solstice-format.md#transform — object transform, relative to the entity.
   sections.push({ ...transform, title: 'Object transform' });

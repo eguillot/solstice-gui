@@ -1,4 +1,4 @@
-import { isMap, isSeq, YAMLMap, type Document } from 'yaml';
+import { isAlias, isMap, isPair, isScalar, isSeq, visit, YAMLMap, type Document } from 'yaml';
 import { fromTransform, IDENTITY, type Mat34, type Vec3 } from '../geometry/transform';
 import { readAnchors } from '../schema/anchor';
 import { entityName, readEntity } from '../schema/entity';
@@ -97,6 +97,8 @@ class SceneBuilder {
   readonly diagnostics: Diagnostic[] = [];
   private readonly unsupported = new Map<string, number>();
   private readonly stack = new Set<unknown>();
+  /** Aliases already reported as used inside their own anchor. */
+  private readonly cycles = new Set<unknown>();
   /** Anchor lists already reported: template instances share them. */
   private readonly reportedAnchors = new Set<unknown>();
   /** Materials, descriptors and media already validated: aliases share them. */
@@ -143,6 +145,7 @@ class SceneBuilder {
       });
       this.resolveAnchorTargets(roots);
       this.unusedTemplates(root.items);
+      this.unreadCycles();
       this.checkSuns();
     } else if ((root === null || root === undefined) && this.doc.errors.length === 0) {
       // spec: solstice-format.md#top-level — a scene needs at least its sun.
@@ -327,6 +330,42 @@ class SceneBuilder {
     }
   }
 
+  /**
+   * An entity among its own descendants (`&t … children: [*t]`). libyaml
+   * builds the loop, and `parse_children` follows it without end.
+   */
+  private cycle(alias: unknown): void {
+    if (!isAlias(alias) || this.cycles.has(alias)) return;
+    this.cycles.add(alias);
+    const { source } = alias;
+    this.error(
+      `\`*${source}\` is used inside \`&${source}\`: it would contain itself`,
+      alias,
+      'entity',
+    );
+  }
+
+  /**
+   * The loops of templates that no entity uses: Solstice does not read them
+   * (spec: solstice-format.md#top-level), so they are warnings.
+   */
+  private unreadCycles(): void {
+    visit(this.doc, {
+      Alias: (_, alias, path) => {
+        const pair = path[path.length - 2];
+        if (!isPair(pair) || !isScalar(pair.key) || pair.key.value !== 'children') return;
+        const { node } = deref(this.doc, alias);
+        if (this.cycles.has(alias) || !path.some((p) => p === node)) return;
+        const from = this.diagnostics.length;
+        this.cycle(alias);
+        for (const d of this.diagnostics.slice(from)) {
+          d.severity = 'warning';
+          d.message = `unused template (Solstice does not read it): ${d.message}`;
+        }
+      },
+    });
+  }
+
   /** spec: solstice-format.md#entity — names are unique among siblings. */
   private sibling(names: Map<string, number>, raw: unknown, where: string): void {
     const { node } = deref(this.doc, raw);
@@ -439,7 +478,10 @@ class SceneBuilder {
       this.error('an entity must be a mapping', node ?? raw, 'entity');
       return undefined;
     }
-    if (this.stack.has(node)) return undefined;
+    if (this.stack.has(node)) {
+      this.cycle(raw);
+      return undefined;
+    }
     this.stack.add(node);
     try {
       const name = getText(this.doc, node, 'name') ?? '(unnamed)';

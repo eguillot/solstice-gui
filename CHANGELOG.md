@@ -69,6 +69,10 @@ release (`scripts/release-notes.sh`, skill `release`).
   solar tower with 393 heliostats. _Load example_ is now a menu (AUD-09, #63).
 - _Add entity_ (tree) and _Add child_ (properties): an empty entity, or one
   holding an instance of a template of the file.
+- _Add object_: a shape in an entity or a geometry, its required parameters
+  then marked until filled in. An object's shape and material can be chosen
+  in its form, and objects and geometries duplicated or deleted.
+- An entity that contains itself through an alias is reported.
 - Duplicate and Delete buttons for an entity, a template or an instance. A
   copy takes the next free name (a template, the next free anchor); an
   element that an alias still uses is not deleted.

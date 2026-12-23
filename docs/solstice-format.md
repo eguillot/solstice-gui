@@ -374,6 +374,10 @@ Rules [MAN5 ENTITY, PARSER `solparser_entity.c`]:
   instantiation example). At most one payload.
 - `primary` is **required with `geometry` and forbidden otherwise**
   ("the entity primary parameter is invalid in this context").
+- An entity cannot be among its own descendants (`&t … children: [*t]`):
+  libyaml builds the loop, and `parse_children` → `parse_entity` follows it
+  with no guard. The tool reports it as an error, or as a warning in a
+  template that no entity uses, which is not read.
 - Entity identifiers are dotted paths: `level0.level1.level2`.
 - Only entities instantiate geometry into the plant.
 - Child transforms are relative to the parent. Default transform = identity.

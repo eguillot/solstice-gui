@@ -137,7 +137,9 @@ Tick a box in the same PR that delivers it.
 - [ ] Project folder (YAML + STL + PPM)
 - [x] Duplicate and delete entities, templates and instances
 - [x] Add an entity, instantiate a template
-- [ ] Add a geometry (shape and material) to an entity
+- [x] Add a geometry to an entity; add, duplicate and delete its objects; choose
+      their shape and material
+- [ ] Add a top-level material, spectrum or medium
 - [ ] Distance measurement, screenshots
 - [ ] Report the upstream findings to Méso-Star (D10, D11, hemisphere disc
       return code — see OPEN_QUESTIONS)
@@ -221,8 +223,6 @@ _Optional points_).
 - `.claude/skills/audit/SKILL.md` (#41): _Publishing_ step 1, "before
   creating anything else on GitHub (milestone, issues)", since the report
   PR itself is opened first.
-- `src/model/scene.ts` (#73): report an alias used inside its own anchor
-  (`&t … children: [*t]`); the cycle guards drop it silently today.
 - `.github/workflows/release.yml` (#47): make `publish` idempotent: delete
   a draft release `vX.Y.Z` left by a failed run before `gh release
   create`, so "Re-run failed jobs" needs no manual cleanup.
