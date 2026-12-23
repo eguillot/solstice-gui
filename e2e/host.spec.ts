@@ -64,6 +64,7 @@ test('two editors in a foreign host page, from the library build', async ({ page
         a: mount(el('a'), {
           yaml: { path: yaml, text },
           assets: { [stlPath]: new Uint8Array(stl) },
+          runDir: 'examples',
           guardUnsaved: false,
           onChange: (c: { text: string }) => w.events.changeA?.push(c.text),
           onSelect: (s: unknown) => w.events.selectA?.push(s),
@@ -87,8 +88,27 @@ test('two editors in a foreign host page, from the library build', async ({ page
     await expect(ed.locator('.sg-tree__label', { hasText: 'control_room' })).toBeVisible();
     await expect(ed.locator('canvas')).toBeVisible();
     // Host-owned files: no file buttons by default.
-    await expect(ed.getByRole('button', { name: /Open files|Load example|Export/ })).toHaveCount(0);
+    await expect(ed.getByRole('button', { name: /Open files|Export/ })).toHaveCount(0);
+    await expect(ed.getByRole('combobox', { name: 'Load example' })).toHaveCount(0);
+    // Nor what the host's page shows or decides: name, layout switch.
+    await expect(ed.locator('.sg-toolbar__title')).toHaveCount(0);
+    await expect(ed.getByRole('group', { name: 'Panes' })).toHaveCount(0);
   }
+  // A's host states the run folder, B's does not (its only folder: no choice to offer).
+  await expect(a.getByRole('combobox', { name: 'Run folder' })).toHaveCount(0);
+
+  // A narrow container: the switch is the only way from the 3D view to the
+  // tree. Wide again, it is gone and both are back, whatever it showed.
+  const resize = (width: string) => a.evaluate((el, w) => (el.style.width = w), width);
+  await resize('390px');
+  await expect(a.locator('.sg-panel--left')).toBeHidden();
+  await a.getByRole('button', { name: 'Text' }).click();
+  await expect(a.locator('.sg-panel--left')).toBeVisible();
+  await expect(a.locator('canvas')).toBeHidden();
+  await resize('');
+  await expect(a.getByRole('group', { name: 'Panes' })).toHaveCount(0);
+  await expect(a.locator('.sg-panel--left')).toBeVisible();
+  await expect(a.locator('canvas')).toBeVisible();
   await expect(b.locator('.sg-tree__label', { hasText: 'H2b' })).toBeVisible();
   await expect(a.locator('.sg-tree__label', { hasText: 'H2b' })).toHaveCount(0);
   // The STL given as bytes is found; B, without it, reports it missing.

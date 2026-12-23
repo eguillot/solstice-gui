@@ -48,7 +48,7 @@ describe('run folder', () => {
     );
     expect(stlStatus()).toBe('missing'); // p/sub/meshes/t.stl does not exist
     await state().setRunDir('p');
-    expect(state().runDirPinned).toBe(true);
+    expect(state().runDirPinned).toBe('user');
     expect(stlStatus()).not.toBe('missing');
     // Switch to a YAML whose own folder is not `p`, so only pinning keeps `p`.
     await state().switchTo('p/sub/d.yaml');

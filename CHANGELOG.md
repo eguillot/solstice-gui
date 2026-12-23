@@ -7,6 +7,23 @@ release (`scripts/release-notes.sh`, skill `release`).
 
 ## [Unreleased]
 
+**Host pages**: `toolbar.example` is gone; pass `examples` for a _Load
+example_ menu. The editor's name and its Text/Both/3D switch are now off by
+default (`toolbar.title`, `toolbar.focus`).
+
+### Added
+
+- The release archive installs as a package: `npm install <its URL>`.
+- `examples` option: the scenes of the _Load example_ menu.
+
+### Changed
+
+- Embedded, the editor no longer shows what the host decides: its name, the
+  Text/Both/3D switch (still shown where the panes do not fit side by side),
+  and _Run from_ when the host gives `runDir`.
+- The library no longer holds the standalone app's demo scenes: the archive
+  unpacks to 1.8 MB less.
+
 ## [0.2.0] — 2026-12-23
 
 Forms now also cover pivots, clips, normal maps, names and anchors; entities

@@ -15,8 +15,9 @@ export type {
   YamlFile,
 } from './app/mount';
 export { ALL_BUTTONS, DEFAULT_OPTIONS } from './app/options';
-export type { EditorOptions, EditorOptionsInput, ToolbarButtons } from './app/options';
+export type { EditorOptions, EditorOptionsInput, Example, ToolbarButtons } from './app/options';
 export type { Patch } from './edit/patch';
+export type { InputFile } from './app/store';
 export type { SunAngles } from './geometry/sun';
 export type { OutlineKind } from './model/outline';
 export type { Diagnostic } from './yaml/types';

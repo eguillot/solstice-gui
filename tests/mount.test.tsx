@@ -59,11 +59,57 @@ describe('mount', () => {
     expect(plain.textContent).not.toContain('Open files');
     expect(plain.textContent).not.toContain('Load example');
     expect(plain.textContent).not.toContain('Export');
+    expect(plain.textContent).not.toContain('Solstice GUI');
     const full = host();
-    await open(full, { toolbar: { open: true, example: true, export: true } });
+    await open(full, {
+      toolbar: ALL_BUTTONS,
+      examples: [{ id: 'mine', title: 'My scene', load: () => Promise.resolve([]) }],
+    });
     expect(full.textContent).toContain('Open files');
     expect(full.textContent).toContain('Load example');
+    expect(full.textContent).toContain('My scene');
     expect(full.textContent).toContain('Export');
+    expect(full.textContent).toContain('Solstice GUI');
+  });
+
+  it('offers "Run from" only when the host does not state the run folder', async () => {
+    const yaml = { path: 'plant/a.yaml', text: SCENE };
+    const runFrom = (el: HTMLElement) => within(el).queryByLabelText('Run folder');
+    const stated = host();
+    const h = await open(stated, { yaml, runDir: '' });
+    expect(runFrom(stated)).toBeNull();
+    await act(() => h.setYaml({ path: 'plant/b.yaml', text: SCENE }));
+    expect(runFrom(stated)).toBeNull();
+    const free = host();
+    await open(free, { yaml });
+    // Still there once used, to change it back.
+    fireEvent.change(runFrom(free) as HTMLElement, { target: { value: '' } });
+    await vi.waitFor(() => expect(runFrom(free)).toHaveProperty('value', ''));
+  });
+
+  it('shows the layout switch when asked, or where the panes do not fit', async () => {
+    const yaml = { path: 'a.yaml', text: SCENE };
+    const names = (el: HTMLElement) =>
+      within(within(el).getByRole('group', { name: 'Panes' }))
+        .getAllByRole('button')
+        .map((b) => b.textContent);
+    // jsdom has no layout: every element measures 0, a compact container.
+    const phone = host();
+    await open(phone, { yaml });
+    expect(names(phone)).toEqual(['Text', '3D']);
+    const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1300);
+    const height = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(800);
+    try {
+      const wide = host();
+      await open(wide, { yaml });
+      expect(within(wide).queryByRole('group', { name: 'Panes' })).toBeNull();
+      const asked = host();
+      await open(asked, { yaml, toolbar: { focus: true } });
+      expect(names(asked)).toEqual(['Text', 'Both', '3D']);
+    } finally {
+      width.mockRestore();
+      height.mockRestore();
+    }
   });
 
   it('reports edits, not loads, through onChange', async () => {

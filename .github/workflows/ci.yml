@@ -30,7 +30,7 @@ jobs:
       - run: npm run build
       - run: npm run build:lib
       # The release archive, as .github/workflows/release.yml makes it.
-      - run: scripts/pack-lib.sh ci dist/release
+      - run: scripts/pack-lib.sh 0.0.0-ci dist/release
 
   e2e:
     runs-on: ubuntu-latest

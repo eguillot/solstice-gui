@@ -87,8 +87,11 @@ export interface AppState {
   candidates: string[];
   /** Folders of the opened files, candidates for the run folder. */
   folders: string[];
-  /** True once the user chose "Run from": kept when switching scenes. */
-  runDirPinned: boolean;
+  /**
+   * Who fixed the run folder, kept when switching scenes: the host (its
+   * `runDir` option), or the user with "Run from". False: the YAML's folder.
+   */
+  runDirPinned: 'host' | 'user' | false;
   selection: string | null;
   /**
    * Sun direction of the run (spec: solstice-format.md#sun): not in the
@@ -435,7 +438,7 @@ export function createAppStore(): AppStore {
         const candidates = [...assets.keys()].filter(isYaml).sort();
         const path = prefer && assets.has(prefer) ? prefer : candidates[0];
         const pinned = runDir !== undefined;
-        set({ candidates, folders: folders(assets.keys()), runDirPinned: pinned });
+        set({ candidates, folders: folders(assets.keys()), runDirPinned: pinned && 'host' });
         if (path) await show(path, assets, pinned ? runDir : defaultRunDir(path));
       },
       switchTo: async (path) => {
@@ -514,7 +517,7 @@ export function createAppStore(): AppStore {
       setRunDir: async (dir) => {
         const file = get().file;
         if (!file) return;
-        set({ runDirPinned: true });
+        set({ runDirPinned: 'user' });
         const gen = ++generation;
         const { file: next, pending } = derive(file.path, file.yaml.text, file.assets, dir);
         set({ file: next });

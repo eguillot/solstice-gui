@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react';
+import type { InputFile } from './store';
 
 /**
  * Options of one editor instance (ADR 0006, docs/EMBEDDING.md): what a host
@@ -19,11 +20,14 @@ export interface EditorOptions {
    */
   guardUnsaved: boolean;
   /**
-   * Toolbar buttons that read or write files. Off by default: an embedding
-   * host owns the files (`setYaml`, `setAssets`, `onChange`); the standalone
-   * app turns them all on. `open` also covers dropping files on the editor.
+   * Parts of the toolbar that a host has its own version of: file buttons,
+   * name, layout switch. Off by default: an embedding host owns the files
+   * (`setYaml`, `setAssets`, `onChange`) and the page; the standalone app
+   * turns them all on. `open` also covers dropping files on the editor.
    */
   toolbar: ToolbarButtons;
+  /** Scenes of the _Load example_ menu, shown when there are any. None by default. */
+  examples: readonly Example[];
   /**
    * Panes shown. All on by default. A host that edits the YAML text in its
    * own editor turns `yaml` off and syncs through `onChange` / `setYaml`.
@@ -45,10 +49,23 @@ export interface Panes {
 export interface ToolbarButtons {
   /** Open files…, Open folder…, drag and drop, and Save and Reload (ADR 0008). */
   open: boolean;
-  /** Load example. */
-  example: boolean;
   /** Export (download the YAML). */
   export: boolean;
+  /** The editor's name. */
+  title: boolean;
+  /**
+   * The Text/Both/3D switch at every size. When off, it is still shown where
+   * the panes do not fit side by side (a phone): it is then the only way from
+   * the 3D view to the tree.
+   */
+  focus: boolean;
+}
+
+/** A scene of the _Load example_ menu, read when chosen. */
+export interface Example {
+  id: string;
+  title: string;
+  load: () => Promise<InputFile[]>;
 }
 
 /** What a host passes: any option, left out or undefined for the default. */
@@ -71,12 +88,13 @@ export const SPEC_REF: string =
 export const DEFAULT_OPTIONS: EditorOptions = {
   specUrl: `https://github.com/eguillot/solstice-gui/blob/${SPEC_REF}/docs/solstice-format.md`,
   guardUnsaved: true,
-  toolbar: { open: false, example: false, export: false },
+  toolbar: { open: false, export: false, title: false, focus: false },
+  examples: [],
   panes: { tree: true, properties: true, view3d: true, yaml: true },
 };
 
-/** Every file button on: the standalone app. */
-export const ALL_BUTTONS: ToolbarButtons = { open: true, example: true, export: true };
+/** Everything on: the standalone app. */
+export const ALL_BUTTONS: ToolbarButtons = { open: true, export: true, title: true, focus: true };
 
 /** The defaults overridden by `options` (undefined entries keep the default). */
 export function resolveOptions(options: EditorOptionsInput = {}): EditorOptions {
@@ -84,6 +102,7 @@ export function resolveOptions(options: EditorOptionsInput = {}): EditorOptions 
     specUrl: options.specUrl ?? DEFAULT_OPTIONS.specUrl,
     guardUnsaved: options.guardUnsaved ?? DEFAULT_OPTIONS.guardUnsaved,
     toolbar: flags(DEFAULT_OPTIONS.toolbar, options.toolbar),
+    examples: options.examples ?? DEFAULT_OPTIONS.examples,
     panes: flags(DEFAULT_OPTIONS.panes, options.panes),
   };
 }
