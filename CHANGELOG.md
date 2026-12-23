@@ -7,6 +7,11 @@ release (`scripts/release-notes.sh`, skill `release`).
 
 ## [Unreleased]
 
+## [0.3.0] — 2026-12-23
+
+The library is ready for solstice-web: it installs as a package, and leaves to
+the page around it what that page decides. The standalone app does not change.
+
 **Host pages**: `toolbar.example` is gone; pass `examples` for a _Load
 example_ menu. The editor's name and its Text/Both/3D switch are now off by
 default (`toolbar.title`, `toolbar.focus`).
@@ -23,6 +28,13 @@ default (`toolbar.title`, `toolbar.focus`).
   and _Run from_ when the host gives `runDir`.
 - The library no longer holds the standalone app's demo scenes: the archive
   unpacks to 1.8 MB less.
+
+### Fixed
+
+- The `runDir` a host gives is kept for a scene picked in the editor
+  (`examples`, `toolbar.open`), not only through `setYaml`.
+- A host's padding on bare `select` and `input` no longer cuts the _Add
+  entity_ and _Add shared_ menus.
 
 ## [0.2.0] — 2026-12-23
 
@@ -191,6 +203,7 @@ First release of the library build for host pages, such as solstice-web
   architecture, ADRs, open questions, roadmap, embedding guide, agent guide
   and skills.
 
-[Unreleased]: https://github.com/eguillot/solstice-gui/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/eguillot/solstice-gui/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/eguillot/solstice-gui/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/eguillot/solstice-gui/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/eguillot/solstice-gui/releases/tag/v0.1.0

@@ -51,7 +51,7 @@ export function useProject(): Project {
         const { file, edited, openFiles, addAssets } = store.getState();
         if (source.files.some((f) => isYaml(f.path))) {
           if (confirmDiscard(edited, guardUnsaved))
-            await openFiles(source.files, undefined, undefined, source.read);
+            await openFiles(source.files, undefined, source.read);
         } else if (file) await addAssets(source.files, source.read);
         else return 'No .yaml scene among these files.';
         return undefined;

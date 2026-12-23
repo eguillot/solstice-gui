@@ -109,7 +109,7 @@ still pass `specUrl`, e.g. the URL of a copy it serves itself (offline use). ✅
 | `Viewport-*.js`, `YamlEditor-*.js` | three.js and CodeMirror, loaded when first shown |
 | other `*.js` | chunks shared by the above |
 | `style.css` | `src/ui/app.css`, scoped under `.solstice-gui` (not `standalone.css`) |
-| `types/index.d.ts` | the types of `mount`, its options, handle and events |
+| `types/index.d.ts` | the types of `mount`, its options, handle and events (see "TypeScript hosts") |
 
 Every chunk is imported by a `./` path, so the browser resolves it from the
 importing module's URL: the folder can be served under any base path, with no
@@ -139,6 +139,12 @@ and licence text of every package bundled (`scripts/third-party-licenses.ts`,
 a Vite plugin reading the bundle's modules), for the app (`dist/`) and the
 library. ✅
 
+**TypeScript hosts.** The types need `"moduleResolution": "bundler"` (their
+relative imports have no extension: with `nodenext` the API is silently
+untyped) and `"skipLibCheck": true` (they refer to `react`, `zustand` and
+`yaml`, which the package bundles and does not install). A plain JavaScript
+host has nothing to set.
+
 ### Releases
 A version is cut in a pull request (skill `release`): its `CHANGELOG.md`
 section and `package.json`. Once merged, the owner runs
@@ -164,18 +170,18 @@ The script then installs the archive in an empty folder and resolves its
 entries. A host pins a version, with no npm registry involved, in one of two
 ways.
 
-As a package (after 0.2.0, whose archive has no `package.json`): the URL goes
+As a package (from 0.3.0): the URL goes
 to the host's `package.json` and the archive's SHA-512 to its lock file, which
 `npm ci` checks:
 
 ```sh
-npm install https://github.com/eguillot/solstice-gui/releases/download/vX.Y.Z/solstice-gui-X.Y.Z.tar.gz
+npm install https://github.com/eguillot/solstice-gui/releases/download/v0.3.0/solstice-gui-0.3.0.tar.gz
 ```
 
 As a folder, with no package manager:
 
 ```sh
-v=0.2.0
+v=0.3.0
 base=https://github.com/eguillot/solstice-gui/releases/download/v$v
 curl -fsSLO "$base/solstice-gui-$v.tar.gz" -O "$base/solstice-gui-$v.tar.gz.sha256"
 sha256sum -c "solstice-gui-$v.tar.gz.sha256"
@@ -220,10 +226,10 @@ runs Solstice after `FS.chdir('/project')`, so its working directory is the
 project root and it passes `runDir: ''`.
 
 Rule: when `runDir` is given in the options, the editor uses it as is and
-**never resets it** when `setYaml` switches to another scene (a scene in a
-subfolder keeps resolving from the root, as in the actual run). The toolbar
-then has no _Run from_ menu. ✅ Only the
-standalone app, which passes no `runDir`, falls back to the YAML's folder.
+**never resets it**, whether `setYaml` switches to another scene or the user
+picks one in the editor (`examples`, `toolbar.open`): a scene in a subfolder
+keeps resolving from the root, as in the actual run. The toolbar then has no
+_Run from_ menu. ✅ Only the standalone app, which passes no `runDir`, falls back to the YAML's folder.
 
 ### Diagnostics
 Version 1 of the shape, shared with the host (`src/yaml/types.ts` ✅):

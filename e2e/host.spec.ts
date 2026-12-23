@@ -125,6 +125,13 @@ test('two editors in a foreign host page, from the library build', async ({ page
   // The host's `* { box-sizing: content-box }` loses to the scoped reset.
   expect(style.boxSizing).toBe('border-box');
   expect(style.background).not.toBe('rgb(255, 0, 0)');
+  // Nor its padding: it would cut the title of a menu of fixed width.
+  const add = a.getByRole('combobox', { name: 'Add entity' });
+  await expect(add).toHaveCSS('padding', '0px');
+  const slider = a.getByRole('slider').first();
+  await expect(slider).toHaveCSS('padding', '0px');
+  await expect(slider).toHaveCSS('border-top-width', '0px');
+  await expect(slider).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   const h2 = await a
     .locator('h2')
     .first()

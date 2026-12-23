@@ -127,7 +127,7 @@ const diagnosticsKey = (list: readonly Diagnostic[]) =>
  * independent editor with its own store; React stays inside.
  */
 export function mount(element: HTMLElement, options: MountOptions = {}): EditorHandle {
-  const store = createAppStore();
+  const store = createAppStore({ runDir: options.runDir });
   if (options.sun) store.getState().setSun(checkSun(options.sun));
   let assets = inputFiles(options.assets);
   let mounted = true;
@@ -160,7 +160,7 @@ export function mount(element: HTMLElement, options: MountOptions = {}): EditorH
 
   async function open(yaml: YamlFile): Promise<void> {
     const files = [...assets, { path: yaml.path, blob: new Blob([yaml.text]) }];
-    await store.getState().openFiles(files, yaml.path, options.runDir);
+    await store.getState().openFiles(files, yaml.path);
   }
 
   const root = createRoot(element);
