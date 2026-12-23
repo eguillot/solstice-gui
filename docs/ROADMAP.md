@@ -134,12 +134,12 @@ Tick a box in the same PR that delivers it.
       and the target point
 
 ## M5 — Comfort
-- [ ] Project folder (YAML + STL + PPM)
+- [x] Project folder (YAML + STL + PPM)
   - [x] Open a folder with its button or by dropping it; add the missing files
         to a scene opened alone; check the PPM files as Solstice reads them;
         choose an STL or PPM among the opened files
-  - [ ] Save the edited scenes into the folder, and read it again when a file
-        changed (File System Access API: Chrome and Edge only)
+  - [x] Save the open scene to its file, and read the folder again on request
+        (Chrome and Edge only, ADR 0008)
 - [x] Duplicate and delete entities, templates and instances
 - [x] Add an entity, instantiate a template
 - [x] Add a geometry to an entity; add, duplicate and delete its objects; choose

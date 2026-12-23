@@ -6,9 +6,9 @@ import { canSwitchFocus, effectiveFocus, gridTemplate, useLayoutSize, type Focus
 import { OutlineTree } from './OutlineTree';
 import { PropertiesPanel } from './PropertiesPanel';
 import { isTextField, useUnsavedWarning } from './unsaved';
-import { useOpener } from './useOpener';
-import { droppedFiles } from '../io/drop';
-import { historyKey } from './keys';
+import { useProject } from './useProject';
+import { droppedFiles } from '../io/project';
+import { historyKey, isSaveKey } from './keys';
 import { Toolbar } from './Toolbar';
 
 const TABS: { value: RightTab; label: string }[] = [
@@ -35,7 +35,8 @@ export function App() {
   const areas = { left: panes.tree, view: panes.view3d, right: tabs.length > 0 };
   const shownTab = tabs.some((t) => t.value === tab) ? tab : tabs[0]?.value;
   const canDrop = toolbar.open;
-  const opener = useOpener();
+  const project = useProject();
+  const canSave = useAppStore((s) => s.file !== null && s.writable.has(s.file.path));
   useUnsavedWarning(edited.size > 0, guardUnsaved);
   const [dragging, setDragging] = useState(false);
   const [focus, setFocus] = useState<Focus>('both');
@@ -47,7 +48,7 @@ export function App() {
   const onDrop = (e: DragEvent) => {
     e.preventDefault();
     setDragging(false);
-    void opener.open(droppedFiles(e.dataTransfer));
+    void project.open(droppedFiles(e.dataTransfer));
   };
 
   return (
@@ -69,6 +70,11 @@ export function App() {
       }}
       onDrop={canDrop ? onDrop : undefined}
       onKeyDown={(e) => {
+        if (canSave && isSaveKey(e)) {
+          e.preventDefault(); // not the browser's "Save page"
+          void project.save();
+          return;
+        }
         // Undo/redo anywhere but in a text field (the YAML pane has its own keys).
         // Form fields map these keys to the store themselves (ParamForm).
         const action = isTextField(e.target) ? undefined : historyKey(e);
@@ -82,7 +88,7 @@ export function App() {
         focus={shown}
         onFocus={canSwitchFocus(areas) ? setFocus : undefined}
         compact={compact}
-        opener={opener}
+        project={project}
       />
       {areas.left && (
         <aside className="sg-panel sg-panel--left">

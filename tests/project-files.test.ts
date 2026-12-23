@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { droppedFiles } from '../src/io/drop';
+import { droppedFiles } from '../src/io/project';
 
 type Tree = { [name: string]: string | Tree };
 
@@ -31,7 +31,7 @@ const drop = (tree: Tree) =>
 
 describe('droppedFiles', () => {
   it('walks the folders, whatever the number of files, by path', async () => {
-    const files = await droppedFiles(
+    const { files } = await droppedFiles(
       drop({
         plant: { 'a.yaml': 'A', 'b.yaml': 'B', 'c.yaml': 'C', meshes: { 't.stl': 'T' } },
         'x.ppm': 'X',
@@ -50,8 +50,8 @@ describe('droppedFiles', () => {
   it('takes the plain files where a browser gives no entries', async () => {
     const file = new File(['A'], 'a.yaml');
     const data = { files: [file], items: [{ kind: 'file', webkitGetAsEntry: () => null }] };
-    expect(await droppedFiles(data as unknown as DataTransfer)).toEqual([
-      { path: 'a.yaml', blob: file },
-    ]);
+    expect(await droppedFiles(data as unknown as DataTransfer)).toEqual({
+      files: [{ path: 'a.yaml', blob: file }],
+    });
   });
 });

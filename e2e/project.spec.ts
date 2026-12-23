@@ -49,3 +49,90 @@ test('opens a folder with its button', async ({ page }) => {
   await expect(node(page, 'wedge')).toBeVisible();
   await expect(problems(page)).toHaveCount(0);
 });
+
+// ADR 0008. The browser's own private folder stands for the one a user picks: the same API,
+// without the system dialog.
+test.describe('a picked folder', () => {
+  const SCENE = '- sun: {dni: 1000}   # noon\n- entity: {name: tower}\n';
+
+  /** Write `text` to `plant/scene.yaml`, as another program would. */
+  const write = (page: Page, text: string) =>
+    page.evaluate(async (contents) => {
+      const root = await navigator.storage.getDirectory();
+      const plant = await root.getDirectoryHandle('plant', { create: true });
+      const file = await plant.getFileHandle('scene.yaml', { create: true });
+      const out = await file.createWritable();
+      await out.write(contents);
+      await out.close();
+    }, text);
+  const read = (page: Page) =>
+    page.evaluate(async () => {
+      const root = await navigator.storage.getDirectory();
+      const plant = await root.getDirectoryHandle('plant');
+      return (await (await plant.getFileHandle('scene.yaml')).getFile()).text();
+    });
+
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.assign(window, {
+        showDirectoryPicker: async () =>
+          (await navigator.storage.getDirectory()).getDirectoryHandle('plant'),
+      });
+    });
+    await page.goto('/');
+    await write(page, SCENE);
+    await page.getByRole('button', { name: 'Open folder…' }).click();
+    await expect(node(page, 'tower')).toBeVisible();
+  });
+
+  const rename = async (page: Page, from: string, to: string) => {
+    await node(page, from).click();
+    await page.getByLabel('name', { exact: true }).fill(to);
+  };
+  const save = (page: Page) => page.getByRole('button', { name: 'Save', exact: true });
+
+  test('saves the edits to the file, with the button and Ctrl+S', async ({ page }) => {
+    await expect(save(page)).toBeDisabled();
+    await rename(page, 'tower', 'mast');
+    await save(page).click();
+    await expect(save(page)).toBeDisabled();
+    expect(await read(page)).toBe(SCENE.replace('tower', 'mast'));
+
+    await rename(page, 'mast', 'pole');
+    await page.keyboard.press('ControlOrMeta+s'); // from the field
+    await expect(save(page)).toBeDisabled();
+    expect(await read(page)).toBe(SCENE.replace('tower', 'pole'));
+  });
+
+  test('asks before overwriting a file changed by another program', async ({ page }) => {
+    const theirs = SCENE.replace('1000', '800');
+    await rename(page, 'tower', 'mast');
+    await write(page, theirs);
+
+    const asked: string[] = [];
+    let accept = false;
+    page.on('dialog', (d) => {
+      asked.push(d.message());
+      void (accept ? d.accept() : d.dismiss());
+    });
+    await save(page).click();
+    await expect.poll(() => asked.length).toBe(1);
+    expect(asked[0]).toContain('scene.yaml changed on the disk');
+    expect(await read(page)).toBe(theirs);
+    await expect(save(page)).toBeEnabled();
+
+    // Reload asks too, then takes the version of the disk.
+    accept = true;
+    await page.getByRole('button', { name: 'Reload', exact: true }).click();
+    await expect(node(page, 'tower')).toBeVisible();
+    expect(asked).toHaveLength(2);
+    await expect(save(page)).toBeDisabled();
+  });
+
+  test('offers neither for an example', async ({ page }) => {
+    await page.getByRole('combobox', { name: 'Load example' }).selectOption('heliostat-field');
+    await expect(node(page, 'control_room')).toBeVisible();
+    await expect(save(page)).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Reload', exact: true })).toHaveCount(0);
+  });
+});

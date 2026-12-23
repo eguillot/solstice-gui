@@ -15,7 +15,8 @@ import {
 } from '../edit/history';
 import { diffPatch, type Patch } from '../edit/patch';
 import { mapSelection } from '../edit/selection';
-import { readTextFile } from '../io/files';
+import { readTextFile, sameBytes } from '../io/files';
+import { allowWriting, writeText } from '../io/project';
 import { buildOutline, type OutlineNode } from '../model/outline';
 import { DEFAULT_TREE_VIEW, openTo, type TreeView } from '../model/treeView';
 import { orientPivots, type PivotPoses } from '../model/pivots';
@@ -66,6 +67,18 @@ export interface OpenFile {
 export interface InputFile {
   path: string;
   blob: Blob;
+  /** Reads and writes the file on the disk, where the browser allows it (ADR 0008). */
+  handle?: FileSystemFileHandle;
+}
+
+/** Reads again the files of a folder that was opened. */
+type ReadAgain = () => Promise<InputFile[]>;
+
+/** Files opened or added at once, under `folder`. */
+interface Origin {
+  folder: string;
+  files: InputFile[];
+  read?: ReadAgain | undefined;
 }
 
 export interface AppState {
@@ -87,9 +100,14 @@ export interface AppState {
   /**
    * Open a set of files; the YAML shown is `prefer` or the first one found.
    * `runDir`, when given, is pinned (a host's project root); otherwise the
-   * run folder is the YAML's folder.
+   * run folder is the YAML's folder. `read` reads the files again, for `reload`.
    */
-  openFiles: (files: InputFile[], prefer?: string, runDir?: string) => Promise<void>;
+  openFiles: (
+    files: InputFile[],
+    prefer?: string,
+    runDir?: string,
+    read?: ReadAgain,
+  ) => Promise<void>;
   /** Switch to another YAML among the already opened files (keeps a pinned run folder). */
   switchTo: (path: string) => Promise<void>;
   /**
@@ -102,7 +120,23 @@ export interface AppState {
    * Add files next to the open YAML (paths relative to its folder), or
    * replace those of the same path: a scene opened without its STL or PPM.
    */
-  addAssets: (files: InputFile[]) => Promise<void>;
+  addAssets: (files: InputFile[], read?: ReadAgain) => Promise<void>;
+  /** Paths of the files that `save` can write (ADR 0008). */
+  writable: ReadonlySet<string>;
+  /** Whether `reload` can read files again. */
+  canReload: boolean;
+  /**
+   * Write the open file's text to the disk; it becomes the baseline.
+   * `changed`: nothing was written, because the file is no longer the one
+   * that was read or saved, unless `overwrite`. Throws when it cannot write.
+   */
+  save: (overwrite?: boolean) => Promise<'saved' | 'changed'>;
+  /**
+   * Read the opened files again: STL, PPM, other scenes, and the open one,
+   * as an edit that can be undone. `changed`: the open file differs on the
+   * disk but has unsaved edits, so it was left alone, unless `replace`.
+   */
+  reload: (replace?: boolean) => Promise<'done' | 'changed'>;
   /** Pin the run folder and re-resolve the STL paths. */
   setRunDir: (dir: string) => Promise<void>;
   /** Select a node; the tree opens down to it. */
@@ -170,6 +204,52 @@ export function createAppStore(): AppStore {
     const sessions = new Map<string, { text: string; history: History }>();
     /** Text of each file as read from disk, to tell edited files apart. */
     const originals = new Map<string, string>();
+    /** Files on the disk, by path. */
+    let handles = new Map<string, FileSystemFileHandle>();
+    let origins: Origin[] = [];
+
+    const placed = (folder: string, files: readonly InputFile[]): InputFile[] =>
+      folder ? files.map((f) => ({ ...f, path: `${folder}/${f.path}` })) : [...files];
+
+    function setHandles(files: readonly InputFile[]): void {
+      handles = new Map(files.flatMap((f) => (f.handle ? [[f.path, f.handle] as const] : [])));
+      set({ writable: new Set(handles.keys()), canReload: origins.some((o) => o.read) });
+    }
+
+    /** The file as it is now: a `File` can no longer be read once its file changed. */
+    const readNow = async (path: string, blob: Blob): Promise<Blob> =>
+      (await handles.get(path)?.getFile()) ?? blob;
+
+    /** `text` is what the file of `path` holds: the edited mark compares with it. */
+    function setBaseline(path: string, text: string): void {
+      originals.set(path, text);
+      const file = get().file;
+      const now = file?.path === path ? file.yaml.text : sessions.get(path)?.text;
+      const edited = new Set(get().edited);
+      if (now === undefined || now === text) edited.delete(path);
+      else edited.add(path);
+      set({ edited });
+    }
+
+    /** Replace the files other than the open YAML; settles once the references are read. */
+    async function replaceAssets(files: readonly InputFile[]): Promise<void> {
+      const file = get().file;
+      if (!file) return;
+      const assets = new Map(files.map((f) => [f.path, f.blob]));
+      // The open YAML stays what the editor holds, whatever `files` says.
+      const own = file.assets.get(file.path);
+      if (own) assets.set(file.path, own);
+      setHandles(files);
+      set({
+        candidates: [...assets.keys()].filter(isYaml).sort(),
+        folders: folders(assets.keys()),
+      });
+      const gen = ++generation;
+      // No `previous`: an STL may have changed under the same path.
+      const { file: next, pending } = derive(file.path, file.yaml.text, assets, file.runDir);
+      set({ file: next });
+      await load(gen, assets, pending);
+    }
 
     /**
      * Derive the open file from its text: parse, model, outline, STL
@@ -242,7 +322,7 @@ export function createAppStore(): AppStore {
         try {
           const blob = assets.get(key);
           if (!blob) throw new Error(`${key} is no longer available`);
-          const data = await blob.arrayBuffer();
+          const data = await (await readNow(key, blob)).arrayBuffer();
           entry =
             kind === 'stl'
               ? { status: 'ok', key, ...parseStl(data) }
@@ -259,8 +339,8 @@ export function createAppStore(): AppStore {
       const blob = assets.get(path);
       if (!blob) return;
       const session = sessions.get(path);
-      const text = session?.text ?? (await readTextFile(blob));
-      if (!originals.has(path)) originals.set(path, text);
+      const text = session?.text ?? (await readTextFile(await readNow(path, blob)));
+      if (!session) originals.set(path, text);
       const gen = ++generation;
       const { file, pending } = derive(path, text, assets, runDir);
       set((s) => ({
@@ -324,8 +404,12 @@ export function createAppStore(): AppStore {
       history: EMPTY_HISTORY,
       editCount: 0,
       edited: new Set(),
-      openFiles: async (files, prefer, runDir) => {
+      writable: new Set(),
+      canReload: false,
+      openFiles: async (files, prefer, runDir, read) => {
         const assets = new Map(files.map((f) => [f.path, f.blob]));
+        origins = [{ folder: '', files, read }];
+        setHandles(files);
         sessions.clear();
         originals.clear();
         set({ edited: new Set() });
@@ -341,29 +425,67 @@ export function createAppStore(): AppStore {
         await show(path, file.assets, get().runDirPinned ? file.runDir : defaultRunDir(path));
       },
       setAssets: async (files) => {
-        const file = get().file;
-        if (!file) return;
-        const assets = new Map(files.map((f) => [f.path, f.blob]));
-        // The open YAML stays what the editor holds, whatever `files` says.
-        const own = file.assets.get(file.path);
-        if (own) assets.set(file.path, own);
-        set({
-          candidates: [...assets.keys()].filter(isYaml).sort(),
-          folders: folders(assets.keys()),
-        });
-        const gen = ++generation;
-        // No `previous`: an STL may have changed under the same path.
-        const { file: next, pending } = derive(file.path, file.yaml.text, assets, file.runDir);
-        set({ file: next });
-        await load(gen, assets, pending);
+        origins = [{ folder: '', files }];
+        await replaceAssets(files);
       },
-      addAssets: async (files) => {
+      addAssets: async (files, read) => {
         const file = get().file;
         if (!file) return;
-        const folder = dirname(file.path);
-        const added = files.map((f) => ({ ...f, path: folder ? `${folder}/${f.path}` : f.path }));
-        const kept = [...file.assets].map(([path, blob]) => ({ path, blob }));
-        await get().setAssets([...kept, ...added]);
+        origins = [...origins, { folder: dirname(file.path), files, read }];
+        await replaceAssets(origins.flatMap((o) => placed(o.folder, o.files)));
+      },
+      save: async (overwrite = false) => {
+        const file = get().file;
+        const handle = file && handles.get(file.path);
+        if (!file || !handle) throw new Error('the file was not opened from a folder');
+        const { path } = file;
+        const { text } = file.yaml;
+        await allowWriting(handle);
+        if (!overwrite) {
+          const disk = await handle.getFile();
+          const read = originals.get(path) ?? '';
+          const same = await sameBytes(disk, read);
+          // Same text, other bytes: not UTF-8, so writing it would change more than the edits.
+          if (!same && (await readTextFile(disk)) === read)
+            throw new Error(
+              'it is not valid UTF-8; convert it first, or its text would be damaged',
+            );
+          if (!same) return 'changed';
+        }
+        await writeText(handle, text);
+        // Another project may have been opened meanwhile.
+        if (handles.get(path) === handle) setBaseline(path, text);
+        return 'saved';
+      },
+      reload: async (replace = false) => {
+        const given = origins;
+        const read = await Promise.all(
+          given.map(async (o) => ({ ...o, files: o.read ? await o.read() : o.files })),
+        );
+        const files = read.flatMap((o) => placed(o.folder, o.files));
+        const texts = new Map<string, string>();
+        for (const f of files)
+          if (originals.has(f.path)) texts.set(f.path, await readTextFile(f.blob));
+        const file = get().file;
+        if (origins !== given || !file) return 'done'; // other files were opened meanwhile
+        origins = read;
+        // Other scenes seen before: read again when shown, unless they are edited.
+        for (const [path, text] of texts) {
+          if (path === file.path || text === originals.get(path) || get().edited.has(path))
+            continue;
+          sessions.delete(path);
+          originals.delete(path);
+        }
+        const loaded = replaceAssets(files);
+        const disk = texts.get(file.path);
+        const changed = disk !== undefined && disk !== originals.get(file.path);
+        const conflict = changed && get().edited.has(file.path) && !replace;
+        if (changed && !conflict) {
+          get().replaceText(disk, { label: 'Reload from the disk' });
+          setBaseline(file.path, disk);
+        }
+        await loaded;
+        return conflict ? 'changed' : 'done';
       },
       setRunDir: async (dir) => {
         const file = get().file;
@@ -393,12 +515,7 @@ export function createAppStore(): AppStore {
       markSaved: () => {
         const file = get().file;
         if (!file) return;
-        originals.set(file.path, file.yaml.text);
-        if (get().edited.has(file.path)) {
-          const edited = new Set(get().edited);
-          edited.delete(file.path);
-          set({ edited });
-        }
+        setBaseline(file.path, file.yaml.text);
       },
       undo: () => {
         const file = get().file;

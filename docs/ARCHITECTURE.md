@@ -55,7 +55,7 @@ anchored text, then patch the copy).
 
 | Folder | Responsibility | Depends on |
 |---|---|---|
-| `src/io/` | Open file(s)/folder (picker, `webkitdirectory`, drag & drop, folders included: `drop.ts`); resolve relative STL/PPM paths against a run folder standing for Solstice's CWD | — |
+| `src/io/` | Open file(s)/folder (picker, drag & drop, folders included), write a scene back and read the folder again where the browser allows it (`project.ts`, ADR 0008); resolve relative STL/PPM paths against a run folder standing for Solstice's CWD | — |
 | `src/yaml/` | Parse (YAML 1.1), node lookup by path/offset, alias index, numbers read from scalar text as Solstice does (`numbers.ts`), export | `yaml` |
 | `src/model/` | Read-only views over the Document: `outline.ts` (tree of every item, with source ranges and alias info), `locate.ts` (outline id → Document node, aliases and shared anchors on the way) and `scene.ts` (instantiated entities with local transforms and validated shape params, anchors and pivots, anchor targets resolved). Both use the same ids. `pivots.ts` orients the pivots of a scene for a sun direction. `treeView.ts`: which nodes the tree shows open, and its groups by kind | `yaml/`, `schema/`, `geometry/transform`, `geometry/pivot`, `geometry/sun` |
 | `src/schema/` | Declarative parameter definitions (type, bounds, default, unit, help text, spec anchor) → validation + generated forms (`shapes.ts`, `transform.ts`, `sun.ts`, `material.ts`, `medium.ts`; `forms.ts`: sections per selected node, with the names a field may not take (siblings), the pivot targets naming it, an optional key the section stands for (`normal_map`) and a shape's polyclip list; `fields.ts`: typed-text checks; `steps.ts`: stepping a number; `spectrumTable.ts`: pasted/imported tables → rows, row checks, nm → µm, TSV) | `model/` |
@@ -110,7 +110,8 @@ so a *run folder* chosen in the toolbar ("Run from") stands for it; it
 defaults to the YAML file's folder. No file-name fallback. STL files are
 meshed; PPM normal maps are only checked, as Solstice reads them
 (`geometry/ppm.ts`), not drawn. Files opened without a YAML are added next to
-the open scene (`addAssets`).
+the open scene (`addAssets`). In Chrome and Edge, a folder picked or dropped
+can be saved to and read again (`save`, `reload`; ADR 0008).
 
 ## Selection
 

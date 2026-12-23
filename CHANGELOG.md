@@ -74,6 +74,9 @@ release (`scripts/release-notes.sh`, skill `release`).
   choose an STL or a normal map among the opened files. Normal maps are now
   checked as Solstice reads them (missing file, unreadable PPM, CRLF, 16-bit
   binary byte order).
+- Save the open scene to its file (button or Ctrl+S) and read the folder
+  again (_Reload_), in Chrome and Edge, for a folder picked or dropped. The
+  app asks before overwriting a file that another program changed.
 - Large scenes: the 3D view draws only when something changes, identical
   objects share one mesh, and an edit no longer moves a camera the user has
   placed.
