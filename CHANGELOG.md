@@ -7,6 +7,16 @@ release (`scripts/release-notes.sh`, skill `release`).
 
 ## [Unreleased]
 
+## [0.4.0] — 2026-12-23
+
+The host page can show an error of a Solstice run on the item it is about, and
+files with Windows line ends are edited at the right place.
+
+**Host pages**: nothing to change. To show the errors of a run, call
+`setDiagnostics(errors)` after it, only if the text is still the one Solstice
+ran on; a click on a message then selects its item. `selectAt` is there for a
+page with a list of its own.
+
 ### Added
 
 - `selectAt(line, column)` on the editor's handle: selects the node at the
@@ -229,7 +239,8 @@ First release of the library build for host pages, such as solstice-web
   architecture, ADRs, open questions, roadmap, embedding guide, agent guide
   and skills.
 
-[Unreleased]: https://github.com/eguillot/solstice-gui/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/eguillot/solstice-gui/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/eguillot/solstice-gui/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/eguillot/solstice-gui/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/eguillot/solstice-gui/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/eguillot/solstice-gui/releases/tag/v0.1.0
