@@ -25,16 +25,21 @@ declare global {
 
 const join = (folder: string, name: string) => (folder ? `${folder}/${name}` : name);
 
+/** Stands for a file that cannot be read: reported if the scene uses it, else ignored. */
+const unreadable = (error: unknown): Blob =>
+  Object.assign(new Blob([]), { arrayBuffer: () => Promise.reject(error as Error) });
+
 /** Every file under `handle`, by path, with the handle that writes it. */
 async function readHandle(handle: FileSystemHandle, folder = ''): Promise<InputFile[]> {
   const path = join(folder, handle.name);
   if (handle.kind === 'file') {
     const file = handle as FileSystemFileHandle;
-    return [{ path, blob: await file.getFile(), handle: file }];
+    return [{ path, blob: await file.getFile().catch(unreadable), handle: file }];
   }
   const inside: Promise<InputFile[]>[] = [];
   for await (const child of (handle as FileSystemDirectoryHandle).values())
-    inside.push(readHandle(child, path));
+    // A folder that cannot be listed counts as empty; the one opened is an error.
+    inside.push(readHandle(child, path).catch(() => []));
   return (await Promise.all(inside)).flat();
 }
 
@@ -46,13 +51,18 @@ async function fromHandles(handles: readonly FileSystemHandle[]): Promise<FileSo
 /** Whether `pickFolder` works here: Chrome and Edge, on a page served over HTTPS or locally. */
 export const canPickFolder = (): boolean => typeof window.showDirectoryPicker === 'function';
 
-/** Ask for a folder that can be written later; null when the user gives up. */
-export async function pickFolder(): Promise<FileSource | null> {
+/**
+ * Ask for a folder that can be written later; null when the user gives up.
+ * In a page embedded from another site the browser refuses: `fallback` runs.
+ */
+export async function pickFolder(fallback: () => void): Promise<FileSource | null> {
   try {
     const folder = await window.showDirectoryPicker?.({ mode: 'read' });
     return folder ? await fromHandles([folder]) : null;
   } catch (e) {
-    if (e instanceof DOMException && e.name === 'AbortError') return null;
+    const name = e instanceof DOMException ? e.name : '';
+    if (name === 'SecurityError') fallback();
+    if (name === 'SecurityError' || name === 'AbortError') return null;
     throw e;
   }
 }
@@ -78,7 +88,7 @@ async function walk(entry: FileSystemEntry, folder: string, out: InputFile[]): P
   if (entry.isDirectory) {
     for (const child of await childrenOf(entry as FileSystemDirectoryEntry))
       await walk(child, path, out);
-  } else out.push({ path, blob: await fileOf(entry as FileSystemFileEntry) });
+  } else out.push({ path, blob: await fileOf(entry as FileSystemFileEntry).catch(unreadable) });
 }
 
 /**

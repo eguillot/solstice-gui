@@ -114,8 +114,9 @@ export function Toolbar({ focus, onFocus, compact, project }: ToolbarProps) {
             type="button"
             onClick={() => {
               // Chrome and Edge: a folder that can be saved to and read again (ADR 0008).
-              if (canPickFolder()) void project.open(pickFolder());
-              else folderRef.current?.click();
+              const ask = () => folderRef.current?.click();
+              if (canPickFolder()) void project.open(pickFolder(ask));
+              else ask();
             }}
             title="Open a project folder: the YAML scenes, and the STL and PPM files they refer to"
           >

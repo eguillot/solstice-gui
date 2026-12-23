@@ -97,6 +97,18 @@ describe('save', () => {
     edit((text() ?? '').replace('dni: 1', 'dni: 2'));
     await expect(state().save()).rejects.toThrow('not valid UTF-8');
     expect(disk.get('p/a.yaml')).toBe(latin1);
+    // Changed by another program, still not UTF-8: refused too, even to overwrite (review #79).
+    const theirs = Uint8Array.from([...latin1, 0x23, 0x0a]);
+    disk.set('p/a.yaml', theirs);
+    await expect(state().save()).rejects.toThrow('not valid UTF-8');
+    await expect(state().save(true)).rejects.toThrow('not valid UTF-8');
+    expect(disk.get('p/a.yaml')).toBe(theirs);
+    // Converted by another program, then reloaded: it can be saved again.
+    put('p/a.yaml', '# caf\u00e9\n- sun: {dni: 1}\n');
+    expect(await state().reload(true)).toBe('done');
+    edit((text() ?? '').replace('dni: 1', 'dni: 2'));
+    expect(await state().save()).toBe('saved');
+    expect(onDisk('p/a.yaml')).toBe('# caf\u00e9\n- sun: {dni: 2}\n');
   });
 
   it('keeps the edits typed while it writes marked as unsaved', async () => {
@@ -195,5 +207,43 @@ describe('reload', () => {
     await reloading;
     expect(state().file?.path).toBe('x.yaml');
     expect(state().candidates).toEqual(['x.yaml']);
+  });
+
+  // Review #79: the edits could no longer be reached.
+  it('keeps another scene with unsaved edits when its file is gone', async () => {
+    put('p/b.yaml', '# b\n');
+    await open();
+    await state().switchTo('p/b.yaml');
+    edit('# my b\n');
+    await state().switchTo('p/a.yaml');
+    disk.delete('p/b.yaml');
+    await state().reload();
+    expect(state().candidates).toEqual(['p/a.yaml', 'p/b.yaml']);
+    await state().switchTo('p/b.yaml');
+    expect(text()).toBe('# my b\n');
+    expect(state().writable.has('p/b.yaml')).toBe(false);
+  });
+
+  it('does not count as a load, unlike opening or switching', async () => {
+    const before = state().loadCount;
+    await state().reload();
+    await state().addAssets([{ path: 't.stl', blob: new Blob([facet]) }]);
+    edit(EDITED);
+    expect(state().loadCount).toBe(before);
+    await open();
+    expect(state().loadCount).toBe(before + 1);
+  });
+
+  it('reads a refused file again on a reload, not on each edit', async () => {
+    put('p/a.yaml', STL);
+    put('p/t.stl', 'vertex x\n');
+    await open();
+    const refused = state().file?.stl.get('t.stl');
+    expect(refused?.status).toBe('error');
+    edit(STL + '# more\n');
+    expect(state().file?.stl.get('t.stl')).toBe(refused);
+    put('p/t.stl', facet);
+    await state().reload();
+    expect(state().file?.stl.get('t.stl')?.status).toBe('ok');
   });
 });

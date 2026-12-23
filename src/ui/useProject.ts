@@ -1,8 +1,9 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { useEditorOptions } from '../app/options';
 import { isYaml } from '../app/store';
 import { useAppStoreApi } from '../app/storeContext';
 import type { FileSource } from '../io/project';
+import { isSaveKey } from './keys';
 import { confirmDiscard } from './unsaved';
 
 export interface Project {
@@ -78,4 +79,27 @@ export function useProject(): Project {
         return undefined;
       }),
   };
+}
+
+/**
+ * Mod+S saves the open scene when it has unsaved edits, from anywhere in the
+ * editor, or from the page itself: a control that goes away leaves it the focus.
+ */
+export function useSaveKey(editor: RefObject<HTMLElement | null>, save: () => Promise<void>): void {
+  const store = useAppStoreApi();
+  const latest = useRef(save);
+  useEffect(() => {
+    latest.current = save;
+  });
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const { file, writable, edited } = store.getState();
+      if (!file || !writable.has(file.path) || !isSaveKey(e)) return;
+      if (e.target !== document.body && !editor.current?.contains(e.target as Node)) return;
+      e.preventDefault(); // not the browser's "Save page"
+      if (edited.has(file.path)) void latest.current();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [store, editor]);
 }

@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { droppedFiles } from '../src/io/project';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { droppedFiles, pickFolder } from '../src/io/project';
 
 type Tree = { [name: string]: string | Tree };
 
@@ -53,5 +53,55 @@ describe('droppedFiles', () => {
     expect(await droppedFiles(data as unknown as DataTransfer)).toEqual({
       files: [{ path: 'a.yaml', blob: file }],
     });
+  });
+});
+
+describe('pickFolder', () => {
+  const pick = (showDirectoryPicker: () => Promise<unknown>) =>
+    vi.stubGlobal('window', { showDirectoryPicker });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+  const fails = (name: string) => () => Promise.reject(new DOMException('no', name));
+
+  it('gives nothing when the user gives up', async () => {
+    const fallback = vi.fn();
+    pick(fails('AbortError'));
+    expect(await pickFolder(fallback)).toBeNull();
+    expect(fallback).not.toHaveBeenCalled();
+  });
+
+  // Review #79: a page embedded from another site.
+  it('falls back where the browser refuses the dialog', async () => {
+    const fallback = vi.fn();
+    pick(fails('SecurityError'));
+    expect(await pickFolder(fallback)).toBeNull();
+    expect(fallback).toHaveBeenCalledTimes(1);
+  });
+
+  // Review #79: one bad file made the whole opening fail.
+  it('opens a folder with a file and a folder that cannot be read', async () => {
+    const dir = (name: string, children: unknown[], error?: Error) => ({
+      kind: 'directory',
+      name,
+      async *values() {
+        await Promise.resolve();
+        if (error) throw error;
+        yield* children;
+      },
+    });
+    const good = {
+      kind: 'file',
+      name: 'a.yaml',
+      getFile: () => Promise.resolve(new File(['A'], 'a.yaml')),
+    };
+    const bad = { kind: 'file', name: 'b.stl', getFile: () => Promise.reject(new Error('locked')) };
+    pick(() => Promise.resolve(dir('p', [good, bad, dir('private', [], new Error('denied'))])));
+    const source = await pickFolder(vi.fn());
+    expect(source?.files.map((f) => f.path)).toEqual(['p/a.yaml', 'p/b.stl']);
+    await expect(source?.files[1]?.blob.arrayBuffer()).rejects.toThrow('locked');
+
+    pick(() => Promise.resolve(dir('p', [], new Error('gone'))));
+    await expect(pickFolder(vi.fn())).rejects.toThrow('gone');
   });
 });

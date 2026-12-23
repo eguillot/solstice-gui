@@ -19,11 +19,13 @@ localhost. Firefox and Safari offer nothing equivalent.
   round trip of ADR 0002 holds on the disk. STL and PPM files are never
   written.
 - **Nothing is overwritten unseen.** Save first compares the file with what
-  was read or saved last; if another program changed it, it asks. A file that
-  is not valid UTF-8 is refused, since writing it would change other bytes.
+  was read or saved last; if another program changed it, it asks. A scene
+  read from a file that is not valid UTF-8 is never written, even to
+  overwrite: that would change other bytes.
 - **Reload reads the folder again** on request, not in the background. The
   scene's new text is an edit like any other, so Undo brings the old one back
-  (ADR 0007). It asks before replacing unsaved edits.
+  (ADR 0007). It asks before replacing unsaved edits, and keeps
+  a scene that has some when its file is gone. The camera stays.
 - Where Save is offered, Export no longer counts as a save: the file on the
   disk is still the old one.
 
@@ -33,5 +35,7 @@ localhost. Firefox and Safari offer nothing equivalent.
 - An embedding host is not concerned: it owns the files (ADR 0006), and
   handles only come from the editor's own open buttons.
 - "Open files…" gives no handle, so no Save; dropping the same files does.
+- In a page embedded from another site, the browser refuses the dialog:
+  "Open folder…" then works as in the other browsers, without Save.
 - Between the comparison and the write, another program could still change
   the file; the API has no lock against other programs.

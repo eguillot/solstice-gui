@@ -1,5 +1,6 @@
 import { resolve } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
+import { change, countDraws, settled, viewOf } from './view';
 
 const PROJECT = resolve('tests/fixtures/project');
 const problems = (page: Page) => page.locator('.sg-diag--error, .sg-diag--warning');
@@ -129,10 +130,62 @@ test.describe('a picked folder', () => {
     await expect(save(page)).toBeDisabled();
   });
 
+  // Review #79: the browser got the key, and nothing was saved.
+  test('saves with Ctrl+S after a click in the 3D view', async ({ page }) => {
+    await rename(page, 'tower', 'mast');
+    await page.locator('canvas').click({ position: { x: 20, y: 300 } });
+    await page.keyboard.press('ControlOrMeta+s');
+    await expect(save(page)).toBeDisabled();
+    expect(await read(page)).toBe(SCENE.replace('tower', 'mast'));
+    // Undo as well, from there.
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(node(page, 'tower')).toBeVisible();
+  });
+
   test('offers neither for an example', async ({ page }) => {
     await page.getByRole('combobox', { name: 'Load example' }).selectOption('heliostat-field');
     await expect(node(page, 'control_room')).toBeVisible();
     await expect(save(page)).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Reload', exact: true })).toHaveCount(0);
   });
+});
+
+// Review #79: regenerating an STL and reloading is when one wants to keep the view.
+test('keeps the camera when the folder is read again', async ({ page }) => {
+  const draws = await countDraws(page);
+  await page.addInitScript(() => {
+    Object.assign(window, {
+      showDirectoryPicker: async () =>
+        (await navigator.storage.getDirectory()).getDirectoryHandle('plant'),
+    });
+  });
+  await page.goto('/');
+  await page.evaluate(async () => {
+    const root = await navigator.storage.getDirectory();
+    const plant = await root.getDirectoryHandle('plant', { create: true });
+    const put = async (name: string, text: string) => {
+      const out = await (await plant.getFileHandle(name, { create: true })).createWritable();
+      await out.write(text);
+      await out.close();
+    };
+    const facet = 'facet\nvertex 0 0 0\nvertex 4 0 0\nvertex 0 4 0\nendfacet\n';
+    await put('t.stl', `solid t\n${facet}endsolid t\n`);
+    await put(
+      'scene.yaml',
+      '- sun: {dni: 1}\n- entity: {name: tower, primary: 0, geometry: ' +
+        '[{stl: {path: t.stl}, material: {matte: {reflectivity: 1}}}]}\n',
+    );
+  });
+  await page.getByRole('button', { name: 'Open folder…' }).click();
+  await expect(node(page, 'tower')).toBeVisible();
+  await settled(page, draws);
+  await page.locator('canvas').hover();
+  for (let i = 0; i < 4; i++) await page.mouse.wheel(0, -240);
+  await settled(page, draws);
+  const zoomed = await viewOf(page);
+  const before = await draws();
+  await page.getByRole('button', { name: 'Reload', exact: true }).click();
+  await expect.poll(draws).toBeGreaterThan(before);
+  await settled(page, draws);
+  expect(change(zoomed, await viewOf(page))).toBeLessThan(10);
 });

@@ -29,7 +29,7 @@ export type AssetEntry<T> =
   | { status: 'loading' }
   | ({ status: 'ok'; key: string } & T)
   | { status: 'missing'; absolute: boolean; sameName: string[] }
-  | { status: 'error'; message: string };
+  | { status: 'error'; key: string; message: string };
 export type StlEntry = AssetEntry<{ mesh: Mesh; binary: boolean }>;
 /** A normal map: checked as Solstice reads it, not drawn. */
 export type ImageEntry = AssetEntry<{ warnings: readonly string[] }>;
@@ -162,6 +162,8 @@ export interface AppState {
    * an observer (mount's onChange) tells a change of the text from a load.
    */
   editCount: number;
+  /** Bumped when a file is shown, never by an edit or by files read again: the 3D view frames it. */
+  loadCount: number;
   /**
    * Paths of the opened files whose text differs from the file read (unsaved
    * edits). Opening other files discards them: the UI asks first.
@@ -207,6 +209,8 @@ export function createAppStore(): AppStore {
     /** Files on the disk, by path. */
     let handles = new Map<string, FileSystemFileHandle>();
     let origins: Origin[] = [];
+    /** Scenes read from bytes that are not UTF-8: writing their text would change other bytes. */
+    const notUtf8 = new Set<string>();
 
     const placed = (folder: string, files: readonly InputFile[]): InputFile[] =>
       folder ? files.map((f) => ({ ...f, path: `${folder}/${f.path}` })) : [...files];
@@ -219,6 +223,14 @@ export function createAppStore(): AppStore {
     /** The file as it is now: a `File` can no longer be read once its file changed. */
     const readNow = async (path: string, blob: Blob): Promise<Blob> =>
       (await handles.get(path)?.getFile()) ?? blob;
+
+    /** Text of a scene as the disk has it, noting whether `save` can write it back. */
+    async function readScene(path: string, blob: Blob): Promise<string> {
+      const text = await readTextFile(blob);
+      if (await sameBytes(blob, text)) notUtf8.delete(path);
+      else notUtf8.add(path);
+      return text;
+    }
 
     /** `text` is what the file of `path` holds: the edited mark compares with it. */
     function setBaseline(path: string, text: string): void {
@@ -236,9 +248,12 @@ export function createAppStore(): AppStore {
       const file = get().file;
       if (!file) return;
       const assets = new Map(files.map((f) => [f.path, f.blob]));
-      // The open YAML stays what the editor holds, whatever `files` says.
-      const own = file.assets.get(file.path);
-      if (own) assets.set(file.path, own);
+      // The open YAML, and the scenes with unsaved edits, stay what the editor
+      // holds, whatever `files` says, even gone from the disk.
+      for (const path of [file.path, ...get().edited]) {
+        const own = file.assets.get(path);
+        if (own) assets.set(path, own);
+      }
       setHandles(files);
       set({
         candidates: [...assets.keys()].filter(isYaml).sort(),
@@ -277,7 +292,8 @@ export function createAppStore(): AppStore {
           const r = resolveAsset(assets, runDir, ref);
           if ('key' in r) {
             const before = known?.get(ref);
-            if (before?.status === 'ok' && before.key === r.key) out.set(ref, before);
+            const read = before?.status === 'ok' || before?.status === 'error';
+            if (read && before.key === r.key) out.set(ref, before);
             else if (before?.status === 'loading')
               out.set(ref, before); // already on its way
             else {
@@ -328,7 +344,7 @@ export function createAppStore(): AppStore {
               ? { status: 'ok', key, ...parseStl(data) }
               : { status: 'ok', key, warnings: readPpm(data).warnings };
         } catch (e) {
-          entry = { status: 'error', message: e instanceof Error ? e.message : String(e) };
+          entry = { status: 'error', key, message: e instanceof Error ? e.message : String(e) };
         }
         if (!put(kind, ref, entry)) return; // another file was opened meanwhile
       }
@@ -339,12 +355,13 @@ export function createAppStore(): AppStore {
       const blob = assets.get(path);
       if (!blob) return;
       const session = sessions.get(path);
-      const text = session?.text ?? (await readTextFile(await readNow(path, blob)));
+      const text = session?.text ?? (await readScene(path, await readNow(path, blob)));
       if (!session) originals.set(path, text);
       const gen = ++generation;
       const { file, pending } = derive(path, text, assets, runDir);
       set((s) => ({
         file,
+        loadCount: s.loadCount + 1,
         selection: null,
         history: session?.history ?? EMPTY_HISTORY,
         tree: { ...DEFAULT_TREE_VIEW, grouped: s.tree.grouped },
@@ -403,6 +420,7 @@ export function createAppStore(): AppStore {
       revealTick: 0,
       history: EMPTY_HISTORY,
       editCount: 0,
+      loadCount: 0,
       edited: new Set(),
       writable: new Set(),
       canReload: false,
@@ -412,6 +430,7 @@ export function createAppStore(): AppStore {
         setHandles(files);
         sessions.clear();
         originals.clear();
+        notUtf8.clear();
         set({ edited: new Set() });
         const candidates = [...assets.keys()].filter(isYaml).sort();
         const path = prefer && assets.has(prefer) ? prefer : candidates[0];
@@ -440,17 +459,13 @@ export function createAppStore(): AppStore {
         if (!file || !handle) throw new Error('the file was not opened from a folder');
         const { path } = file;
         const { text } = file.yaml;
+        // Before anything else, and even to overwrite.
+        if (notUtf8.has(path))
+          throw new Error('it is not valid UTF-8; convert it first, or its text would be damaged');
         await allowWriting(handle);
         if (!overwrite) {
-          const disk = await handle.getFile();
-          const read = originals.get(path) ?? '';
-          const same = await sameBytes(disk, read);
-          // Same text, other bytes: not UTF-8, so writing it would change more than the edits.
-          if (!same && (await readTextFile(disk)) === read)
-            throw new Error(
-              'it is not valid UTF-8; convert it first, or its text would be damaged',
-            );
-          if (!same) return 'changed';
+          if (!(await sameBytes(await handle.getFile(), originals.get(path) ?? '')))
+            return 'changed';
         }
         await writeText(handle, text);
         // Another project may have been opened meanwhile.
@@ -463,27 +478,36 @@ export function createAppStore(): AppStore {
           given.map(async (o) => ({ ...o, files: o.read ? await o.read() : o.files })),
         );
         const files = read.flatMap((o) => placed(o.folder, o.files));
-        const texts = new Map<string, string>();
-        for (const f of files)
-          if (originals.has(f.path)) texts.set(f.path, await readTextFile(f.blob));
+        const opened = get().file?.path;
+        const texts = new Map<string, { text: string; blob: Blob }>();
+        for (const f of files) {
+          if (!originals.has(f.path)) continue;
+          try {
+            texts.set(f.path, { text: await readTextFile(f.blob), blob: f.blob });
+          } catch (e) {
+            if (f.path === opened) throw e; // another scene: read again when it is shown
+          }
+        }
         const file = get().file;
         if (origins !== given || !file) return 'done'; // other files were opened meanwhile
         origins = read;
         // Other scenes seen before: read again when shown, unless they are edited.
-        for (const [path, text] of texts) {
+        for (const [path, { text }] of texts) {
           if (path === file.path || text === originals.get(path) || get().edited.has(path))
             continue;
           sessions.delete(path);
           originals.delete(path);
         }
         const loaded = replaceAssets(files);
-        const disk = texts.get(file.path);
+        const own = texts.get(file.path);
+        const disk = own?.text;
         const changed = disk !== undefined && disk !== originals.get(file.path);
         const conflict = changed && get().edited.has(file.path) && !replace;
         if (changed && !conflict) {
           get().replaceText(disk, { label: 'Reload from the disk' });
           setBaseline(file.path, disk);
         }
+        if (own && !conflict) await readScene(file.path, own.blob);
         await loaded;
         return conflict ? 'changed' : 'done';
       },

@@ -6,9 +6,9 @@ import { canSwitchFocus, effectiveFocus, gridTemplate, useLayoutSize, type Focus
 import { OutlineTree } from './OutlineTree';
 import { PropertiesPanel } from './PropertiesPanel';
 import { isTextField, useUnsavedWarning } from './unsaved';
-import { useProject } from './useProject';
+import { useProject, useSaveKey } from './useProject';
 import { droppedFiles } from '../io/project';
-import { historyKey, isSaveKey } from './keys';
+import { historyKey } from './keys';
 import { Toolbar } from './Toolbar';
 
 const TABS: { value: RightTab; label: string }[] = [
@@ -35,12 +35,12 @@ export function App() {
   const areas = { left: panes.tree, view: panes.view3d, right: tabs.length > 0 };
   const shownTab = tabs.some((t) => t.value === tab) ? tab : tabs[0]?.value;
   const canDrop = toolbar.open;
+  const ref = useRef<HTMLDivElement>(null);
   const project = useProject();
-  const canSave = useAppStore((s) => s.file !== null && s.writable.has(s.file.path));
+  useSaveKey(ref, project.save);
   useUnsavedWarning(edited.size > 0, guardUnsaved);
   const [dragging, setDragging] = useState(false);
   const [focus, setFocus] = useState<Focus>('both');
-  const ref = useRef<HTMLDivElement>(null);
   const size = useLayoutSize(ref);
   const shown = effectiveFocus(focus, size, areas);
   const compact = size === 'compact';
@@ -54,6 +54,8 @@ export function App() {
   return (
     <div
       ref={ref}
+      // A click in the 3D view gives the app the focus, hence its keys (undo, redo).
+      tabIndex={-1}
       className={`solstice-gui sg-app sg-app--${size} sg-app--focus-${shown}${dragging ? ' sg-app--dragging' : ''}`}
       style={{ gridTemplate: gridTemplate(size, shown, areas) }}
       // Dropping files opens them: only where the host lets the editor open files.
@@ -70,11 +72,6 @@ export function App() {
       }}
       onDrop={canDrop ? onDrop : undefined}
       onKeyDown={(e) => {
-        if (canSave && isSaveKey(e)) {
-          e.preventDefault(); // not the browser's "Save page"
-          void project.save();
-          return;
-        }
         // Undo/redo anywhere but in a text field (the YAML pane has its own keys).
         // Form fields map these keys to the store themselves (ParamForm).
         const action = isTextField(e.target) ? undefined : historyKey(e);
