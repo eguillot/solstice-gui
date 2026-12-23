@@ -151,7 +151,7 @@ bytes from the same `dist/lib`, with sorted names and fixed owners and dates.
 A host fetches a pinned version and checks it, with no npm registry involved:
 
 ```sh
-v=0.1.0
+v=0.2.0
 base=https://github.com/eguillot/solstice-gui/releases/download/v$v
 curl -fsSLO "$base/solstice-gui-$v.tar.gz" -O "$base/solstice-gui-$v.tar.gz.sha256"
 sha256sum -c "solstice-gui-$v.tar.gz.sha256"

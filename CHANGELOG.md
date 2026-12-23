@@ -7,6 +7,17 @@ release (`scripts/release-notes.sh`, skill `release`).
 
 ## [Unreleased]
 
+## [0.2.0] — 2026-12-23
+
+Forms now also cover pivots, clips, normal maps, names and anchors; entities
+and shared items can be added, duplicated and deleted; and pivots turn for
+the sun.
+
+**Host pages** have nothing to change from 0.1.0. New and optional: the sun
+direction (`sun`, `setSun`, `getSun`, `onSunChange`). Two behaviours differ:
+`onSelect` gives a node without a `name` its anchor instead of its kind, and
+`setAssets` no longer moves the camera.
+
 ### Added
 
 - `CHANGELOG.md`: each pull request adds its notable changes under
@@ -76,7 +87,8 @@ release (`scripts/release-notes.sh`, skill `release`).
   binary byte order).
 - Save the open scene to its file (button or Ctrl+S) and read the folder
   again (_Reload_), in Chrome and Edge, for a folder picked or dropped. The
-  app asks before overwriting a file that another program changed.
+  app asks before overwriting a file that another program changed. Where
+  there is no file to write, _Save_ is disabled and its tooltip says why.
 - Large scenes: the 3D view draws only when something changes, identical
   objects share one mesh, and an edit no longer moves a camera the user has
   placed.
@@ -162,5 +174,6 @@ First release of the library build for host pages, such as solstice-web
   architecture, ADRs, open questions, roadmap, embedding guide, agent guide
   and skills.
 
-[Unreleased]: https://github.com/eguillot/solstice-gui/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/eguillot/solstice-gui/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/eguillot/solstice-gui/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/eguillot/solstice-gui/releases/tag/v0.1.0

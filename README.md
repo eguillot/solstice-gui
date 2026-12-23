@@ -42,8 +42,8 @@ editor is meant to join.
 - Sun direction (azimuth and elevation, as `solstice -D` takes them): pivots
   turn as Solstice turns them, with the sunlight, normal, reflected ray and
   target of each one.
-- Diagnostics on the whole file, from the Solstice format, each with its line
-  and a link to the rule. Normal maps (PPM) are checked, not drawn.
+- Diagnostics on the whole file, each with its line, and a link to the rule of
+  the Solstice format it breaks. Normal maps (PPM) are checked, not drawn.
 
 **Edit**
 
@@ -54,7 +54,7 @@ editor is meant to join.
   media and spectra; rename an anchor with all its aliases.
 - A YAML editor in step with the tree, the forms and the 3D view, and one
   undo/redo history for all of them.
-- Text shared through an alias is changed only once you choose: _Edit all
+- Text reached through an alias is changed only once you choose: _Edit all
   usages_ or _Copy here_.
 
 It also works on phones and tablets (not yet checked on a real iPhone or
