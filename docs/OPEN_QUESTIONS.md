@@ -60,6 +60,21 @@ diverges where noted in [format: divergences](solstice-format.md#divergences-bet
   `register_paths` triangulates each Clipper output path separately: a hole
   path is triangulated as a filled polygon, so the area is covered twice.
   Fix: triangulate an outer path with its holes (Clipper `PolyTree`).
+- **Surface lost when a clipped piece touches its own side**: when a contour
+  has several vertices on a side of a grid triangle, Clipper can return a
+  piece whose outline passes there and touches that side again.
+  `polygon_triangulate` (`polygon` `43c254b`, `polygon.c`, the ear cutting that
+  `register_paths` calls) then covers only part of the piece, depending on the
+  vertex it starts from. Example: a plane clipped to the unit square, then
+  `SUB [[0.6869, 0.2719], [0.7112, 0.1699], [0.6898, 0.1093], [0.6606, 0],
+  [0.5617, 0.0687], [0.7021, 0], [0.4342, 0.2296], [0.4964, 0.1883],
+  [0.7191, 0]]`. 0.9921 m² should remain; Solstice has 0.9219 with 2 slices,
+  0.9469 with 3 and 0.9840 with 5 (power and OBJ dump agree). With 2 slices,
+  the loss is all in one piece of 13 vertices: run alone, the function covers
+  0.007 to 0.109 m² of its 0.109 according to the first vertex, and all of it,
+  whatever the first vertex, once the three touching vertices are moved 1 mm
+  off the side. The tool draws the whole surface and does not warn. Fix: a
+  triangulation that accepts such outlines.
 - **D13 — gaussian sun `std_dev` bound**: the parser enforces `]0, 90]`
   (`solparser_sun.c`, `parse_real(…, nextafter(0, 1), 90, …)`) while the man
   page documents `]0, INF)`. One of the two should change.

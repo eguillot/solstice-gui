@@ -7,6 +7,12 @@ release (`scripts/release-notes.sh`, skill `release`).
 
 ## [Unreleased]
 
+### Fixed
+
+- Holes that Solstice does not cut (D10), on a surface drawn with fewer slices
+  than Solstice uses: the warning was missing for a hole touching the side of a
+  grid triangle (#12) and for a contour crossing itself (#13).
+
 ## [0.4.0] — 2026-12-23
 
 The host page can show an error of a Solstice run on the item it is about, and

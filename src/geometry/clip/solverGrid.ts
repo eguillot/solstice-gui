@@ -1,151 +1,155 @@
 /**
  * D10 check against the solver's grid when the drawn grid is coarser (display
  * cap): the two grids are not nested, so the drawn mesh cannot tell whether a
- * `SUB` contour lies strictly inside one solver triangle. This works it out
- * analytically from `build_triangulated_plane`'s layout [SSOL].
+ * hole lies inside one solver triangle. Only the few solver triangles that can
+ * hold one are built (`build_triangulated_plane`'s layout [SSOL]) and clipped
+ * like the whole grid would be.
  * spec: solstice-format.md#divergences-between-man5-and-the-code (D10)
  */
 import type { Bounds2, Polyclip, Vec2 } from './polyclip';
+import { clipSheet, SCALE, toInt, type Sheet } from './sheet';
 
 export interface SolverD10 {
-  /** `SUB` polyclips strictly inside one solver triangle: Solstice does not cut them. */
+  /** Polyclips leaving a hole inside one solver triangle: Solstice does not cut it. */
   uncut: number[];
-  /** Inside one solver triangle that an earlier polyclip may have re-triangulated: unknown. */
+  /** Same, in a triangle that an earlier polyclip re-triangulated: unknown. */
   unchecked: number[];
 }
 
-type Tri = readonly [Vec2, Vec2, Vec2];
+/**
+ * Bound on the work for one polyclip, in triangles times vertices: a contour
+ * with hundreds of crossings is left unchecked rather than freeze the page.
+ */
+const MAX_WORK = 40_000;
 
 const cross = (o: Vec2, a: Vec2, b: Vec2) =>
   (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
 
-/** Strictly inside the triangle (either winding). */
-function strictlyInside(t: Tri, p: Vec2): boolean {
-  const a = cross(t[0], t[1], p);
-  const b = cross(t[1], t[2], p);
-  const c = cross(t[2], t[0], p);
-  return (a > 0 && b > 0 && c > 0) || (a < 0 && b < 0 && c < 0);
-}
-
-/** Even-odd point in polygon. */
-function insidePolygon(contour: readonly Vec2[], p: Vec2): boolean {
-  let inside = false;
-  for (let i = 0, j = contour.length - 1; i < contour.length; j = i++) {
-    const [xi, yi] = contour[i] ?? [0, 0];
-    const [xj, yj] = contour[j] ?? [0, 0];
-    if (yi > p[1] !== yj > p[1] && p[0] < ((xj - xi) * (p[1] - yi)) / (yj - yi) + xi) {
-      inside = !inside;
-    }
+/** Where segments `ab` and `cd` cross, and the ends of one lying on the other. */
+function meetings(a: Vec2, b: Vec2, c: Vec2, d: Vec2): Vec2[] {
+  const [da, db, dc, dd] = [cross(c, d, a), cross(c, d, b), cross(a, b, c), cross(a, b, d)];
+  if (da * db < 0 && dc * dd < 0) {
+    const t = da / (da - db);
+    return [[a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]];
   }
-  return inside;
-}
-
-/** Segments touch or cross (collinear overlaps count). */
-function segmentsMeet(a: Vec2, b: Vec2, c: Vec2, d: Vec2): boolean {
-  const d1 = cross(c, d, a);
-  const d2 = cross(c, d, b);
-  const d3 = cross(a, b, c);
-  const d4 = cross(a, b, d);
-  if (((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0)))
-    return true;
-  const on = (p: Vec2, q: Vec2, r: Vec2) =>
-    cross(p, q, r) === 0 &&
+  const within = (p: Vec2, q: Vec2, r: Vec2) =>
     Math.min(p[0], q[0]) <= r[0] &&
     r[0] <= Math.max(p[0], q[0]) &&
     Math.min(p[1], q[1]) <= r[1] &&
     r[1] <= Math.max(p[1], q[1]);
-  return on(c, d, a) || on(c, d, b) || on(a, b, c) || on(a, b, d);
+  const out: Vec2[] = [];
+  if (da === 0 && within(c, d, a)) out.push(a);
+  if (db === 0 && within(c, d, b)) out.push(b);
+  if (dc === 0 && within(a, b, c)) out.push(c);
+  if (dd === 0 && within(a, b, d)) out.push(d);
+  return out;
 }
 
-function bbox(points: readonly Vec2[]): [number, number, number, number] {
-  let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
-  for (const [x, y] of points) {
-    x0 = Math.min(x0, x);
-    y0 = Math.min(y0, y);
-    x1 = Math.max(x1, x);
-    y1 = Math.max(y1, y);
-  }
-  return [x0, y0, x1, y1];
-}
-
-/** How an earlier polyclip leaves the triangle: untouched, dropped, or changed (unknown). */
-function effect(t: Tri, clip: Polyclip): 'same' | 'dropped' | 'changed' {
-  const [tx0, ty0, tx1, ty1] = bbox(t);
-  const [px0, py0, px1, py1] = bbox(clip.contour);
-  if (px0 >= px1 || py0 >= py1) return 'same'; // degenerate contour: no-op in the solver
-  const apart = tx1 < px0 || tx0 > px1 || ty1 < py0 || ty0 > py1; // the solver's AABB rejection
-  if (apart) return clip.operation === 'SUB' ? 'same' : 'dropped';
-  const n = clip.contour.length;
-  let edgeMeets = false;
-  for (let i = 0; i < n && !edgeMeets; i++) {
-    const a = clip.contour[i] ?? [0, 0];
-    const b = clip.contour[(i + 1) % n] ?? [0, 0];
-    for (let k = 0; k < 3; k++) {
-      if (segmentsMeet(a, b, t[k] ?? [0, 0], t[(k + 1) % 3] ?? [0, 0])) {
-        edgeMeets = true;
-        break;
+/**
+ * Points such that every closed loop made of pieces of the contour goes
+ * through one of them: a vertex, for the loop of the whole contour, and the
+ * points where the contour meets itself, for the others. In the fixed-point
+ * units of the clipping.
+ */
+function* loopPoints(contour: readonly Vec2[]): Generator<Vec2> {
+  const points = contour
+    .map(([x, y]): Vec2 => [toInt(x), toInt(y)])
+    .filter((p, i, all) => {
+      const q = all[(i + 1) % all.length] ?? p;
+      return p[0] !== q[0] || p[1] !== q[1];
+    });
+  const [first] = points;
+  if (!first) return;
+  yield first;
+  const n = points.length;
+  const edges = points
+    .map((a, i) => {
+      const b = points[(i + 1) % n] ?? a;
+      return { i, a, b, x0: Math.min(a[0], b[0]), x1: Math.max(a[0], b[0]) };
+    })
+    .sort((e, f) => e.x0 - f.x0);
+  for (const [k, e] of edges.entries()) {
+    for (let m = k + 1; m < n; m++) {
+      const f = edges[m];
+      if (!f || f.x0 > e.x1) break;
+      // The vertex shared by consecutive edges is not a meeting.
+      const shared = f.i === (e.i + 1) % n ? e.b : e.i === (f.i + 1) % n ? e.a : undefined;
+      for (const p of meetings(e.a, e.b, f.a, f.b)) {
+        if (!shared || p[0] !== shared[0] || p[1] !== shared[1]) yield p;
       }
     }
   }
-  if (edgeMeets || clip.contour.some((p) => strictlyInside(t, p))) return 'changed';
-  // No edge meets the triangle and no vertex is inside it: all inside or all outside.
-  const inside = insidePolygon(clip.contour, t[0]);
-  if (clip.operation === 'AND') return inside ? 'same' : 'dropped';
-  return inside ? 'dropped' : 'same';
 }
 
 /**
- * Solver triangle holding `points` strictly, if any. Cell `(ix, iy)` spans
- * `[lower + i·δ, min(lower + (i+1)·δ, upper)]`; its triangles are
- * `[id0, id3, id1]` and `[id0, id2, id3]`, split along `id0 → id3`.
+ * The solver triangles of the cells at `p` (fixed-point units), two per cell:
+ * `[id0, id3, id1]` and `[id0, id2, id3]`. Cell `(ix, iy)` spans
+ * `[lower + i·δ, min(lower + (i+1)·δ, upper)]`; a point on a cell's side, give
+ * or take the rounding, belongs to both cells.
  */
-function solverTriangle(bounds: Bounds2, slices: number, points: readonly Vec2[]): Tri | undefined {
-  const [lx, ly] = bounds.lower;
-  const [ux, uy] = bounds.upper;
-  const delta = Math.min(ux - lx, uy - ly) / slices;
-  const nx = Math.ceil((ux - lx) / delta);
-  const ny = Math.ceil((uy - ly) / delta);
-  const [x0, y0, x1, y1] = bbox(points);
-  const ix = Math.min(nx - 1, Math.max(0, Math.floor((x0 - lx) / delta)));
-  const iy = Math.min(ny - 1, Math.max(0, Math.floor((y0 - ly) / delta)));
-  const cx0 = lx + ix * delta;
-  const cy0 = ly + iy * delta;
-  const cx1 = Math.min(lx + (ix + 1) * delta, ux);
-  const cy1 = Math.min(ly + (iy + 1) * delta, uy);
-  if (!(x0 > cx0 && x1 < cx1 && y0 > cy0 && y1 < cy1)) return undefined;
-  const id0: Vec2 = [cx0, cy0];
-  const id1: Vec2 = [cx1, cy0];
-  const id2: Vec2 = [cx0, cy1];
-  const id3: Vec2 = [cx1, cy1];
-  for (const t of [
-    [id0, id3, id1],
-    [id0, id2, id3],
-  ] as const) {
-    if (points.every((p) => strictlyInside(t, p))) return t;
+function* trianglesAt(bounds: Bounds2, slices: number, p: Vec2): Generator<[string, Sheet]> {
+  const { lower, upper } = bounds;
+  const delta = Math.min(upper[0] - lower[0], upper[1] - lower[1]) / slices;
+  const cells = (axis: 0 | 1): [index: number, from: number, to: number][] => {
+    const count = Math.ceil((upper[axis] - lower[axis]) / delta);
+    const at = [-2, 2].map((rounding) => {
+      const i = Math.floor(((p[axis] + rounding) / SCALE - lower[axis]) / delta);
+      return Math.min(count - 1, Math.max(0, i));
+    });
+    return [...new Set(at)].map((i) => [
+      i,
+      lower[axis] + i * delta,
+      Math.min(lower[axis] + (i + 1) * delta, upper[axis]),
+    ]);
+  };
+  for (const [ix, x0, x1] of cells(0)) {
+    for (const [iy, y0, y1] of cells(1)) {
+      const coords = Float64Array.of(x0, y0, x1, y0, x0, y1, x1, y1);
+      yield [`${ix},${iy},a`, { coords, indices: Uint32Array.of(0, 3, 1) }];
+      yield [`${ix},${iy},b`, { coords, indices: Uint32Array.of(0, 2, 3) }];
+    }
   }
-  return undefined; // straddles the diagonal: the solver cuts it
 }
 
+/** The vertices of a one-triangle sheet, whatever their order. */
+const corners = ({ coords, indices }: Sheet) =>
+  Array.from(indices, (i) => `${toInt(coords[2 * i] ?? 0)},${toInt(coords[2 * i + 1] ?? 0)}`)
+    .sort()
+    .join(' ');
+
 /**
- * Which `SUB` polyclips Solstice leaves uncut (D10) on its own grid of
- * `slices`. A contour that is not strictly inside one solver triangle is cut
- * (every later triangle is a piece of an original one). When it is, the
- * answer is exact if no earlier polyclip changed that triangle; otherwise it
- * is reported as unchecked.
+ * Which polyclips leave a hole that Solstice does not cut (D10) on its own
+ * grid of `slices`. Later triangles are pieces of the grid's, so a hole
+ * inside one of them is also inside one of the grid's. The answer is exact if
+ * no earlier polyclip changed that triangle; otherwise it depends on how
+ * Solstice triangulated the pieces, and is reported as unchecked.
  */
 export function solverD10(bounds: Bounds2, slices: number, clips: readonly Polyclip[]): SolverD10 {
   const out: SolverD10 = { uncut: [], unchecked: [] };
   clips.forEach((clip, i) => {
-    if (clip.operation !== 'SUB') return;
-    const t = solverTriangle(bounds, slices, clip.contour);
-    if (!t) return;
-    let state: 'same' | 'dropped' | 'changed' = 'same';
-    for (const earlier of clips.slice(0, i)) {
-      const e = effect(t, earlier);
-      if (e === 'dropped') return; // no surface left there: nothing to cut
-      if (e === 'changed') state = 'changed';
+    const seen = new Set<string>();
+    let unchecked = false;
+    for (const p of loopPoints(clip.contour)) {
+      if (seen.size * clip.contour.length > MAX_WORK) {
+        unchecked = true;
+        break;
+      }
+      for (const [key, triangle] of trianglesAt(bounds, slices, p)) {
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const left = clipSheet(triangle, clips.slice(0, i));
+        if (left.indices.length === 0) continue; // no surface left there: nothing to cut
+        const holed = clipSheet(left, [clip]).uncut.length > 0;
+        if (corners(left) !== corners(triangle)) {
+          // Solstice may have triangulated what is left another way.
+          if (holed || clipSheet(triangle, [clip]).uncut.length > 0) unchecked = true;
+        } else if (holed) {
+          out.uncut.push(i);
+          return;
+        }
+      }
     }
-    (state === 'same' ? out.uncut : out.unchecked).push(i);
+    if (unchecked) out.unchecked.push(i);
   });
   return out;
 }
