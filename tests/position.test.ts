@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildOutline } from '../src/model/outline';
 import { nodeAt } from '../src/ui/yamlSync';
 import { loadYaml } from '../src/yaml/load';
-import { offsetAt } from '../src/yaml/position';
+import { offsetAt, wordAt } from '../src/yaml/position';
 
 const SCENE = `# é 😀 scène
 - sun: {dni: 1000}
@@ -61,5 +61,18 @@ describe('offsetAt', () => {
     expect(from('ab\ncd', 2, 0)).toBe('cd');
     expect(offsetAt('ab\n', 2)).toBe(3);
     for (const line of [0, -1, 1.5, NaN, 3]) expect(offsetAt('ab\n', line)).toBeUndefined();
+  });
+});
+
+describe('wordAt', () => {
+  it('is the word at the place, empty at a separator', () => {
+    const word = (line: number, column?: number) => {
+      const range = wordAt(SCENE, line, column);
+      return range && SCENE.slice(...range);
+    };
+    expect(word(4, 28)).toBe('abc');
+    expect(word(14)).toBe('colour:');
+    expect(word(7, 38)).toBe('');
+    expect(word(99)).toBeUndefined();
   });
 });

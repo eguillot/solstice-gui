@@ -35,6 +35,7 @@ interface Handle {
   ready: Promise<void>;
   getText(): string | null;
   selectAt(line: number, column?: number): string | null;
+  setDiagnostics(list: { message: string; line?: number; column?: number }[]): void;
   unmount(): void;
 }
 interface HostWindow {
@@ -174,6 +175,30 @@ test('two editors in a foreign host page, from the library build', async ({ page
   expect(room).toMatch(/\/?entity$/);
   await expect(a.locator('.sg-tree__label--selected')).toContainText('control_room');
   await expect(a.locator('.sg-tree__label--selected')).toBeInViewport();
+
+  // The host's messages: listed, a click shows the node, also from the 3D view
+  // of a narrow container; gone with the next edit.
+  await resize('390px');
+  await expect(a.locator('.sg-panel--left')).toBeVisible(); // "Text" was chosen above
+  await a.getByRole('button', { name: '3D' }).click();
+  await expect(a.locator('.sg-panel--left')).toBeHidden();
+  await page.evaluate(
+    (at) =>
+      (window as unknown as HostWindow).editors.a?.setDiagnostics([
+        { message: 'a solver error', line: at, column: 5 },
+      ]),
+    line,
+  );
+  const message = a.locator('.sg-diag', { hasText: 'a solver error' });
+  await a.locator('.sg-diagnostics__summary').click(); // folded on a compact layout
+  await message.getByRole('button').click();
+  await expect(a.locator('.sg-tree__label--selected')).toBeInViewport();
+  await expect(b.locator('.sg-diag', { hasText: 'a solver error' })).toHaveCount(0);
+  await resize('');
+  await expect(message).toContainText('Solstice');
+  if (process.env.SAVE_HOST_PNG) await page.screenshot({ path: process.env.SAVE_HOST_PNG });
+  await a.getByRole('textbox', { name: 'translation x' }).fill('-26');
+  await expect(message).toHaveCount(0);
 
   // Unmounting A leaves B working.
   await page.evaluate(() => (window as unknown as HostWindow).editors.a?.unmount());

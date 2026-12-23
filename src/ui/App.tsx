@@ -1,6 +1,6 @@
-import { lazy, Suspense, useRef, useState, type DragEvent } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type DragEvent } from 'react';
 import { useEditorOptions } from '../app/options';
-import { useAppStore } from '../app/storeContext';
+import { useAppStore, useAppStoreApi } from '../app/storeContext';
 import { DiagnosticsBar } from './DiagnosticsBar';
 import { canSwitchFocus, effectiveFocus, gridTemplate, useLayoutSize, type Focus } from './layout';
 import { OutlineTree } from './OutlineTree';
@@ -47,6 +47,17 @@ export function App() {
   // (a phone turned, a pane of the host resized): both.
   const canSwitch = canSwitchFocus(areas) && (toolbar.focus || compact);
   const shown = effectiveFocus(canSwitch ? focus : 'both', size, areas);
+
+  // A node revealed from outside the panes (the host, a diagnostic) must be seen.
+  const store = useAppStoreApi();
+  useEffect(
+    () =>
+      store.subscribe((s, before) => {
+        if (s.revealTick === before.revealTick) return;
+        setFocus((f) => (effectiveFocus(f, size) === '3d' ? (compact ? 'text' : 'both') : f));
+      }),
+    [store, size, compact],
+  );
 
   const onDrop = (e: DragEvent) => {
     e.preventDefault();

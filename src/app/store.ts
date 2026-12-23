@@ -93,6 +93,9 @@ export interface AppState {
    */
   runDirPinned: 'host' | 'user' | false;
   selection: string | null;
+  /** What the host found in the open file's text (a Solstice run): dropped when the text changes. */
+  hostDiagnostics: readonly Diagnostic[];
+  setHostDiagnostics: (list: readonly Diagnostic[]) => void;
   /**
    * Sun direction of the run (spec: solstice-format.md#sun): not in the
    * file, `solstice -D azimuth,elevation`. Unset until chosen; kept when
@@ -362,6 +365,7 @@ export function createAppStore({ runDir }: { runDir?: string | undefined } = {})
         file,
         loadCount: s.loadCount + 1,
         selection: null,
+        hostDiagnostics: [],
         history: session?.history ?? EMPTY_HISTORY,
         tree: { ...DEFAULT_TREE_VIEW, grouped: s.tree.grouped },
       }));
@@ -384,6 +388,7 @@ export function createAppStore({ runDir }: { runDir?: string | undefined } = {})
         tree: { ...s.tree, overrides },
         file,
         history,
+        hostDiagnostics: [],
         editCount: s.editCount + 1,
         // Ids are usage paths: follow the selected node by its source text.
         selection:
@@ -411,6 +416,8 @@ export function createAppStore({ runDir }: { runDir?: string | undefined } = {})
       folders: [],
       runDirPinned: false,
       selection: null,
+      hostDiagnostics: [],
+      setHostDiagnostics: (hostDiagnostics) => set({ hostDiagnostics }),
       sun: null,
       setSun: (sun) => {
         const file = get().file;

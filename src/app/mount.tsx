@@ -5,8 +5,8 @@ import { azimuthError, elevationError, type SunAngles } from '../geometry/sun';
 import type { OutlineKind, OutlineNode } from '../model/outline';
 import { App } from '../ui/App';
 import { nodeAt } from '../ui/yamlSync';
-import { offsetAt } from '../yaml/position';
-import type { Diagnostic } from '../yaml/types';
+import { offsetAt, wordAt } from '../yaml/position';
+import type { Diagnostic, Severity } from '../yaml/types';
 import type { EditorOptionsInput } from './options';
 import { OptionsProvider } from './OptionsProvider';
 import { allDiagnostics, createAppStore, type InputFile } from './store';
@@ -40,6 +40,16 @@ export interface SelectEvent {
   name?: string;
 }
 
+/** A message of the host about the open file, e.g. an error of a Solstice run. */
+export interface HostDiagnostic {
+  message: string;
+  /** Its place, as Solstice gives it: see `selectAt`. */
+  line?: number | undefined;
+  column?: number | undefined;
+  /** Default: `error`. */
+  severity?: Severity | undefined;
+}
+
 export interface MountOptions extends EditorOptionsInput {
   /** The file to edit; none leaves the editor empty until `setYaml`. */
   yaml?: YamlFile | undefined;
@@ -54,7 +64,7 @@ export interface MountOptions extends EditorOptionsInput {
   onChange?: ((change: ChangeEvent) => void) | undefined;
   /** When the selection changes (outline, 3D view, YAML pane or `select`). */
   onSelect?: ((selection: SelectEvent) => void) | undefined;
-  /** When the list of diagnostics (parse, schema, STL, meshes, pivots) changes. */
+  /** When the list of diagnostics (parse, schema, STL, meshes, pivots) changes; not those of the host. */
   onDiagnostics?: ((diagnostics: readonly Diagnostic[]) => void) | undefined;
   /**
    * Sun direction of the run, `solstice -D azimuth,elevation` (degrees): the
@@ -87,6 +97,12 @@ export interface EditorHandle {
    * usage path; null, the selection unchanged, when no node is written there.
    */
   selectAt(line: number, column?: number): string | null;
+  /**
+   * List Solstice's messages about the current text with the editor's own,
+   * in place of the previous ones ([] removes them). A click on one selects
+   * its node. They go when the text changes: an edit, an undo, `setYaml`.
+   */
+  setDiagnostics(list: readonly HostDiagnostic[]): void;
   /**
    * Set the sun direction (null: unset), as `solstice -D` takes it: azimuth
    * in [0, 360[, elevation in [0, 90] degrees, else a `RangeError`.
@@ -125,6 +141,16 @@ function checkSun(sun: SunAngles | null): SunAngles | null {
   const error = azimuthError(sun.azimuth) ?? elevationError(sun.elevation);
   if (error) throw new RangeError(`sun: ${error}`);
   return { azimuth: sun.azimuth, elevation: sun.elevation };
+}
+
+function hostDiagnostic(text: string, d: HostDiagnostic): Diagnostic {
+  const out: Diagnostic = { severity: d.severity ?? 'error', message: d.message };
+  if (d.line === undefined) return out;
+  out.line = d.line;
+  if (d.column !== undefined) out.col = d.column;
+  const range = wordAt(text, d.line, d.column);
+  if (range) out.range = range;
+  return out;
 }
 
 const diagnosticsKey = (list: readonly Diagnostic[]) =>
@@ -209,6 +235,11 @@ export function mount(element: HTMLElement, options: MountOptions = {}): EditorH
       if (!node) return null;
       reveal(node.id);
       return node.id;
+    },
+    setDiagnostics: (list) => {
+      const { file, setHostDiagnostics } = store.getState();
+      if (!mounted || !file) return;
+      setHostDiagnostics(list.map((d) => hostDiagnostic(file.yaml.text, d)));
     },
     setSun: (sun) => {
       const checked = checkSun(sun);

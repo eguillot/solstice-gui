@@ -11,6 +11,14 @@ release (`scripts/release-notes.sh`, skill `release`).
 
 - `selectAt(line, column)` on the editor's handle: selects the node at the
   place of a Solstice error (`docs/EMBEDDING.md`, _Solver errors_).
+- `setDiagnostics(list)`: lists Solstice's messages with the editor's own,
+  until the text changes.
+- A click on a message that has a line selects the item there.
+
+### Changed
+
+- On a phone, a node selected by the host shows the text panes, not only the
+  3D view.
 
 ### Fixed
 

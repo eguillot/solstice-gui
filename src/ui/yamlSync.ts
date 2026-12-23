@@ -30,9 +30,9 @@ export function patchesOf(changes: Changes): Patch[] {
 /**
  * The deepest outline node whose source contains `pos`, for selecting the
  * node under the cursor of the YAML pane, or at the place of a solver error.
- * Where one node ends and the next starts, the one that starts. Nodes reached through an alias are
- * skipped with their subtree: their range is the anchored node's, which the
- * anchored node itself already covers where it is written.
+ * Where one node ends and the next starts, the one that starts. Nodes reached
+ * through an alias are skipped with their subtree: their range is the anchored
+ * node's, which the anchored node itself already covers where it is written.
  */
 export function nodeAt(nodes: readonly OutlineNode[], pos: number): OutlineNode | undefined {
   const written = nodes.filter((n) => !n.viaAlias && n.range && pos >= n.range[0]);

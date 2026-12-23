@@ -23,6 +23,7 @@ import { allDiagnostics, type AppStore, type OpenFile } from '../app/store';
 import { useAppStoreApi } from '../app/storeContext';
 import { diffPatch } from '../edit/patch';
 import { findNode } from '../model/outline';
+import type { Diagnostic } from '../yaml/types';
 import { nodeAt, patchesOf } from './yamlSync';
 
 /**
@@ -73,8 +74,8 @@ const theme = EditorView.theme(
 );
 
 /** Diagnostics with a source range, as CodeMirror lint marks. */
-function lintOf(file: OpenFile, length: number): CmDiagnostic[] {
-  return allDiagnostics(file).flatMap((d) => {
+function lintOf(file: OpenFile, fromHost: readonly Diagnostic[], length: number): CmDiagnostic[] {
+  return [...fromHost, ...allDiagnostics(file)].flatMap((d) => {
     if (!d.range) return [];
     const from = Math.min(d.range[0], length);
     const to = Math.min(Math.max(d.range[1], from), length);
@@ -129,6 +130,7 @@ export function YamlEditor() {
     if (!parent) return;
     let path: string | undefined;
     let shownFile: OpenFile | null = null;
+    let shownDiagnostics: readonly Diagnostic[] = [];
     /**
      * A selection made outside the pane (tree, 3D view) waits to move the
      * cursor. Only those do: an edit renumbers usage paths and maps the
@@ -156,7 +158,7 @@ export function YamlEditor() {
     const flush = () => {
       scheduled = false;
       if (destroyed) return;
-      const { file, selection } = store.getState();
+      const { file, selection, hostDiagnostics } = store.getState();
       if (!file) return;
       if (file.path !== path) {
         // Another scene: a fresh editor state (the store keeps its history).
@@ -174,9 +176,11 @@ export function YamlEditor() {
           });
         }
       }
-      if (file !== shownFile) {
+      if (file !== shownFile || hostDiagnostics !== shownDiagnostics) {
         shownFile = file;
-        view.dispatch(setDiagnostics(view.state, lintOf(file, view.state.doc.length)));
+        shownDiagnostics = hostDiagnostics;
+        const marks = lintOf(file, hostDiagnostics, view.state.doc.length);
+        view.dispatch(setDiagnostics(view.state, marks));
       }
       if (toReveal) {
         toReveal = false;

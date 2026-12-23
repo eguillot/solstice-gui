@@ -153,6 +153,81 @@ describe('mount', () => {
     expect(h.selectAt(3)).toBeNull();
   });
 
+  it('selects from the places of an error message, broken YAML included', async () => {
+    // "9:10: invalid floating point number `abc'", "by 9:5", "by 8:3".
+    const text =
+      '# 1\n# 2\n# 3 😀\n# 4\n# 5\n# 6\n\n- sun: &sun\n    dni: abc\n' +
+      '- template: &t {name: t, primary: 1, geometry: [{sphere: {radius: 1}, material: {virtual: ""}}]}\n' +
+      '- entity: {name: e, primary: 1, children: [*t]}\n';
+    const h = await open(host(), { yaml: { path: 'a.yaml', text } });
+    const at = (line: number, column?: number) => {
+      let id: string | null = null;
+      act(() => void (id = h.selectAt(line, column)));
+      return id;
+    };
+    expect([at(9, 10), at(9, 5), at(8, 3)]).toEqual(['0/sun', '0/sun', '0/sun']);
+    // A template is selected where it is written, not where an alias uses it.
+    expect(at(10, 53)).toBe('1/template/geometry/0');
+    const broken = text.replace('dni: abc', 'dni: [1');
+    await act(() => h.setYaml({ path: 'a.yaml', text: broken }));
+    expect(at(8, 3)).toBe('0/sun');
+  });
+
+  it("lists the host's messages until the text changes", async () => {
+    const onDiagnostics = vi.fn();
+    const onSelect = vi.fn();
+    const el = host();
+    const yaml = { path: 'a.yaml', text: SCENE };
+    const h = await open(el, { yaml, onDiagnostics, onSelect });
+    onDiagnostics.mockClear();
+    const listed = () => [...el.querySelectorAll('.sg-diag')].map((li) => li.textContent);
+    // solstice-web's error objects, extra fields included.
+    const error = { file: 'a.yaml', line: 2, column: 14, message: 'invalid dni', by: [] };
+    const send = () =>
+      act(() => h.setDiagnostics([error, { message: 'no place', severity: 'warning' }]));
+    send();
+    expect(listed()).toEqual([
+      'Solstice error line 2:14 — invalid dni',
+      'Solstice warning — no place',
+    ]);
+    expect(el.textContent).toContain('1 error, 1 warning');
+    // Not sent back to the host.
+    expect(onDiagnostics).not.toHaveBeenCalled();
+    // A click selects the node; a message without a place has no button.
+    expect(within(el).getAllByTitle('Select the item')).toHaveLength(1);
+    fireEvent.click(within(el).getByRole('button', { name: 'line 2:14' }));
+    expect(onSelect).toHaveBeenLastCalledWith(expect.objectContaining({ id: '1/sun' }));
+    // The project's other files do not change the text.
+    await act(() => h.setAssets({ 'b.stl': STL }));
+    expect(listed()).toHaveLength(2);
+
+    act(() => h.setDiagnostics([]));
+    expect(listed()).toEqual([]);
+    send();
+    act(() => h.select('0/entity/geometry/0'));
+    fireEvent.change(within(el).getByLabelText('size x'), { target: { value: '2' } });
+    expect(listed()).toEqual([]);
+    send();
+    fireEvent.click(within(el).getByRole('button', { name: 'Undo' }));
+    expect(listed()).toEqual([]);
+    send();
+    await act(() => h.setYaml(yaml));
+    expect(listed()).toEqual([]);
+  });
+
+  it('shows the text panes of a compact editor for a node revealed there', async () => {
+    // jsdom has no layout: a compact container, on its 3D view.
+    const el = host();
+    const h = await open(el, { yaml: { path: 'a.yaml', text: SCENE } });
+    const pressed = () =>
+      within(el).getByRole('button', { name: 'Text' }).getAttribute('aria-pressed');
+    expect(pressed()).toBe('false');
+    act(() => void h.selectAt(99));
+    expect(pressed()).toBe('false');
+    act(() => void h.selectAt(2));
+    expect(pressed()).toBe('true');
+  });
+
   it('reports edits, not loads, through onChange', async () => {
     const onChange = vi.fn();
     const el = host();

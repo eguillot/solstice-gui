@@ -45,6 +45,7 @@ await editor.setAssets(assets);            // STL/PPM changed: text, history, se
 editor.getText();                          // current YAML text (null when none)
 editor.select(id);                         // reveal a node by usage path
 editor.selectAt(line, column?);            // reveal the node written there: see "Solver errors"
+editor.setDiagnostics(list);               // list Solstice's messages, [] removes them: see "Solver errors"
 editor.setSun({ azimuth, elevation });     // or null; RangeError out of the -D bounds
 editor.getSun();                           // the direction shown, null when unset
 editor.markSaved();                        // the host saved: clears the unsaved mark
@@ -257,9 +258,30 @@ into view (tree, properties, YAML pane), and returns its usage path. ✅
   the entity for its `transform`.
 - It returns null and keeps the selection when no node is written there (a
   comment, a line past the end) or when no file is open.
-- The place is looked up in the **current** text. Call it for an error in the
-  file being edited, after a pending `setYaml` has settled, and only while the
-  text is the one Solstice ran on.
+- On a compact container showing the 3D view, the editor switches to _Text_.
+
+`editor.setDiagnostics(list)` lists messages in the editor's diagnostics bar,
+marked _Solstice_, before its own. ✅
+
+```ts
+interface HostDiagnostic {
+  message: string;
+  line?: number; column?: number;            // as for selectAt
+  severity?: 'error' | 'warning' | 'info';   // default: 'error'
+}
+```
+
+- Each call replaces the previous list; `[]` removes it. Other fields (`file`,
+  `by`…) are ignored, so solstice-web can pass the errors it parses as they
+  are, once filtered on the file.
+- A click on a message selects its node, and the YAML pane marks its place.
+- The messages go when the text changes (an edit, an undo, a redo) and with
+  `setYaml`; `setAssets` keeps them. `onDiagnostics` does not report them.
+
+For both calls, places are looked up in the **current** text. Call them for
+errors in the file being edited, after a pending `setYaml` has settled, and
+only if the text is still the one Solstice ran on: the editor cannot know
+that it changed during the run.
 
 ## Rules the editor follows
 | # | Rule | Why | State |
