@@ -69,6 +69,7 @@ release (`scripts/release-notes.sh`, skill `release`).
   solar tower with 393 heliostats. _Load example_ is now a menu (AUD-09, #63).
 - _Add entity_ (tree) and _Add child_ (properties): an empty entity, or one
   holding an instance of a template of the file.
+- Rename an anchor (`&name`) in the properties, with all its aliases.
 - _Add shared_: a top-level material, medium or spectrum, placed before what
   can use it, its required parameters then marked until filled in. The media
   of a dielectric and a spectrum of the file can be chosen in the forms, and

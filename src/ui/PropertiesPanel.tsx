@@ -9,6 +9,7 @@ import { findNode } from '../model/outline';
 import { formSections } from '../schema/forms';
 import { getValue, sourceSnippet } from '../yaml/nodes';
 import { AddEntityMenu, AddObjectMenu } from './AddMenu';
+import { AnchorField } from './AnchorField';
 import { ParamForm, type AliasPolicy } from './ParamForm';
 
 /** Selected node: what it is, its generated form (M3) and its YAML source. */
@@ -147,7 +148,17 @@ export function PropertiesPanel() {
           <>
             <dt>Anchor</dt>
             <dd>
-              <code>&amp;{node.anchor.name}</code>, used {node.anchor.usages} time(s)
+              {node.viaAlias ? (
+                <code>&amp;{node.anchor.name}</code>
+              ) : (
+                <AnchorField
+                  key={`${node.id} ${node.anchor.name}`}
+                  id={node.id}
+                  name={node.anchor.name}
+                  {...(syntaxErrors ? { locked: 'Fix the YAML syntax errors first' } : {})}
+                />
+              )}{' '}
+              used {node.anchor.usages} time(s)
             </dd>
           </>
         )}

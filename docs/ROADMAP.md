@@ -141,7 +141,7 @@ Tick a box in the same PR that delivers it.
       their shape and material
 - [x] Add, duplicate and delete a top-level material, spectrum or medium; choose
       the media of a dielectric and a spectrum of the file
-- [ ] Rename an anchor (`&name`) with all its aliases
+- [x] Rename an anchor (`&name`) with all its aliases
 - [ ] Distance measurement, screenshots
 - [ ] Report the upstream findings to Méso-Star (D10, D11, hemisphere disc
       return code — see OPEN_QUESTIONS)
