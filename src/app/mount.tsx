@@ -4,6 +4,8 @@ import { diffPatch, type Patch } from '../edit/patch';
 import { azimuthError, elevationError, type SunAngles } from '../geometry/sun';
 import type { OutlineKind, OutlineNode } from '../model/outline';
 import { App } from '../ui/App';
+import { nodeAt } from '../ui/yamlSync';
+import { offsetAt } from '../yaml/position';
 import type { Diagnostic } from '../yaml/types';
 import type { EditorOptionsInput } from './options';
 import { OptionsProvider } from './OptionsProvider';
@@ -76,8 +78,15 @@ export interface EditorHandle {
   setAssets(assets: Assets): Promise<void>;
   /** Current text of the YAML, null when none is open. */
   getText(): string | null;
-  /** Select a node by usage path and bring it into view (e.g. from a solver error). */
+  /** Select a node by usage path and bring it into view. */
   select(id: string | null): void;
+  /**
+   * Select the node written at a place of the current text and bring it into
+   * view, from a Solstice error (`file:line:column`): both from 1, columns in
+   * characters; without a column, the first item of the line. Returns its
+   * usage path; null, the selection unchanged, when no node is written there.
+   */
+  selectAt(line: number, column?: number): string | null;
   /**
    * Set the sun direction (null: unset), as `solstice -D` takes it: azimuth
    * in [0, 360[, elevation in [0, 90] degrees, else a `RangeError`.
@@ -191,6 +200,15 @@ export function mount(element: HTMLElement, options: MountOptions = {}): EditorH
       if (!mounted) return;
       if (id === null) store.getState().select(null);
       else store.getState().reveal(id);
+    },
+    selectAt: (line, column) => {
+      const { file, reveal } = store.getState();
+      if (!mounted || !file) return null;
+      const offset = offsetAt(file.yaml.text, line, column);
+      const node = offset === undefined ? undefined : nodeAt(file.outline, offset);
+      if (!node) return null;
+      reveal(node.id);
+      return node.id;
     },
     setSun: (sun) => {
       const checked = checkSun(sun);

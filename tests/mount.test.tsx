@@ -131,6 +131,28 @@ describe('mount', () => {
     }
   });
 
+  it('selects the node at the place of a Solstice error', async () => {
+    const onSelect = vi.fn();
+    const el = host();
+    const yaml = { path: 'a.yaml', text: `# none\n${SCENE}` };
+    const h = await open(el, { yaml, onSelect });
+    let id: string | null = null;
+    act(() => void (id = h.selectAt(2, 60))); // in the cuboid
+    expect(id).toBe('0/entity/geometry/0');
+    expect(onSelect).toHaveBeenLastCalledWith(expect.objectContaining({ id, kind: 'object' }));
+    expect(within(el).getByLabelText('size x')).toBeTruthy();
+    // No node there: the selection stays.
+    act(() => void (id = h.selectAt(1, 1)));
+    expect(id).toBeNull();
+    act(() => void (id = h.selectAt(99)));
+    expect(id).toBeNull();
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    act(() => void (id = h.selectAt(3)));
+    expect(id).toBe('1/sun');
+    act(() => h.unmount());
+    expect(h.selectAt(3)).toBeNull();
+  });
+
   it('reports edits, not loads, through onChange', async () => {
     const onChange = vi.fn();
     const el = host();

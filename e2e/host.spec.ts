@@ -34,6 +34,7 @@ async function serveHost(page: Page, failed: string[]) {
 interface Handle {
   ready: Promise<void>;
   getText(): string | null;
+  selectAt(line: number, column?: number): string | null;
   unmount(): void;
 }
 interface HostWindow {
@@ -162,6 +163,17 @@ test('two editors in a foreign host page, from the library build', async ({ page
   expect(
     await page.evaluate(() => (window as unknown as HostWindow).editors.b?.getText()),
   ).not.toContain('-25.5');
+
+  // The place of a solver error (docs/EMBEDDING.md, "Solver errors") brings its node into view.
+  const line = text.slice(0, text.indexOf('name: control_room')).split('\n').length;
+  await a.locator('.sg-panel--left').evaluate((el) => (el.scrollTop = 0));
+  const room = await page.evaluate(
+    (at) => (window as unknown as HostWindow).editors.a?.selectAt(at),
+    line,
+  );
+  expect(room).toMatch(/\/?entity$/);
+  await expect(a.locator('.sg-tree__label--selected')).toContainText('control_room');
+  await expect(a.locator('.sg-tree__label--selected')).toBeInViewport();
 
   // Unmounting A leaves B working.
   await page.evaluate(() => (window as unknown as HostWindow).editors.a?.unmount());

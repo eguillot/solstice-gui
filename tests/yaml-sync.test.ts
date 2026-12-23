@@ -46,6 +46,14 @@ describe('nodeAt', () => {
     expect(hit?.label).toBe('t');
   });
 
+  it('takes the node that starts where another ends', () => {
+    const flow = '[{sun: {dni: 1000}},{material: &m {virtual: ""}}]';
+    const at = (needle: string) =>
+      nodeAt(buildOutline(loadYaml(flow).doc), flow.indexOf(needle))?.kind;
+    expect(at('sun')).toBe('sun');
+    expect(at('material')).toBe('material');
+  });
+
   it('finds nothing between top-level items', () => {
     expect(nodeAt(outline, 0)).toBeUndefined();
   });
