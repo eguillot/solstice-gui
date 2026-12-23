@@ -108,3 +108,62 @@ for (const where of ['start', 'end'] as const) {
     await expect(where === 'start' ? lines.first() : lines.last()).toHaveText(line);
   });
 }
+
+test('edits a CRLF file where the cursor is, and keeps its line breaks', async ({ page }) => {
+  const crlf = EXAMPLE.replaceAll('\n', '\r\n');
+  await page.goto('/');
+  await page
+    .locator('input[type=file]')
+    .first()
+    .setInputFiles({ name: 'crlf.yaml', mimeType: 'text/yaml', buffer: Buffer.from(crlf) });
+  const label = (text: string) => page.locator('.sg-tree__label', { hasText: text });
+  await page.getByRole('tab', { name: 'YAML' }).click();
+  const editor = page.getByRole('textbox', { name: 'YAML source' });
+
+  // Tree to cursor, then cursor to tree.
+  await label('control_room').click();
+  await expect(page.locator('.cm-lineNumbers .cm-activeLineGutter')).toHaveText('84');
+  await label('H2').click();
+  await expect(label('control_room')).not.toHaveClass(/--selected/);
+  await label('control_room').click();
+  await page.locator('.cm-line', { hasText: 'name: control_room' }).click();
+  await expect(label('control_room')).toHaveClass(/--selected/);
+
+  // Typed, with a line break, then pasted over several lines.
+  await page.keyboard.press('End');
+  await page.keyboard.type('_2 # a');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('# b');
+  await expect(label('control_room_2')).toHaveClass(/--selected/);
+  await editor.evaluate((el) => {
+    const data = new DataTransfer();
+    data.setData('text/plain', '\r\n    # c\n    # d');
+    el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true }));
+  });
+  const exported = async () => {
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: 'Export' }).click(),
+    ]);
+    return readFileSync(await download.path(), 'utf8');
+  };
+  expect(await exported()).toBe(
+    crlf.replace('name: control_room', 'name: control_room_2 # a\r\n    # b\r\n    # c\r\n    # d'),
+  );
+
+  // Undone to the file as opened, in the text and in the pane.
+  const undo = page.getByRole('button', { name: 'Undo' });
+  while (await undo.isEnabled()) await undo.click();
+  await expect(editor).not.toContainText('# d');
+  expect(await exported()).toBe(crlf);
+
+  // An error is marked at its place.
+  await label('control_room').click();
+  await editor.focus();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('name: twice');
+  const marked = page.locator('.cm-line', { has: page.locator('.cm-lintRange-error') });
+  await expect(marked.last()).toHaveText(/name: twice/);
+});

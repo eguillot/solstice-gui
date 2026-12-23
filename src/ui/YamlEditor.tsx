@@ -24,12 +24,13 @@ import { useAppStoreApi } from '../app/storeContext';
 import { diffPatch } from '../edit/patch';
 import { findNode } from '../model/outline';
 import type { Diagnostic } from '../yaml/types';
-import { nodeAt, patchesOf } from './yamlSync';
+import { nodeAt, paneText, patchesOf, type PaneText } from './yamlSync';
 
 /**
  * YAML text pane: CodeMirror 6 (ADR 0007), a view of the store's text.
  * Typing becomes text patches in the store's history; CodeMirror's own
  * history is not used, so Undo is the same here, in forms and in the toolbar.
+ * Positions of the pane and of the text differ in a CRLF file: `paneText`.
  */
 
 /** Marks a transaction that mirrors the store, so it is not recorded again. */
@@ -74,11 +75,15 @@ const theme = EditorView.theme(
 );
 
 /** Diagnostics with a source range, as CodeMirror lint marks. */
-function lintOf(file: OpenFile, fromHost: readonly Diagnostic[], length: number): CmDiagnostic[] {
+function lintOf(
+  file: OpenFile,
+  fromHost: readonly Diagnostic[],
+  { doc: { length }, toPane }: PaneText,
+): CmDiagnostic[] {
   return [...fromHost, ...allDiagnostics(file)].flatMap((d) => {
     if (!d.range) return [];
-    const from = Math.min(d.range[0], length);
-    const to = Math.min(Math.max(d.range[1], from), length);
+    const from = Math.min(toPane(d.range[0]), length);
+    const to = Math.min(Math.max(toPane(d.range[1]), from), length);
     return [{ from, to, severity: d.severity, message: d.message }];
   });
 }
@@ -111,7 +116,10 @@ function extensions(store: AppStore, onCursor: (pos: number) => void): Extension
     EditorView.updateListener.of((update) => {
       for (const tr of update.transactions) {
         if (!tr.docChanged || tr.annotation(fromStore)) continue;
-        store.getState().edit(patchesOf(tr.changes), { label: 'Typing', mergeKey: 'typing' });
+        const { file, edit } = store.getState();
+        if (!file) continue;
+        const patches = patchesOf(tr.changes, file.yaml.text);
+        edit(patches, { label: 'Typing', mergeKey: 'typing' });
       }
       const user = update.transactions.some((tr) => tr.isUserEvent('select') || tr.docChanged);
       if (update.selectionSet && user && update.view.hasFocus) {
@@ -142,7 +150,7 @@ export function YamlEditor() {
     const onCursor = (pos: number) => {
       const file = store.getState().file;
       if (!file) return;
-      const id = nodeAt(file.outline, pos)?.id ?? null;
+      const id = nodeAt(file.outline, paneText(file.yaml.text).toText(pos))?.id ?? null;
       if (id !== null && id !== store.getState().selection) store.getState().select(id);
       toReveal = false; // the cursor is already where the user put it
     };
@@ -160,14 +168,15 @@ export function YamlEditor() {
       if (destroyed) return;
       const { file, selection, hostDiagnostics } = store.getState();
       if (!file) return;
+      const pane = paneText(file.yaml.text);
       if (file.path !== path) {
         // Another scene: a fresh editor state (the store keeps its history).
         path = file.path;
-        view.setState(create(file.yaml.text));
+        view.setState(create(pane.doc));
         toReveal = selection !== null;
       } else if (file !== shownFile) {
         const current = view.state.doc.toString();
-        const p = diffPatch(current, file.yaml.text);
+        const p = diffPatch(current, pane.doc);
         if (p) {
           // Undo, a form or a host changed the text: mirror it, unrecorded.
           view.dispatch({
@@ -179,16 +188,17 @@ export function YamlEditor() {
       if (file !== shownFile || hostDiagnostics !== shownDiagnostics) {
         shownFile = file;
         shownDiagnostics = hostDiagnostics;
-        const marks = lintOf(file, hostDiagnostics, view.state.doc.length);
+        const marks = lintOf(file, hostDiagnostics, pane);
         view.dispatch(setDiagnostics(view.state, marks));
       }
       if (toReveal) {
         toReveal = false;
         const range = selection === null ? undefined : findNode(file.outline, selection)?.range;
-        if (range && range[0] <= view.state.doc.length) {
+        if (range) {
+          const at = pane.toPane(range[0]);
           view.dispatch({
-            selection: EditorSelection.cursor(range[0]),
-            effects: EditorView.scrollIntoView(range[0], { y: 'start', yMargin: 24 }),
+            selection: EditorSelection.cursor(at),
+            effects: EditorView.scrollIntoView(at, { y: 'start', yMargin: 24 }),
           });
         }
       }

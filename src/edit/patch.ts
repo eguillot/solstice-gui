@@ -1,7 +1,8 @@
 /**
  * Text patches: the only way the YAML source changes (ADR 0002, ADR 0007).
  * Offsets are UTF-16 code units into the text the patch applies to, like the
- * `range`s of the `yaml` library and CodeMirror positions.
+ * `range`s of the `yaml` library. CodeMirror positions differ in a CRLF file
+ * (`paneText` in `src/ui/yamlSync.ts`).
  */
 export interface Patch {
   /** Start of the replaced span. */

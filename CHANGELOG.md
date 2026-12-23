@@ -22,6 +22,9 @@ release (`scripts/release-notes.sh`, skill `release`).
 
 ### Fixed
 
+- YAML pane, in a file with Windows line ends (CRLF): typing changed the text
+  at the wrong place, one character too early per line above. Error marks and
+  the cursor were off as well. Lines added there now end like the file's own.
 - 3D view: a scene opened after another is seen from the same angle as when it
   is opened first (it could be framed from below, #84).
 - 3D view: a ground at z = 0 hides the grid instead of flickering against it,
