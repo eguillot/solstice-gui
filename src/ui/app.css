@@ -77,13 +77,13 @@
 
 /* The browser's own values, against a host's rules on bare controls (solstice-web pads them). */
 .solstice-gui select:not(.sg-input) {
-  padding: 0;
+  padding: revert;
 }
 
 .solstice-gui input[type='range'] {
-  padding: 0;
-  border: 0;
-  background: none;
+  padding: revert;
+  border: revert;
+  background: revert;
 }
 
 /*
