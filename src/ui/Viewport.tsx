@@ -1,10 +1,10 @@
 import { Bounds, Grid, OrbitControls, useBounds } from '@react-three/drei';
 import { Canvas, useThree } from '@react-three/fiber';
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { Box3, DoubleSide, Vector3, type Group } from 'three';
+import { DoubleSide, Vector3, type Box3, type Group } from 'three';
 import { sunDirection } from '../geometry/sun';
 import { useAppStore } from '../app/storeContext';
-import { needsFraming } from '../scene/framing';
+import { boxOf, needsFraming } from '../scene/framing';
 import { PivotRays } from '../scene/PivotRays';
 import { RAY_COLORS, RAY_LABELS } from '../scene/rays';
 import { SceneContent } from '../scene/SceneContent';
@@ -39,8 +39,7 @@ function AutoFit({
     seen.current = { yaml, editCount };
     if (movedRef.current) return;
     const id = requestAnimationFrame(() => {
-      const box = new Box3();
-      if (content.current) box.setFromObject(content.current);
+      const box = boxOf(content.current);
       if (!needsFraming(framed.current, box)) return;
       framed.current = box;
       bounds.refresh(box.clone()).fit();
@@ -58,7 +57,7 @@ function useSceneFrame(content: RefObject<Group | null>) {
   const [frame, setFrame] = useState<{ centre: Vector3; diagonal: number } | null>(null);
   useEffect(() => {
     const id = requestAnimationFrame(() => {
-      const box = content.current ? new Box3().setFromObject(content.current) : new Box3();
+      const box = boxOf(content.current);
       setFrame({
         centre: box.isEmpty() ? new Vector3() : box.getCenter(new Vector3()),
         diagonal: box.getSize(new Vector3()).length(), // 0 when empty

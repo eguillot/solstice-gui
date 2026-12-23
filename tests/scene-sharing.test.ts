@@ -1,7 +1,7 @@
-import { Box3, Vector3 } from 'three';
+import { Box3, BoxGeometry, Group, Matrix4, Mesh, Vector3 } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { holdGeometry, meshOf, sharedGeometry } from '../src/scene/buffers';
-import { needsFraming } from '../src/scene/framing';
+import { boxOf, needsFraming } from '../src/scene/framing';
 import type { SceneObject } from '../src/model/scene';
 
 const object = (params: SceneObject['params'], id = 'a'): SceneObject => ({
@@ -51,5 +51,20 @@ describe('needsFraming', () => {
     expect(needsFraming(box(10), box(20))).toBe(true);
     expect(needsFraming(box(20), box(10))).toBe(true);
     expect(needsFraming(box(10), new Box3())).toBe(false);
+  });
+});
+
+// review #77: no frame is drawn while the view is hidden.
+describe('boxOf', () => {
+  it('applies the transforms of the entities before any frame is drawn', () => {
+    const [content, entity] = [new Group(), new Group()];
+    entity.matrixAutoUpdate = false;
+    entity.matrix.copy(new Matrix4().makeTranslation(30, 0, 0));
+    entity.add(new Mesh(new BoxGeometry(2, 2, 2)));
+    content.add(entity);
+    const box = boxOf(content);
+    expect(box.min.toArray()).toEqual([29, -1, -1]);
+    expect(box.max.toArray()).toEqual([31, 1, 1]);
+    expect(boxOf(null).isEmpty()).toBe(true);
   });
 });

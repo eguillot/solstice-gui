@@ -6,6 +6,7 @@ import {
   MeshBasicMaterial,
   OctahedronGeometry,
   Vector3,
+  type Material,
   type Mesh,
 } from 'three';
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
@@ -22,6 +23,12 @@ const toMatrix = (m: Mat34) => new Matrix4().fromArray(toMatrix4Array(m));
 function isSelected(id: string, selection: string | null): boolean {
   return selection !== null && (id === selection || id.startsWith(`${selection}/`));
 }
+
+/**
+ * Ref of an object's material: frees it when the object goes. The mesh's
+ * `dispose={null}`, which keeps the shared geometry, also covers its children.
+ */
+const freeMaterial = (material: Material | null) => () => material?.dispose();
 
 function ObjectMesh({ object, showBack }: { object: SceneObject; showBack: boolean }) {
   const select = useAppStore((s) => s.select);
@@ -67,6 +74,7 @@ function ObjectMesh({ object, showBack }: { object: SceneObject; showBack: boole
       {sides.map(({ side, look, tint }) => (
         <mesh key={side} geometry={geometry} onClick={onClick} dispose={null}>
           <meshStandardMaterial
+            ref={freeMaterial}
             side={side}
             color={tint ?? look.color}
             metalness={look.metalness}

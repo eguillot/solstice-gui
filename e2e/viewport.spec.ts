@@ -53,18 +53,14 @@ const PIXELS = `(() => {
   }
   return sums;
 })()`;
-const keepView = (page: Page) => page.evaluate(`window.kept = ${PIXELS}; undefined`);
+const viewOf = (page: Page) => page.evaluate<number[]>(PIXELS);
 /**
- * Largest change of a block since `keepView` (0 to 255). The end of the
+ * Largest change of a block between two views (0 to 255). The end of the
  * controls' damping still moves the lines by less than a pixel, which the
  * blocks hide; a new framing moves whole objects.
  */
-const changeOfView = (page: Page) =>
-  page.evaluate<number>(
-    `(() => { const now = ${PIXELS}; let most = 0;
-      for (let i = 0; i < now.length; i++) most = Math.max(most, Math.abs(now[i] - window.kept[i]));
-      return most; })()`,
-  );
+const change = (a: number[], b: number[]) =>
+  Math.max(...a.map((v, i) => Math.abs(v - (b[i] ?? Infinity))));
 
 test('draws only when something changes, and keeps the camera of the user', async ({ page }) => {
   const draws = await countDraws(page);
@@ -78,18 +74,18 @@ test('draws only when something changes, and keeps the camera of the user', asyn
   await canvas.hover();
   for (let i = 0; i < 4; i++) await page.mouse.wheel(0, -240);
   expect(await settled(page, draws)).toBeGreaterThan(idle);
-  await keepView(page);
+  const zoomed = await viewOf(page);
 
   // An edit draws the change…
   await page.locator('.sg-tree__label', { hasText: 'control_room' }).click();
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
   await settled(page, draws);
-  expect(await changeOfView(page)).toBeGreaterThan(50);
+  expect(change(zoomed, await viewOf(page))).toBeGreaterThan(50);
   // …and undoing it gives the same view back: the camera has not moved.
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await page.locator('.sg-tree__label', { hasText: 'mirror' }).first().click();
   await settled(page, draws);
-  expect(await changeOfView(page)).toBeLessThan(10);
+  expect(change(zoomed, await viewOf(page))).toBeLessThan(10);
 });
 
 test('draws again when the view is shown after an edit made while hidden', async ({ page }) => {
@@ -104,4 +100,61 @@ test('draws again when the view is shown after an edit made while hidden', async
   const hidden = await draws();
   await page.getByRole('button', { name: 'Both', exact: true }).click();
   await expect.poll(draws).toBeGreaterThan(hidden);
+});
+
+// review #77: nothing is drawn while hidden, so the scene must be measured without a frame.
+for (const [first, second, label] of [
+  ['heliostat-field', 'microsolr', 'pt_reflector'],
+  ['microsolr', 'heliostat-field', 'control_room'],
+] as const) {
+  test(`frames ${second} loaded while the view is hidden`, async ({ page }) => {
+    const draws = await countDraws(page);
+    const load = async (hidden: boolean) => {
+      await page.goto('/');
+      const example = page.getByRole('combobox', { name: 'Load example' });
+      await example.selectOption(first);
+      await settled(page, draws);
+      if (hidden) await page.getByRole('button', { name: 'Text', exact: true }).click();
+      await example.selectOption(second);
+      await page.locator('.sg-tree__label', { hasText: label }).first().waitFor();
+      if (hidden) await page.getByRole('button', { name: 'Both', exact: true }).click();
+      await settled(page, draws);
+      return viewOf(page);
+    };
+    const shown = await load(false);
+    expect(change(shown, await load(true))).toBeLessThan(10);
+  });
+}
+
+test('frees the materials of a deleted object', async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as { freed: number };
+    w.freed = 0;
+    const gl = WebGL2RenderingContext.prototype;
+    const free = gl.deleteProgram;
+    gl.deleteProgram = function (program) {
+      w.freed++;
+      free.call(this, program);
+    };
+  });
+  const freed = () => page.evaluate(() => (window as unknown as { freed: number }).freed);
+  const draws = await countDraws(page);
+  await page.goto('/');
+  await page
+    .locator('input[type=file]')
+    .first()
+    .setInputFiles({
+      name: 'one.yaml',
+      mimeType: 'text/yaml',
+      buffer: Buffer.from(
+        '- sun: {dni: 1000}\n- entity:\n    name: box\n    primary: 0\n    geometry:\n' +
+          '      - cuboid: {size: [1, 2, 3]}\n        material: {matte: {reflectivity: 1}}\n',
+      ),
+    });
+  await page.locator('.sg-tree__label', { hasText: 'box' }).click();
+  await settled(page, draws);
+  const before = await freed();
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  // The shader program goes with the last material that uses it.
+  await expect.poll(freed).toBeGreaterThan(before);
 });
