@@ -204,9 +204,10 @@ See [`EMBEDDING.md`](EMBEDDING.md).
       installs as a package; embedded, no name, no _Run from_ when the host
       states the run folder, no layout switch where the panes fit side by side;
       demo scenes left out of the library
+- [x] A call that selects the node at a place of the text, for solver errors
+      (`selectAt`)
 - [ ] A call that applies the host's text as an edit (`setYaml` drops the undo
-      history), and one that selects the node at a place of the text (solver
-      errors)
+      history)
 
 ## UX audit 2026-12-16 (cross-cutting)
 A user's notes (the owner's), in

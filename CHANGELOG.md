@@ -7,12 +7,18 @@ release (`scripts/release-notes.sh`, skill `release`).
 
 ## [Unreleased]
 
+### Added
+
+- `selectAt(line, column)` on the editor's handle: selects the node at the
+  place of a Solstice error (`docs/EMBEDDING.md`, _Solver errors_).
+
 ### Fixed
 
 - 3D view: a scene opened after another is seen from the same angle as when it
   is opened first (it could be framed from below, #84).
 - 3D view: a ground at z = 0 hides the grid instead of flickering against it,
   and the axes show on it (#85).
+- The tree scrolls back to a node revealed again while selected.
 - Embedded: the menus and sliders keep the browser's own padding and border,
   whatever the host page sets on them.
 

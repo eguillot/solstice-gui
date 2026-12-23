@@ -50,13 +50,15 @@ function AliasTag({ alias, definition }: { alias: string; definition?: string })
 
 function Item({ node }: { node: OutlineNode }) {
   const selected = useAppStore((s) => s.selection === node.id);
+  // Revealed again while selected, it may have been scrolled away.
+  const revealTick = useAppStore((s) => (s.selection === node.id ? s.revealTick : 0));
   const reveal = useAppStore((s) => s.reveal);
   const open = useAppStore((s) => isOpen(s.tree, node));
   const store = useAppStoreApi();
   const ref = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     if (selected) ref.current?.scrollIntoView({ block: 'nearest' });
-  }, [selected]);
+  }, [selected, revealTick]);
   const { anchor, definition, material, viaAlias } = node;
   const label = (
     <span

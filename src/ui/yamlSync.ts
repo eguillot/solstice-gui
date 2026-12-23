@@ -29,15 +29,15 @@ export function patchesOf(changes: Changes): Patch[] {
 
 /**
  * The deepest outline node whose source contains `pos`, for selecting the
- * node under the cursor of the YAML pane. Nodes reached through an alias are
+ * node under the cursor of the YAML pane, or at the place of a solver error.
+ * Where one node ends and the next starts, the one that starts. Nodes reached through an alias are
  * skipped with their subtree: their range is the anchored node's, which the
  * anchored node itself already covers where it is written.
  */
 export function nodeAt(nodes: readonly OutlineNode[], pos: number): OutlineNode | undefined {
-  for (const n of nodes) {
-    if (n.viaAlias) continue;
-    if (!n.range || pos < n.range[0] || pos > n.range[1]) continue;
-    return nodeAt(n.children, pos) ?? n;
-  }
-  return undefined;
+  const written = nodes.filter((n) => !n.viaAlias && n.range && pos >= n.range[0]);
+  const hit =
+    written.find((n) => n.range && pos < n.range[1]) ??
+    written.find((n) => n.range && pos === n.range[1]);
+  return hit && (nodeAt(hit.children, pos) ?? hit);
 }

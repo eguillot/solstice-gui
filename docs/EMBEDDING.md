@@ -43,7 +43,8 @@ await editor.ready;                        // the `yaml` above is shown, its STL
 await editor.setYaml({ path, text }, assets?); // another file: edits and history dropped
 await editor.setAssets(assets);            // STL/PPM changed: text, history, selection kept
 editor.getText();                          // current YAML text (null when none)
-editor.select(id);                         // reveal a node by usage path, e.g. from a solver error
+editor.select(id);                         // reveal a node by usage path
+editor.selectAt(line, column?);            // reveal the node written there: see "Solver errors"
 editor.setSun({ azimuth, elevation });     // or null; RangeError out of the -D bounds
 editor.getSun();                           // the direction shown, null when unset
 editor.markSaved();                        // the host saved: clears the unsaved mark
@@ -244,9 +245,21 @@ interface Diagnostic {
 }
 ```
 
-solstice-web can turn a solver error (`solsticeDiagnostic` in its
-`editor.js`) into the same shape and pass it to `editor.select()` to reveal
-the node.
+### Solver errors
+Solstice names the place of an input error as `file:line:column`.
+`editor.selectAt(line, column)` selects the node written there and brings it
+into view (tree, properties, YAML pane), and returns its usage path. ✅
+
+- `line` and `column` are the message's own: from 1, columns in characters,
+  lines ended as libyaml ends them, a byte order mark not counted
+  (`src/yaml/position.ts`). Without a column, the first item of the line.
+- An error in a parameter selects the node that holds it: `sun` for its `dni`,
+  the entity for its `transform`.
+- It returns null and keeps the selection when no node is written there (a
+  comment, a line past the end) or when no file is open.
+- The place is looked up in the **current** text. Call it for an error in the
+  file being edited, after a pending `setYaml` has settled, and only while the
+  text is the one Solstice ran on.
 
 ## Rules the editor follows
 | # | Rule | Why | State |
