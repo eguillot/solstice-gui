@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState, type DragEvent } from 'react';
 import { useEditorOptions } from '../app/options';
 import { useAppStore, useAppStoreApi } from '../app/storeContext';
+import { findNode } from '../model/outline';
 import { DiagnosticsBar } from './DiagnosticsBar';
 import { canSwitchFocus, effectiveFocus, gridTemplate, useLayoutSize, type Focus } from './layout';
 import { OutlineTree } from './OutlineTree';
@@ -54,6 +55,7 @@ export function App() {
     () =>
       store.subscribe((s, before) => {
         if (s.revealTick === before.revealTick) return;
+        if (!s.file || s.selection === null || !findNode(s.file.outline, s.selection)) return;
         setFocus((f) => (effectiveFocus(f, size) === '3d' ? (compact ? 'text' : 'both') : f));
       }),
     [store, size, compact],

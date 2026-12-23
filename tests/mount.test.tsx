@@ -197,6 +197,22 @@ describe('mount', () => {
     expect(within(el).getAllByTitle('Select the item')).toHaveLength(1);
     fireEvent.click(within(el).getByRole('button', { name: 'line 2:14' }));
     expect(onSelect).toHaveBeenLastCalledWith(expect.objectContaining({ id: '1/sun' }));
+    // Whatever text is selected (review #88), except when copying the message.
+    const place = within(el).getByRole('button', { name: 'line 2:14' });
+    const line = place.closest('li') as HTMLElement;
+    const revealed = (selected: Node, click: HTMLElement) => {
+      act(() => h.select(null));
+      window.getSelection()?.selectAllChildren(selected);
+      expect(window.getSelection()?.isCollapsed).toBe(false);
+      fireEvent.click(click);
+      window.getSelection()?.removeAllRanges();
+      return onSelect.mock.lastCall?.[0].id === '1/sun';
+    };
+    const tree = el.querySelector('.sg-tree') as HTMLElement;
+    expect(revealed(tree, place)).toBe(true);
+    expect(revealed(tree, line)).toBe(true);
+    expect(revealed(line, place)).toBe(true);
+    expect(revealed(line, line)).toBe(false);
     // The project's other files do not change the text.
     await act(() => h.setAssets({ 'b.stl': STL }));
     expect(listed()).toHaveLength(2);
@@ -223,6 +239,7 @@ describe('mount', () => {
       within(el).getByRole('button', { name: 'Text' }).getAttribute('aria-pressed');
     expect(pressed()).toBe('false');
     act(() => void h.selectAt(99));
+    act(() => h.select('9/none'));
     expect(pressed()).toBe('false');
     act(() => void h.selectAt(2));
     expect(pressed()).toBe('true');

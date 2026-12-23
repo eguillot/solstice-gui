@@ -258,7 +258,8 @@ into view (tree, properties, YAML pane), and returns its usage path. ✅
   the entity for its `transform`.
 - It returns null and keeps the selection when no node is written there (a
   comment, a line past the end) or when no file is open.
-- On a compact container showing the 3D view, the editor switches to _Text_.
+- When only the 3D view is shown, the editor shows the text panes: _Text_ on a
+  compact container, _Both_ on a larger one.
 
 `editor.setDiagnostics(list)` lists messages in the editor's diagnostics bar,
 marked _Solstice_, before its own. ✅

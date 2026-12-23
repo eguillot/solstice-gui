@@ -17,8 +17,8 @@ release (`scripts/release-notes.sh`, skill `release`).
 
 ### Changed
 
-- On a phone, a node selected by the host shows the text panes, not only the
-  3D view.
+- When only the 3D view is shown, a node selected by the host or from a message
+  brings the text panes back: _Text_ on a phone, _Both_ on a larger screen.
 
 ### Fixed
 

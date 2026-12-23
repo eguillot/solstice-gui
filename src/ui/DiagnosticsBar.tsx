@@ -22,11 +22,14 @@ function Item({
   return (
     <li
       className={`sg-diag sg-diag--${d.severity}${node === undefined ? '' : ' sg-diag__target'}`}
-      // The whole line for the mouse, its button for the keyboard. Not while
-      // selecting its text, nor on the link.
+      // The whole line for the mouse, its button for the keyboard. Not on the
+      // link, nor when the click ends a selection of the line's own text.
       onClick={(e) => {
-        if (node === undefined || (e.target as Element).closest('a')) return;
-        if (window.getSelection()?.isCollapsed !== false) reveal(node);
+        const target = e.target as Element;
+        if (node === undefined || target.closest('a')) return;
+        const text = window.getSelection();
+        const selecting = text?.isCollapsed === false && e.currentTarget.contains(text.anchorNode);
+        if (target.closest('button') || !selecting) reveal(node);
       }}
     >
       {fromHost && <span className="sg-tag">Solstice</span>} <strong>{d.severity}</strong>
