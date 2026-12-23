@@ -9,12 +9,23 @@ const node = (page: Page, text: string) =>
 
 /** Drop files or folders of the disk on the middle of the page, as a user does. */
 async function drop(page: Page, paths: string[]): Promise<void> {
-  // Loading the 3D view blocks the page: Chromium then drops nothing.
   await expect(page.locator('canvas')).toBeVisible();
   const cdp = await page.context().newCDPSession(page);
   const data = { items: [], files: paths, dragOperationsMask: 1 };
-  for (const type of ['dragEnter', 'dragOver', 'drop'] as const)
-    await cdp.send('Input.dispatchDragEvent', { type, x: 400, y: 400, data });
+  await page.evaluate(() => {
+    delete document.documentElement.dataset.dropped;
+    window.addEventListener('drop', () => (document.documentElement.dataset.dropped = ''), {
+      capture: true,
+      once: true,
+    });
+  });
+  // While the 3D view settles, what is under the pointer changes, and Chromium
+  // turns the drop into a "dragleave" the app cannot act on: do it again.
+  await expect(async () => {
+    for (const type of ['dragEnter', 'dragOver', 'drop'] as const)
+      await cdp.send('Input.dispatchDragEvent', { type, x: 400, y: 400, data });
+    await expect(page.locator('html[data-dropped]')).toBeAttached({ timeout: 1000 });
+  }).toPass();
 }
 
 test('opens a dropped folder: the scene, its STL and its normal map', async ({ page }) => {
@@ -142,10 +153,15 @@ test.describe('a picked folder', () => {
     await expect(node(page, 'tower')).toBeVisible();
   });
 
-  test('offers neither for an example', async ({ page }) => {
+  // Asked by the owner: an example has no file, and nothing said why Save was not there.
+  test('says why an example cannot be saved', async ({ page }) => {
     await page.getByRole('combobox', { name: 'Load example' }).selectOption('heliostat-field');
     await expect(node(page, 'control_room')).toBeVisible();
-    await expect(save(page)).toHaveCount(0);
+    await node(page, 'control_room').click();
+    await page.getByLabel('name', { exact: true }).fill('office');
+    await expect(node(page, 'office')).toBeVisible();
+    await expect(save(page)).toBeDisabled();
+    await expect(save(page)).toHaveAttribute('title', /not opened from a folder/);
     await expect(page.getByRole('button', { name: 'Reload', exact: true })).toHaveCount(0);
   });
 });

@@ -11,7 +11,8 @@ localhost. Firefox and Safari offer nothing equivalent.
 ## Decision
 - **Where the API exists**, "Open folder…" and drag and drop keep the file
   handles, and the toolbar gains **Save** (also Ctrl+S) and **Reload**.
-  Elsewhere the app works as before, with Export. No dependency: the API is
+  Without a file to write (an example, "Open files…", another browser), Save
+  is disabled and its tooltip says why; Export works as before. No dependency: the API is
   wrapped in `src/io/project.ts`.
 - **The folder is opened read-only.** The browser asks for the right to write
   at the first Save.

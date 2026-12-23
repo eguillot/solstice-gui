@@ -34,6 +34,16 @@ interface ToolbarProps {
   project: Project;
 }
 
+/** What Save does, or why it cannot: a disabled button alone would not say. */
+function saveTitle(open: boolean, canSave: boolean, canPick: boolean): string {
+  if (canSave || !open) return 'Write your edits to the file on the disk (Ctrl+S)';
+  return canPick
+    ? 'This scene was not opened from a folder on your disk, so there is no file to write. ' +
+        'Export it, then use “Open folder…” on the folder that holds it.'
+    : 'This browser cannot write files from this page: use Export. ' +
+        'Chrome and Edge can, on an HTTPS or localhost address.';
+}
+
 export function Toolbar({ focus, onFocus, compact, project }: ToolbarProps) {
   const filesRef = useRef<HTMLInputElement>(null);
   const folderRef = useRef<HTMLInputElement>(null);
@@ -173,12 +183,12 @@ export function Toolbar({ focus, onFocus, compact, project }: ToolbarProps) {
           ↷
         </button>
       </span>
-      {canSave && (
+      {(toolbar.open || canSave) && (
         <button
           type="button"
-          disabled={!file || !edited.has(file.path)}
+          disabled={!file || !canSave || !edited.has(file.path)}
           onClick={() => void project.save()}
-          title="Write your edits to the file on the disk (Ctrl+S)"
+          title={saveTitle(file !== null, canSave, canPickFolder())}
         >
           Save
         </button>

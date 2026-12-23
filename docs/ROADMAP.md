@@ -140,6 +140,9 @@ Tick a box in the same PR that delivers it.
         choose an STL or PPM among the opened files
   - [x] Save the open scene to its file, and read the folder again on request
         (Chrome and Edge only, ADR 0008)
+  - Not planned here: a project zip, and projects kept in the browser.
+    solstice-web has both (its ADRs 0010 and 0011) and owns the project once
+    it embeds the editor (ADR 0006)
 - [x] Duplicate and delete entities, templates and instances
 - [x] Add an entity, instantiate a template
 - [x] Add a geometry to an entity; add, duplicate and delete its objects; choose
@@ -232,6 +235,9 @@ _Optional points_).
 - `.claude/skills/audit/SKILL.md` (#41): _Publishing_ step 1, "before
   creating anything else on GitHub (milestone, issues)", since the report
   PR itself is opened first.
+- `src/app/store.ts`, `src/ui/Toolbar.tsx` (#79): when the first scene of a
+  folder cannot be read, show the next one, or keep the open project whole;
+  say so when an unreadable scene is chosen in the menu.
 - `.github/workflows/release.yml` (#47): make `publish` idempotent: delete
   a draft release `vX.Y.Z` left by a failed run before `gh release
   create`, so "Re-run failed jobs" needs no manual cleanup.
