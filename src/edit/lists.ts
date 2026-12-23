@@ -12,7 +12,7 @@ import {
   type YAMLSeq,
 } from 'yaml';
 import { locate } from '../model/locate';
-import { deref, getValue, nodeRange } from '../yaml/nodes';
+import { anchorsInForce, deref, getValue, nodeRange } from '../yaml/nodes';
 import { anchorsIn } from './alias';
 import { insertPair } from './params';
 import type { Patch } from './patch';
@@ -242,14 +242,7 @@ export function anchorsBefore(
 ): { name: string; node: Node }[] {
   const root = doc.contents;
   if (!isSeq(root)) return [];
-  const inForce = new Map<string, unknown>();
-  visit(doc, {
-    Node(_, node) {
-      if ((nodeRange(node)?.[0] ?? 0) >= at) return visit.BREAK;
-      if (!isAlias(node) && node.anchor) inForce.set(node.anchor, node);
-      return undefined;
-    },
-  });
+  const inForce = anchorsInForce(doc, at);
   const found: { name: string; node: Node }[] = [];
   for (const item of root.items) {
     const node = isMap(item) ? getValue(item, key) : undefined;

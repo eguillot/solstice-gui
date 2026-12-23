@@ -269,3 +269,17 @@ describe('on the examples', () => {
     LARGE_SCENE_TIMEOUT,
   );
 });
+
+// review #76: the comment is about `transform`.
+it('leaves the comment below the last child to the next key', () => {
+  const head = '- entity:\n    name: a\n';
+  const tail = '    # about the next key\n    transform: {translation: [1, 0, 0]}\n';
+  for (const child of [
+    '    children:\n    - name: b\n',
+    '    children:\n      - name: b\n        # b\n',
+  ]) {
+    const text = head + child + tail;
+    const doc = parseDocument(text, PARSE_OPTIONS);
+    expect(applyPatches(text, removeEntity(text, doc, '0/entity/children/0'))).toBe(head + tail);
+  }
+});

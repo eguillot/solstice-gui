@@ -286,7 +286,7 @@ class SceneBuilder {
    * where an alias uses it, with that use's bounds; an unused one is still
    * checked, as warnings.
    */
-  private spectrum(value: unknown, usage: Map<string, number>): void {
+  private spectrum(value: unknown, usage: ReadonlyMap<string, number>): void {
     const anchor = anchorOf(value);
     if (anchor && (usage.get(anchor) ?? 0) > 0) return;
     for (const d of readSpectrumList(

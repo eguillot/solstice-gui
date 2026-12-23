@@ -13,7 +13,7 @@ import {
 } from 'yaml';
 import { locate } from '../model/locate';
 import { siblingNames } from '../model/names';
-import { deref, getText, getValue, nodeRange, scalarText } from '../yaml/nodes';
+import { anchoredNodes, deref, getText, getValue, nodeRange, scalarText } from '../yaml/nodes';
 import { anchorsIn, checkBindings } from './alias';
 import {
   anchorsBefore,
@@ -84,13 +84,7 @@ export function nextName(name: string, taken: ReadonlySet<string>): string {
 }
 
 export function anchorNames(doc: Document): Set<string> {
-  const names = new Set<string>();
-  visit(doc, {
-    Node(_, node) {
-      if (!isAlias(node) && node.anchor) names.add(node.anchor);
-    },
-  });
-  return names;
+  return new Set(anchoredNodes(doc).flatMap((node) => node.anchor ?? []));
 }
 
 export interface Duplicate {

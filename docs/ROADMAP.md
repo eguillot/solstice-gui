@@ -147,6 +147,8 @@ Tick a box in the same PR that delivers it.
       return code — see OPEN_QUESTIONS)
 - [ ] Mesh quadrics in a Web Worker (clipping runs on the main thread today;
       the display cell cap keeps it bounded)
+- [x] Large scenes: draw the 3D view on demand, share the mesh of identical
+      objects, keep the user's camera on an edit
 - [ ] Rendering for large heliostat fields: one double-sided mesh per object
       (front/back colour from `gl_FrontFacing`, inverted since Solstice's
       front is clockwise) and instancing of shared geometries (aliases,

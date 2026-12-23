@@ -10,7 +10,7 @@ import {
   type YAMLMap,
   type YAMLSeq,
 } from 'yaml';
-import { deref, nodeRange } from '../yaml/nodes';
+import { anchorsInForce, deref, nodeRange } from '../yaml/nodes';
 import type { Range } from '../yaml/types';
 import type { Patch } from './patch';
 
@@ -71,16 +71,7 @@ export function checkBindings(doc: Document, target: unknown, at: number): void 
   });
   if (inner.length === 0) return;
   // The definition of each anchor in force at `at`: the last one before it.
-  const inForce = new Map<string, unknown>();
-  visit(doc, {
-    Node(_, node) {
-      const start = nodeRange(node)?.[0];
-      if (start === undefined) return undefined;
-      if (start >= at) return visit.BREAK; // document order: nothing before `at` follows
-      if (!isAlias(node) && node.anchor) inForce.set(node.anchor, node);
-      return undefined;
-    },
-  });
+  const inForce = anchorsInForce(doc, at);
   for (const a of inner) {
     if (inForce.get(a.source) !== deref(doc, a).node) {
       throw new Error(
