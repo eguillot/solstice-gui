@@ -4,7 +4,8 @@ import { useAppStore, useAppStoreApi } from '../app/storeContext';
 import { addEntity, templatesFor } from '../edit/entities';
 import { addObject } from '../edit/geometry';
 import type { Patch } from '../edit/patch';
-import { SHAPE_KEYS } from '../model/outline';
+import { addShared, type NewShared } from '../edit/shared';
+import { MATERIAL_KEYS, SHAPE_KEYS } from '../model/outline';
 
 interface Added {
   patches: Patch[];
@@ -99,6 +100,25 @@ export function AddEntityMenu({
       add={(text, doc, value) =>
         addEntity(text, doc, parent, value === '-' ? undefined : value.slice(1))
       }
+    />
+  );
+}
+
+const SHARED = ['medium', 'spectrum'].map((k) => ({ value: k, label: k }));
+const MATERIALS = MATERIAL_KEYS.map((k) => ({ value: `material ${k}`, label: k }));
+
+/** Adds a top-level material, medium or spectrum, for the file to share through its anchor. */
+export function AddSharedMenu({ locked }: { locked?: string | undefined }) {
+  return (
+    <AddMenu
+      title="Add shared"
+      options={SHARED}
+      group={{ label: 'Material', options: MATERIALS }}
+      locked={locked}
+      add={(text, doc, value) => {
+        const [kind, descriptor] = value.split(' ');
+        return addShared(text, doc, kind as NewShared, descriptor);
+      }}
     />
   );
 }

@@ -173,6 +173,8 @@ describe('formSections for sun and materials', () => {
       ['cuboid', 'cuboid'],
       ['material', '(material)'],
       ['front: thin_dielectric', 'material.front.thin_dielectric'],
+      ['front: medium_i', 'material.front.thin_dielectric.medium_i'],
+      ['front: medium_t', 'material.front.thin_dielectric.medium_t'],
       ['front: normal_map', 'material.front.thin_dielectric.normal_map'],
       ['back: mirror', 'material.back.mirror'],
       ['back: normal_map', 'material.back.mirror.normal_map'],

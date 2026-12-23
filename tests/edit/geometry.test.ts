@@ -1,15 +1,9 @@
 import { isMap, parseDocument } from 'yaml';
 import { describe, expect, it } from 'vitest';
 import { duplicateEntity, removeEntity } from '../../src/edit/entities';
-import {
-  addObject,
-  duplicateObject,
-  materialsFor,
-  removeGeometry,
-  removeObject,
-  setMaterial,
-} from '../../src/edit/geometry';
+import { addObject, duplicateObject, removeGeometry, removeObject } from '../../src/edit/geometry';
 import { applyPatches } from '../../src/edit/patch';
+import { setValue, sharedFor } from '../../src/edit/shared';
 import { switchKind } from '../../src/edit/structure';
 import { locate } from '../../src/model/locate';
 import { buildOutline, findNode, SHAPE_KEYS } from '../../src/model/outline';
@@ -39,7 +33,7 @@ const objectAt = (text: string, id: string) => {
 };
 const material = (text: string, id: string, value: string) => {
   const { doc, node } = objectAt(text, id);
-  const after = applyPatches(text, setMaterial(text, doc, node, value));
+  const after = applyPatches(text, setValue(text, doc, node, 'material', value));
   parse(after);
   return after;
 };
@@ -135,7 +129,7 @@ describe('material of an object', () => {
 
   it('offers the materials defined before', () => {
     const { doc, node } = objectAt(text, id);
-    expect(materialsFor(text, doc, node)).toEqual(['m']);
+    expect(sharedFor(text, doc, node, 'material', 'material')).toEqual(['m']);
   });
 
   it('adds, changes and keeps the rest', () => {

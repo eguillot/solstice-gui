@@ -2,16 +2,15 @@ import { isAlias, isMap, isPair, isScalar, isSeq, parseDocument } from 'yaml';
 import type { Document, Pair, YAMLMap, YAMLSeq } from 'yaml';
 import { locate } from '../model/locate';
 import { PARSE_OPTIONS } from '../yaml/load';
-import { getValue, nodeRange } from '../yaml/nodes';
+import { getValue } from '../yaml/nodes';
 import { anchorsIn, checkBindings } from './alias';
-import { anchorsBefore, checkUnused, copyAfter, itemSpan, removeItem, slotIn } from './lists';
-import { insertPair } from './params';
+import { checkUnused, copyAfter, itemSpan, removeItem, slotIn } from './lists';
 import { applyPatches, type Patch } from './patch';
 import { removePair } from './structure';
 
 /**
- * The objects of a geometry (M5), as text patches: add, duplicate, remove,
- * and choose the material (spec: solstice-format.md#geometry). Nothing is
+ * The objects of a geometry (M5), as text patches: add, duplicate and
+ * remove (spec: solstice-format.md#geometry). Nothing is
  * invented: a new object has a shape without parameters and no material,
  * reported until they are filled in.
  */
@@ -124,30 +123,4 @@ export function removeObject(text: string, doc: Document, id: string): Patch[] {
   }
   checkUnused(doc, list.items[index]);
   return [removeItem(text, list, index)];
-}
-
-/** Anchors of the top-level materials that the `material` of `object` can name. */
-export function materialsFor(text: string, doc: Document, object: YAMLMap): string[] {
-  const at =
-    nodeRange(getValue(object, 'material'))?.[0] ?? insertPair(text, object, 'material', '').start;
-  return anchorsBefore(doc, 'material', at).map((m) => m.name);
-}
-
-/**
- * Patches writing `value` (`*mirror`, `{matte: {}}`) as the material of
- * `object`, in place of the old one, which is refused when it declares an
- * anchor used elsewhere.
- */
-export function setMaterial(text: string, doc: Document, object: YAMLMap, value: string): Patch[] {
-  const pair = pairOf(object, 'material');
-  if (!pair) return [insertPair(text, object, 'material', value)];
-  checkUnused(doc, pair.value, 'Not changed');
-  const key = nodeRange(pair.key);
-  if (!key) throw new Error('`material` has no source range');
-  // From the colon: an anchor or a line break before the old value goes with it.
-  const start = text.indexOf(':', key[1]) + 1;
-  let end = Math.max(start, nodeRange(pair.value)?.[1] ?? start);
-  while (end > start && /\s/.test(text[end - 1] ?? '')) end--;
-  const insert = ` ${value}`;
-  return text.slice(start, end) === insert ? [] : [{ start, end, insert }];
 }

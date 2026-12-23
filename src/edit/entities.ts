@@ -26,6 +26,7 @@ import {
   type ListSlot,
 } from './lists';
 import type { Patch } from './patch';
+import type { NewShared } from './shared';
 import { stringScalar } from './scalar';
 import { removePair } from './structure';
 
@@ -48,12 +49,12 @@ export interface EntityItem {
   value: unknown;
   /** Aliases above the item: its text is then shared by every usage of theirs. */
   via: string[];
-  top?: 'entity' | 'template' | 'geometry';
+  top?: 'entity' | 'template' | 'geometry' | NewShared;
 }
 
-/** Undefined when `id` is not that of an entity, a template or a top-level geometry. */
+/** Undefined when `id` is not that of an entity or of a top-level item but the sun and the atmosphere. */
 export function entityItem(doc: Document, id: string): EntityItem | undefined {
-  const top = /^(\d+)\/(entity|template|geometry)$/.exec(id);
+  const top = /^(\d+)\/(entity|template|geometry|material|medium|spectrum)$/.exec(id);
   if (top) {
     const list = doc.contents;
     const index = Number(top[1]);
@@ -82,7 +83,7 @@ export function nextName(name: string, taken: ReadonlySet<string>): string {
   }
 }
 
-function anchorNames(doc: Document): Set<string> {
+export function anchorNames(doc: Document): Set<string> {
   const names = new Set<string>();
   visit(doc, {
     Node(_, node) {
@@ -102,7 +103,8 @@ export interface Duplicate {
  * Copy an entity or a template after itself, its text and comments kept:
  * - an entity gets the next free name, since siblings must have different
  *   ones (spec: solstice-format.md#entity);
- * - a top-level geometry gets the next free anchor, like a template;
+ * - a top-level geometry, material, medium or spectrum gets the next free
+ *   anchor, like a template;
  * - a template keeps its name, which only counts where it is used, and gets
  *   the next free anchor, which is how the file refers to it;
  * - the other anchors are left out: a second `&x` would capture the aliases
@@ -115,27 +117,32 @@ export function duplicateEntity(text: string, doc: Document, id: string): Duplic
   const at = entityItem(doc, id);
   if (!at) throw new Error('not an entity');
   if (isAlias(at.value)) {
+    if (at.top && at.top !== 'entity') {
+      throw new Error(`It is only another mention of *${at.value.source}: duplicate that one`);
+    }
     throw new Error(
       `Both copies of *${at.value.source} would have the same name; duplicate the entity that holds it instead`,
     );
   }
   const entity = at.value;
-  if (!isMap(entity) && !(at.top === 'geometry' && isSeq(entity))) throw new Error('not an entity');
+  const named = at.top === undefined || at.top === 'entity';
+  if (!isMap(entity) && !(isSeq(entity) && !named && at.top !== 'template')) {
+    throw new Error('not an entity');
+  }
   const span = itemSpan(text, at.list, at.index);
   const [start, end] = span;
   checkBindings(doc, at.item, end);
 
   const edits: Patch[] = [];
-  const shared = at.top === 'template' || at.top === 'geometry';
   for (const a of anchorsIn(text, at.item, start)) {
-    if (shared && a.node === entity) {
+    if (!named && a.node === entity) {
       const next = nextName(a.name, anchorNames(doc));
       edits.push({ start: a.token[0], end: a.token[1], insert: `&${next}` });
     } else {
       edits.push({ start: a.cut[0], end: a.cut[1], insert: '' });
     }
   }
-  if (!shared && isMap(entity)) {
+  if (named && isMap(entity)) {
     const raw = getValue(entity, 'name');
     const name = scalarText(deref(doc, raw).node);
     const range = nodeRange(raw);

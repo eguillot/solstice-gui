@@ -72,3 +72,44 @@ test('builds an entity from nothing: shape, material, primary', async ({ page })
   // One geometry only: the menu is now on the geometry.
   await expect(page.getByRole('combobox', { name: 'Add object' })).toHaveCount(0);
 });
+
+test('adds a shared material made of a shared medium and uses it', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('combobox', { name: 'Load example' }).selectOption('heliostat-field');
+  const selected = page.locator('.sg-tree__label--selected');
+  const errors = page.locator('.sg-props .sg-field__error');
+  const shared = page.getByRole('combobox', { name: 'Add shared' });
+  await shared.selectOption('medium');
+  await expect(selected).toContainText('medium_1');
+  await expect(errors).toHaveCount(2);
+  await page.getByRole('textbox', { name: 'refractive_index' }).fill('1.5');
+  await page.getByRole('textbox', { name: 'extinction' }).fill('0');
+  await expect(errors).toHaveCount(0);
+  await shared.selectOption('material dielectric');
+  await expect(selected).toContainText('material_1');
+  await expect(errors).toHaveCount(2);
+  await page.getByRole('combobox', { name: 'medium_i' }).selectOption('*medium_1');
+  await page.getByRole('combobox', { name: 'medium_t' }).selectOption('*medium_1');
+  await expect(errors).toHaveCount(0);
+  await expect(page.getByText(/^▾?\s*1 info/)).toBeVisible();
+  // Used by the material: not deleted.
+  await page.locator('.sg-tree__label', { hasText: 'medium_1' }).click();
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(errors).toContainText('*medium_1 (2 times)');
+});
+
+test('fills a shared spectrum and gives it to a mirror', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('combobox', { name: 'Load example' }).selectOption('heliostat-field');
+  const errors = page.locator('.sg-props .sg-field__error');
+  await page.getByRole('combobox', { name: 'Add shared' }).selectOption('spectrum');
+  await expect(errors).toContainText('an empty spectrum');
+  await page.getByLabel('Paste spectrum from a spreadsheet').fill('0.3\t0.9\n0.8\t0.95');
+  await page.getByRole('button', { name: /^Replace/ }).click();
+  await expect(errors).toHaveCount(0);
+  await page.locator('.sg-tree__label', { hasText: 'concrete' }).first().click();
+  await page.getByRole('button', { name: 'Edit reflectivity per wavelength' }).click();
+  await page.getByRole('combobox', { name: 'spectrum' }).selectOption('*spectrum_1');
+  await expect(page.getByRole('textbox', { name: 'reflectivity data 1' })).toHaveValue('0.9');
+  await expect(errors).toHaveCount(0);
+});
