@@ -101,10 +101,10 @@ export function triangulatedDisk(radius: number, nsteps: number): Sheet {
 }
 
 /** Fixed-point scale of Star-CliPpeR's default device (precision 6): 2^20. */
-const SCALE = 2 ** 20;
+export const SCALE = 2 ** 20;
 const llround = (v: number) => Math.sign(v) * Math.round(Math.abs(v)); // std::llround
 
-function toInt(v: number): number {
+export function toInt(v: number): number {
   if (!(Math.abs(v) <= TOOL_CLIP_RANGE)) throw new Error(`clip coordinate ${v} out of range`);
   return llround(v * SCALE);
 }

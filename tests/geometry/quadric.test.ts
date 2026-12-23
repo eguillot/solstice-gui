@@ -250,4 +250,25 @@ describe('display cap on grid cells', () => {
     });
     expect(r.uncut).toEqual([1]);
   });
+  it('leaves the contours that can hole a capped hemisphere disc unchecked (D10)', () => {
+    const bow: Polyclip['contour'] = [
+      [-1, -1],
+      [1, 1],
+      [1, -1],
+      [-1, 1],
+    ];
+    const r = meshQuadric(
+      {
+        surface: { kind: 'hemisphere', radius: 2 },
+        clips: [
+          square(1),
+          { operation: 'AND', contour: bow },
+          { operation: 'SUB', contour: circleContour(0.05, [0.5, 0], 8) },
+        ],
+        slices: 64,
+      },
+      100,
+    );
+    expect(r).toMatchObject({ uncut: [], unchecked: [1, 2] });
+  });
 });

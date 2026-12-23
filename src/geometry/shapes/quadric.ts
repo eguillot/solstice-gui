@@ -4,7 +4,13 @@
  * clipped, then every vertex is lifted onto `z = f(x, y)`. Port of `ssol_punched_surface_setup` [SSOL].
  * spec: solstice-format.md#quadrics-common-rules
  */
-import { andBounds, andRadius, type Bounds2, type Polyclip } from '../clip/polyclip';
+import {
+  andBounds,
+  andRadius,
+  isSelfIntersecting,
+  type Bounds2,
+  type Polyclip,
+} from '../clip/polyclip';
 import { clipSheet, triangulatedDisk, triangulatedPlane, type Sheet } from '../clip/sheet';
 import { solverD10 } from '../clip/solverGrid';
 import type { Mesh } from '../mesh';
@@ -122,8 +128,8 @@ export interface QuadricMesh {
   drawnSlices: number;
   /**
    * Polyclips leaving a hole Solstice does not cut (D10), on the solver's
-   * grid: from the drawn sheet (`clipSheet`) when it is the solver's, worked
-   * out analytically (`solverD10`) when the display cap made it coarser.
+   * grid: from the drawn sheet (`clipSheet`) when it is the solver's, from the
+   * solver triangles concerned (`solverD10`) when the display cap made it coarser.
    */
   uncut: readonly number[];
   /** Polyclips whose D10 status cannot be established under the display cap. */
@@ -161,9 +167,12 @@ export function meshQuadric(p: QuadricParams, maxCells = Infinity): QuadricMesh 
     drawnSlices = capDiscSlices(slices, maxCells);
     sheet = triangulatedDisk(disc.r, drawnSlices);
     if (drawnSlices < slices) {
-      // No analytic check on the disc: every SUB contour is left unchecked.
-      const subs = p.clips.flatMap((c, i) => (c.operation === 'SUB' ? [i] : []));
-      solver = { uncut: [], unchecked: subs };
+      // No check on the solver's disc: every contour that can leave a hole is
+      // unchecked, i.e. SUB, and AND crossing itself (even-odd rule).
+      const holed = p.clips.flatMap((c, i) =>
+        c.operation === 'SUB' || isSelfIntersecting(c.contour) ? [i] : [],
+      );
+      solver = { uncut: [], unchecked: holed };
     }
   } else {
     const bounds = andBounds(p.clips);

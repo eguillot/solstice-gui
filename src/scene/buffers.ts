@@ -105,7 +105,7 @@ function cachedQuadric(object: SceneObject, surface: QuadricSurface): MeshResult
     });
   }
   const capped = entry.drawn < entry.slices;
-  // `uncut` is on the solver's grid (worked out analytically when capped).
+  // `uncut` is on the solver's grid (checked apart when capped).
   for (const i of entry.uncut) {
     diagnostics.push({
       severity: 'warning',
@@ -120,7 +120,7 @@ function cachedQuadric(object: SceneObject, surface: QuadricSurface): MeshResult
     diagnostics.push({
       severity: 'info',
       message:
-        `${object.label}: clip[${i}] may lie inside a single solver grid triangle; ` +
+        `${object.label}: clip[${i}] may leave a hole inside a single solver grid triangle; ` +
         'whether Solstice cuts it (D10) cannot be checked at display resolution.',
       spec: 'clip',
       ...at(i),
