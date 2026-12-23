@@ -103,6 +103,9 @@ test('draws again when the view is shown after an edit made while hidden', async
 });
 
 // review #77: nothing is drawn while hidden, so the scene must be measured without a frame.
+// The scenes are opened as files, without their STL files: each STL that arrives can frame
+// the scene again, from wherever the camera is in its animation, so the final angle would
+// depend on the speed of the machine.
 for (const [first, second, label] of [
   ['heliostat-field', 'microsolr', 'pt_reflector'],
   ['microsolr', 'heliostat-field', 'control_room'],
@@ -111,11 +114,11 @@ for (const [first, second, label] of [
     const draws = await countDraws(page);
     const load = async (hidden: boolean) => {
       await page.goto('/');
-      const example = page.getByRole('combobox', { name: 'Load example' });
-      await example.selectOption(first);
+      const file = page.locator('input[type=file]').first();
+      await file.setInputFiles(`examples/${first}.yaml`);
       await settled(page, draws);
       if (hidden) await page.getByRole('button', { name: 'Text', exact: true }).click();
-      await example.selectOption(second);
+      await file.setInputFiles(`examples/${second}.yaml`);
       await page.locator('.sg-tree__label', { hasText: label }).first().waitFor();
       if (hidden) await page.getByRole('button', { name: 'Both', exact: true }).click();
       await settled(page, draws);
