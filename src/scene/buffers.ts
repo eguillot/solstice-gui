@@ -2,7 +2,12 @@ import { BufferAttribute, BufferGeometry } from 'three';
 import type { Mesh } from '../geometry/mesh';
 import { meshCuboid } from '../geometry/shapes/cuboid';
 import { meshCylinder } from '../geometry/shapes/cylinder';
-import { meshQuadric, type QuadricSurface } from '../geometry/shapes/quadric';
+import {
+  cutSheet,
+  meshQuadric,
+  type CutSheet,
+  type QuadricSurface,
+} from '../geometry/shapes/quadric';
 import { meshSphere } from '../geometry/shapes/sphere';
 import type { SceneObject } from '../model/scene';
 import type { Diagnostic } from '../yaml/types';
@@ -40,9 +45,27 @@ let cachedVertices = 0;
 
 const verticesOf = (m?: Mesh) => (m ? m.positions.length / 3 : 0);
 
-/** Empty the mesh cache (tests). */
+/**
+ * The last cut sheets, most recently used last: the mirrors of a field often
+ * differ only by their focal length, and cutting is nearly all the cost.
+ */
+const sheetCache = new Map<string, CutSheet>();
+const MAX_CACHED_SHEETS = 16;
+
+const cachedSheet: typeof cutSheet = (plan, clips) => {
+  const key = JSON.stringify([plan, clips]);
+  const sheet = sheetCache.get(key) ?? cutSheet(plan, clips);
+  sheetCache.delete(key);
+  sheetCache.set(key, sheet);
+  const oldest = sheetCache.keys().next().value;
+  if (sheetCache.size > MAX_CACHED_SHEETS && oldest !== undefined) sheetCache.delete(oldest);
+  return sheet;
+};
+
+/** Empty the mesh and sheet caches (tests). */
 export function clearMeshCache(): void {
   meshCache.clear();
+  sheetCache.clear();
   cachedVertices = 0;
 }
 
@@ -82,6 +105,7 @@ function cachedQuadric(object: SceneObject, surface: QuadricSurface): MeshResult
     const r = meshQuadric(
       slices === undefined ? { surface, clips } : { surface, clips, slices },
       MAX_DISPLAY_CELLS,
+      cachedSheet,
     );
     return {
       mesh: r.mesh,
