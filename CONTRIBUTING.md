@@ -47,8 +47,9 @@ npm run lint && npm run typecheck && npm test && npm run build
 - `npm run bench` measures the editor on a heliostat field (after
   `npm run build`): `npm run bench -- --heliostats 1000 --facets 30`, or your
   own scenes (`npm run bench -- local/plant.yaml`), and `--gpu` to use the
-  graphics card. Compare figures made on the same machine. Options:
-  `scripts/bench-fields.mjs`.
+  graphics card. Where `npx playwright install` does not work (macOS 13), add
+  `--channel chrome` to use the installed Chrome. Compare figures made on the
+  same machine and browser. Options: `scripts/bench-fields.mjs`.
 
 ## Adding a shape
 

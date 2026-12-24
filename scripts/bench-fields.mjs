@@ -1,7 +1,7 @@
 // Measures the editor on heliostat fields (issue #92). Run by hand, not in CI:
 //   npm run build && npm run bench -- --heliostats 1000
-// It prints the time to read a scene (in Node), then to load it, select an
-// entity, rename it and turn the view in Chromium. Figures depend on the
+// It prints the time to read a scene (in Node), then to load it, select a
+// heliostat, rename it and turn the view in Chromium. Figures depend on the
 // machine: compare runs made on the same one. Options:
 //   --heliostats N   heliostats of the generated field (1000)
 //   --facets N       mirrors per heliostat (1)
@@ -9,6 +9,8 @@
 //                    length per heliostat (4)
 //   --gpu            open a window and use the graphics card; without it,
 //                    drawing is done in software
+//   --channel NAME   use an installed browser, chrome or msedge, instead of the
+//                    one of Playwright (which has none for older systems)
 //   --write FILE     only write the generated field (e.g. in local/)
 //   FILE...          measure these scenes instead of a generated one
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -25,6 +27,7 @@ const { values, positionals } = parseArgs({
     facets: { type: 'string', default: '1' },
     bands: { type: 'string', default: '4' },
     gpu: { type: 'boolean', default: false },
+    channel: { type: 'string' },
     write: { type: 'string' },
   },
 });
@@ -194,16 +197,19 @@ async function measure(browser, url, file) {
     out['load (ms)'] = await settled(start, 3000);
   });
   await step(async () => {
-    // An entity, whose selection changes the picture. The tower if there is one.
-    const entities = page.locator('.sg-tree__label[data-kind="entity"]');
-    const tower = entities.filter({ hasText: 'tower' });
-    const row = ((await tower.count()) > 0 ? tower : entities).first();
+    // A heliostat, going by the names: renaming the tower would break the target of
+    // every pivot that aims at one of its anchors.
+    const top = '.sg-tree > li'; // entities of the file, not those of templates
+    const entity = '.sg-tree__label[data-kind="entity"]';
+    const entities = page.locator(`${top} > ${entity}, ${top} > details > summary > ${entity}`);
+    const others = entities.filter({ hasNotText: /tower|receiver|target/i });
+    const row = ((await others.count()) > 0 ? others : entities).first();
     const start = await now();
     await row.click();
     out['select (ms)'] = await settled(start, 1000);
     const name = page.getByRole('textbox', { name: 'name' }).first();
     const edited = await now();
-    await name.fill('tower2');
+    await name.fill(`${await name.inputValue()}_2`);
     out['edit (ms)'] = await settled(edited, 1500);
   });
   // Last: the camera glides on after the mouse, for a long time when images are slow.
@@ -237,15 +243,17 @@ if (values.write) {
   console.log(`${values.write}: ${(text.length / 1e6).toFixed(1)} MB`);
 } else {
   if (!existsSync('dist/index.html')) throw new Error('no build: run `npm run build` first');
-  const dir = mkdtempSync(join(tmpdir(), 'bench-fields-'));
-  const server = await preview({ preview: { port: 0 }, logLevel: 'error' });
+  // First: when the browser is missing, nothing is left open.
   const browser = await chromium.launch({
     headless: !values.gpu,
+    ...(values.channel ? { channel: values.channel } : {}),
     args: [
       '--enable-precise-memory-info',
       ...(values.gpu ? [] : ['--use-gl=swiftshader', '--enable-unsafe-swiftshader']),
     ],
   });
+  const dir = mkdtempSync(join(tmpdir(), 'bench-fields-'));
+  const server = await preview({ preview: { port: 0 }, logLevel: 'error' });
   try {
     let files = positionals;
     if (generated) {
