@@ -28,7 +28,8 @@
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "typecheck": "tsc -b",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "bench": "node scripts/bench-fields.mjs"
   },
   "dependencies": {
     "@codemirror/commands": "^6.11.2",
