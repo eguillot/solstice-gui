@@ -196,7 +196,20 @@ class SceneBuilder {
     };
     roots.forEach((r) => index(r, undefined));
     const topIndex = (e: SceneEntity) => Number(e.id.slice(0, e.id.indexOf('/')));
-    const find = (identifier: string, among: readonly SceneEntity[]) => {
+    // The first entity of each name in a list, made once: every heliostat of a
+    // field looks its anchor up among all of them.
+    const named = new Map<readonly SceneEntity[], Map<string, SceneEntity>>();
+    const byName = (list: readonly SceneEntity[]) => {
+      let names = named.get(list);
+      if (!names) {
+        names = new Map();
+        for (const e of list) if (!names.has(e.name)) names.set(e.name, e);
+        named.set(list, names);
+      }
+      return names;
+    };
+    /** `visible` tells which top-level entities Solstice has read. */
+    const find = (identifier: string, visible: (root: SceneEntity) => boolean) => {
       const dot = identifier.lastIndexOf('.');
       if (dot < 0) return undefined;
       const path = identifier
@@ -204,11 +217,13 @@ class SceneBuilder {
         .split('.')
         .filter((t) => t !== ''); // strtok
       const anchorName = identifier.slice(dot + 1);
-      let list = among;
+      let list = roots;
       let entity: SceneEntity | undefined;
       for (const name of path) {
-        entity = list.find((e) => e.name === name);
-        if (!entity) return undefined;
+        entity = byName(list).get(name);
+        // The first root of a name comes before the others: when it is not
+        // read yet, none is.
+        if (!entity || (list === roots && !visible(entity))) return undefined;
         list = entity.children;
       }
       return entity?.anchors.find((a) => a.name === anchorName);
@@ -217,10 +232,9 @@ class SceneBuilder {
       const written = pivot.target.identifier;
       const self = written.startsWith('self.');
       const identifier = self ? `${top.name}${written.slice(4)}` : written;
-      const visible = roots.filter((r) =>
-        self ? topIndex(r) <= top.index : topIndex(r) < top.index,
+      const anchor = find(identifier, (root) =>
+        self ? topIndex(root) <= top.index : topIndex(root) < top.index,
       );
-      const anchor = find(identifier, visible);
       const report = (severity: 'error' | 'warning', message: string) => {
         const d: Diagnostic = { severity, message: `${label} target: ${message}`, spec: 'pivots' };
         const range = pivot.target.range ?? pivot.range;
@@ -228,7 +242,7 @@ class SceneBuilder {
         this.diagnostics.push(d);
       };
       if (!anchor) {
-        const later = !self && find(identifier, roots);
+        const later = !self && find(identifier, () => true);
         report(
           'error',
           `undefined anchor \`${written}\`` +

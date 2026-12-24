@@ -13,6 +13,11 @@ release (`scripts/release-notes.sh`, skill `release`).
   than Solstice uses: the warning was missing for a hole touching the side of a
   grid triangle (#12) and for a contour crossing itself (#13).
 
+### Changed
+
+- Heliostat fields load faster (#92): mirrors that differ only by their focal
+  length are cut once, and an anchor aimed at by a whole field is found at once.
+
 ## [0.4.0] — 2026-12-23
 
 The host page can show an error of a Solstice run on the item it is about, and
