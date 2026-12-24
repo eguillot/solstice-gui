@@ -1,0 +1,171 @@
+import { BatchedMesh, Color, Group, Matrix4, Raycaster, Vector3 } from 'three';
+import { describe, expect, it, vi } from 'vitest';
+import type { Mesh } from '../src/geometry/mesh';
+import type { Mat34 } from '../src/geometry/transform';
+import type { SceneEntity, SceneObject } from '../src/model/scene';
+import { groupItems, isBatchable, ObjectBatches, type BatchItem } from '../src/scene/batches';
+import { meshOf } from '../src/scene/buffers';
+import { boxOf } from '../src/scene/framing';
+import { objectsOf, placeScene } from '../src/scene/placement';
+
+const at = (x: number, y = 0, z = 0): Mat34 => [1, 0, 0, 0, 1, 0, 0, 0, 1, x, y, z];
+const object = (id: string, size: number, transform = at(0)): SceneObject => ({
+  id,
+  label: id,
+  shape: 'cuboid',
+  front: 'matte',
+  back: 'matte',
+  transform,
+  params: { shape: 'cuboid', size: [size, size, size] },
+});
+const cube = (size: number): Mesh => {
+  const { mesh } = meshOf(object('cube', size));
+  if (!mesh) throw new Error('no mesh');
+  return mesh;
+};
+const item = (id: string, x: number, more: Partial<BatchItem> = {}): BatchItem => ({
+  id,
+  mesh: cube(2),
+  world: at(x),
+  front: 'mirror',
+  back: 'matte',
+  ...more,
+});
+const drawn = (parent: Group) => parent.children as BatchedMesh[];
+const pickedIn = (batch: BatchedMesh, i: number) =>
+  (batch.getColorAt(i, new Color()) as Color).r === 0;
+
+describe('placeScene (spec: solstice-format.md#pivots)', () => {
+  // A quarter turn about Z: x → y.
+  const turn: Mat34 = [0, 1, 0, -1, 0, 0, 0, 0, 1, 0, 0, 0];
+  const entity = (id: string, more: Partial<SceneEntity>): SceneEntity =>
+    ({ id, transform: at(0), objects: [], anchors: [], children: [], ...more }) as SceneEntity;
+  const roots = [
+    entity('a', {
+      transform: at(10),
+      objects: [object('a/o', 1, at(1))],
+      children: [entity('a/b', { transform: at(0, 0, 5), objects: [object('a/b/o', 1, at(2))] })],
+    }),
+    entity('c', { objects: [object('c/o', 1)] }),
+  ];
+
+  it('composes parent · entity · pivot · object', () => {
+    const { objects } = placeScene(roots, new Map([['a', turn]]));
+    const centres = objects.map(({ object, world }) => [object.id, ...world.slice(9)]);
+    expect(centres).toEqual([
+      ['a/o', 10, 1, 0],
+      ['a/b/o', 10, 2, 5],
+      ['c/o', 0, 0, 0],
+    ]);
+  });
+  it('lists the objects in the order it places them', () => {
+    const placed = placeScene(roots, new Map()).objects.map((p) => p.object);
+    expect(objectsOf(roots)).toEqual(placed);
+  });
+});
+
+describe('groupItems', () => {
+  it('makes one group per pair of front and back materials, in the order of the file', () => {
+    const groups = groupItems([
+      item('a', 0),
+      item('b', 0, { back: 'mirror' }),
+      item('c', 0),
+      item('d', 0, { front: 'matte', back: 'mirror' }),
+    ]);
+    expect([...groups.values()].map((g) => g.map((i) => i.id))).toEqual([['a', 'c'], ['b'], ['d']]);
+  });
+  it('splits a group over the vertex limit, counting a shared mesh once', () => {
+    const big = { mesh: cube(3) }; // 36 vertices, as the other cube
+    const items = [item('a', 0), item('b', 0), item('c', 0, big), item('d', 0, big)];
+    const ids = (max: number) =>
+      [...groupItems(items, max).values()].map((g) => g.map((i) => i.id));
+    expect(ids(72)).toEqual([['a', 'b', 'c', 'd']]);
+    expect(ids(71)).toEqual([
+      ['a', 'b'],
+      ['c', 'd'],
+    ]);
+    // A mesh over the limit is drawn all the same.
+    expect(ids(1)).toEqual(ids(71));
+  });
+  it('leaves transparent and wireframe sides out', () => {
+    expect(isBatchable({ front: 'mirror', back: 'unknown' })).toBe(true);
+    expect(isBatchable({ front: 'mirror', back: 'dielectric' })).toBe(false);
+    expect(isBatchable({ front: 'virtual', back: 'virtual' })).toBe(false);
+  });
+});
+
+describe('ObjectBatches', () => {
+  const setUp = (items: BatchItem[]) => {
+    const parent = new Group();
+    const batches = new ObjectBatches(parent);
+    batches.update(items);
+    return { parent, batches };
+  };
+
+  it('moves the objects without building their buffers again', () => {
+    const { parent, batches } = setUp([item('a', 0), item('b', 10)]);
+    const [before] = drawn(parent);
+    expect(boxOf(parent).max.x).toBe(11);
+    batches.update([item('a', 0), item('b', 20)]);
+    expect(drawn(parent)).toEqual([before]);
+    expect(boxOf(parent).max.x).toBe(21);
+    expect(before!.getMatrixAt(1, new Matrix4()).elements[12]).toBe(20);
+  });
+
+  it('follows added, changed and deleted objects, and frees what goes', () => {
+    const { parent, batches } = setUp([item('a', 0), item('b', 10)]);
+    const [first] = drawn(parent);
+    const dispose = vi.spyOn(first!, 'dispose');
+    const freeMaterial = vi.spyOn(first!.material, 'dispose');
+    batches.update([item('a', 0), item('b', 10, { mesh: cube(4) }), item('c', 30)]);
+    expect(dispose).toHaveBeenCalledTimes(1);
+    expect(freeMaterial).toHaveBeenCalledTimes(1);
+    expect(drawn(parent).map((b) => b.instanceCount)).toEqual([3]);
+    expect(boxOf(parent).max.x).toBe(31);
+    batches.update([item('a', 0, { front: 'matte' })]);
+    expect(drawn(parent).map((b) => b.instanceCount)).toEqual([1]);
+    batches.update([]);
+    expect(parent.children).toEqual([]);
+    expect(boxOf(parent).isEmpty()).toBe(true);
+  });
+
+  it('marks the selection and all that is under it, also after an edit', () => {
+    const { parent, batches } = setUp([item('1/e/o', 0), item('1/e2/o', 5), item('2/o', 10)]);
+    const marks = () => [0, 1, 2].map((i) => pickedIn(drawn(parent)[0]!, i));
+    expect(marks()).toEqual([false, false, false]);
+    batches.select('1/e');
+    expect(marks()).toEqual([true, false, false]);
+    // The instances now stand for other nodes.
+    batches.update([item('0/o', 0), item('1/e/o', 5), item('1/e/p', 10)]);
+    expect(marks()).toEqual([false, true, true]);
+    // New buffers keep it.
+    batches.update([item('1/e/o', 0), item('x', 5, { mesh: cube(4) }), item('y', 10)]);
+    expect(marks()).toEqual([true, false, false]);
+    batches.select(null);
+    expect(marks()).toEqual([false, false, false]);
+  });
+
+  it('names the object under a ray, seen from either side', () => {
+    const { parent, batches } = setUp([item('a', 0), item('b', 10)]);
+    parent.updateWorldMatrix(true, true);
+    const under = (x: number, z: number, dz: number) => {
+      const [hit] = new Raycaster(new Vector3(x, 0, z), new Vector3(0, 0, dz)).intersectObject(
+        parent,
+      );
+      return hit && batches.idAt(hit.object, hit.batchId);
+    };
+    expect(under(10, 50, -1)).toBe('b');
+    expect(under(0, 50, -1)).toBe('a');
+    expect(under(0, 0, 1)).toBe('a'); // from inside the cube
+    expect(under(5, 50, -1)).toBeUndefined();
+    expect(batches.idAt(new Group(), 0)).toBeUndefined();
+  });
+
+  it('removes and frees everything when disposed', () => {
+    const { parent, batches } = setUp([item('a', 0), item('b', 0, { back: 'mirror' })]);
+    const spies = drawn(parent).map((b) => vi.spyOn(b, 'dispose'));
+    batches.dispose();
+    expect(parent.children).toEqual([]);
+    for (const spy of spies) expect(spy).toHaveBeenCalledTimes(1);
+  });
+});

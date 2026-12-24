@@ -17,6 +17,8 @@ release (`scripts/release-notes.sh`, skill `release`).
 
 - Heliostat fields load faster (#92): mirrors that differ only by their focal
   length are cut once, and an anchor aimed at by a whole field is found at once.
+- The 3D view of a large field moves smoothly (#92): opaque objects are drawn
+  together, in a few calls however many they are, instead of two per object.
 
 ## [0.4.0] — 2026-12-23
 

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import {
   BackSide,
   FrontSide,
@@ -6,23 +6,22 @@ import {
   MeshBasicMaterial,
   OctahedronGeometry,
   Vector3,
+  type Group,
   type Material,
-  type Mesh,
+  type Mesh as ThreeMesh,
 } from 'three';
-import { useFrame, type ThreeEvent } from '@react-three/fiber';
+import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { useAppStore } from '../app/storeContext';
-import { multiply, toMatrix4Array, type Mat34 } from '../geometry/transform';
-import type { SceneAnchor, SceneEntity, SceneObject } from '../model/scene';
-import { holdGeometry, meshOf, sharedGeometry } from './buffers';
+import type { Mesh } from '../geometry/mesh';
+import { toMatrix4Array, type Mat34 } from '../geometry/transform';
+import type { SceneAnchor, SceneObject } from '../model/scene';
+import { isBatchable, isSelected, ObjectBatches, type BatchItem } from './batches';
+import { holdGeometry, meshOf, sharedGeometry, type MeshResult } from './buffers';
 import { clickTarget } from './pick';
-import { ANCHOR_COLOR, BACK_TINT, LOOKS, SELECTED } from './materials';
+import { objectsOf, placeScene, type PlacedAnchors } from './placement';
+import { ANCHOR_COLOR, BACK_TINT, LOOKS, SELECTED, SELECTED_INTENSITY } from './materials';
 
 const toMatrix = (m: Mat34) => new Matrix4().fromArray(toMatrix4Array(m));
-
-/** True when `id` is the selection or lies under it in the tree. */
-function isSelected(id: string, selection: string | null): boolean {
-  return selection !== null && (id === selection || id.startsWith(`${selection}/`));
-}
 
 /**
  * Ref of an object's material: frees it when the object goes. The mesh's
@@ -30,34 +29,63 @@ function isSelected(id: string, selection: string | null): boolean {
  */
 const freeMaterial = (material: Material | null) => () => material?.dispose();
 
-function ObjectMesh({ object, showBack }: { object: SceneObject; showBack: boolean }) {
+/** The opaque objects, in a few draw calls however many they are. */
+function Batches({ items, showBack }: { items: readonly BatchItem[]; showBack: boolean }) {
+  const select = useAppStore((s) => s.select);
+  const selection = useAppStore((s) => s.selection);
+  const invalidate = useThree((s) => s.invalidate);
+  const group = useRef<Group>(null);
+  const batches = useRef<ObjectBatches | null>(null);
+  // The batches are not React's: each effect below applies one input to them.
+  useLayoutEffect(() => {
+    if (!group.current) return undefined;
+    const made = new ObjectBatches(group.current);
+    batches.current = made;
+    return () => {
+      made.dispose();
+      batches.current = null;
+    };
+  }, []);
+  useLayoutEffect(() => {
+    batches.current?.update(items);
+    invalidate();
+  }, [items, invalidate]);
+  useLayoutEffect(() => {
+    batches.current?.select(selection);
+    invalidate();
+  }, [selection, invalidate]);
+  useLayoutEffect(() => {
+    batches.current?.tintBack(showBack);
+    invalidate();
+  }, [showBack, invalidate]);
+
+  return (
+    <group
+      ref={group}
+      onClick={(e: ThreeEvent<MouseEvent>) => {
+        const id = batches.current?.idAt(e.object, e.batchId);
+        if (id === undefined) return;
+        e.stopPropagation();
+        select(clickTarget(e.intersections, id));
+      }}
+    />
+  );
+}
+
+interface ObjectMeshProps {
+  object: SceneObject;
+  mesh: Mesh;
+  world: Mat34;
+  showBack: boolean;
+}
+
+/** An object with a transparent or wireframe side, drawn alone. */
+function ObjectMesh({ object, mesh, world, showBack }: ObjectMeshProps) {
   const select = useAppStore((s) => s.select);
   const selected = useAppStore((s) => isSelected(object.id, s.selection));
-  const stl = useAppStore((s) =>
-    object.params?.shape === 'stl' ? s.file?.stl.get(String(object.params.path)) : undefined,
-  );
-
-  const report = useAppStore((s) => s.reportMeshDiagnostics);
-  const { params, clips } = object;
-  // An edit rebuilds the model, so `params` is new each time; the mesh comes
-  // from a cache keyed by its values, and the geometry follows the mesh.
-  const built = useMemo(() => {
-    if (!params) return { diagnostics: [] };
-    if (params.shape === 'stl')
-      return { mesh: stl?.status === 'ok' ? stl.mesh : undefined, diagnostics: [] };
-    return meshOf({ ...object, params, ...(clips ? { clips } : {}) });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `object` identity is not a mesh input
-  }, [params, clips, stl]);
-  const { mesh } = built;
-  const geometry = useMemo(() => (mesh ? sharedGeometry(mesh) : undefined), [mesh]);
-  useEffect(() => (mesh ? holdGeometry(mesh) : undefined), [mesh]);
-  useEffect(() => {
-    report(object.id, built.diagnostics);
-    return () => report(object.id, []); // removed or re-meshed: drop its diagnostics
-  }, [report, object.id, built]);
-
-  const matrix = useMemo(() => toMatrix(object.transform), [object.transform]);
-  if (!geometry) return null;
+  const geometry = useMemo(() => sharedGeometry(mesh), [mesh]);
+  useEffect(() => holdGeometry(mesh), [mesh]);
+  const matrix = useMemo(() => toMatrix(world), [world]);
 
   const onClick = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation();
@@ -70,7 +98,7 @@ function ObjectMesh({ object, showBack }: { object: SceneObject; showBack: boole
   ] as const;
 
   return (
-    <group matrix={matrix} matrixAutoUpdate={false} userData={{ nodeId: object.id }}>
+    <group matrix={matrix} matrixAutoUpdate={false}>
       {sides.map(({ side, look, tint }) => (
         <mesh key={side} geometry={geometry} onClick={onClick} dispose={null}>
           <meshStandardMaterial
@@ -84,7 +112,7 @@ function ObjectMesh({ object, showBack }: { object: SceneObject; showBack: boole
             depthWrite={look.opacity >= 1}
             wireframe={look.wireframe ?? false}
             emissive={selected ? SELECTED : '#000000'}
-            emissiveIntensity={selected ? 0.55 : 0}
+            emissiveIntensity={selected ? SELECTED_INTENSITY : 0}
           />
         </mesh>
       ))}
@@ -106,7 +134,7 @@ const markerSelected = markerLook(SELECTED);
 function AnchorMarker({ anchor }: { anchor: SceneAnchor }) {
   const select = useAppStore((s) => s.select);
   const selected = useAppStore((s) => isSelected(anchor.id, s.selection));
-  const ref = useRef<Mesh>(null);
+  const ref = useRef<ThreeMesh>(null);
   useFrame(({ camera }) => {
     const mesh = ref.current;
     if (!mesh) return;
@@ -131,55 +159,84 @@ function AnchorMarker({ anchor }: { anchor: SceneAnchor }) {
   );
 }
 
-interface GroupProps {
-  entity: SceneEntity;
-  showBack: boolean;
-  showAnchors: boolean;
-  /** Pivot transforms by entity id (spec: solstice-format.md#pivots). */
-  poses: ReadonlyMap<string, Mat34>;
-}
-
-function EntityGroup({ entity, showBack, showAnchors, poses }: GroupProps) {
-  const pose = poses.get(entity.id);
-  // The pivot turns the entity's content after its own transform ([ANIM] compose_node_transform_R).
-  const matrix = useMemo(
-    () => toMatrix(pose ? multiply(entity.transform, pose) : entity.transform),
-    [entity.transform, pose],
-  );
+/** The markers of an entity's anchors, in its frame. */
+function AnchorGroup({ anchors, world }: PlacedAnchors) {
+  const matrix = useMemo(() => toMatrix(world), [world]);
   return (
-    <group matrix={matrix} matrixAutoUpdate={false} userData={{ nodeId: entity.id }}>
-      {entity.objects.map((o) => (
-        <ObjectMesh key={o.id} object={o} showBack={showBack} />
-      ))}
-      {showAnchors && entity.anchors.map((a) => <AnchorMarker key={a.id} anchor={a} />)}
-      {entity.children.map((c) => (
-        <EntityGroup
-          key={c.id}
-          entity={c}
-          showBack={showBack}
-          showAnchors={showAnchors}
-          poses={poses}
-        />
+    <group matrix={matrix} matrixAutoUpdate={false}>
+      {anchors.map((a) => (
+        <AnchorMarker key={a.id} anchor={a} />
       ))}
     </group>
   );
 }
 
-export function SceneContent({ showBack, showAnchors }: Omit<GroupProps, 'entity' | 'poses'>) {
+/**
+ * The mesh of every object, by id, from the cache of `meshOf`; what meshing
+ * finds goes to the diagnostics.
+ */
+function useMeshes(objects: readonly SceneObject[]): ReadonlyMap<string, MeshResult> {
+  const stl = useAppStore((s) => s.file?.stl);
+  const report = useAppStore((s) => s.reportMeshDiagnostics);
+  const built = useMemo(
+    () =>
+      new Map(
+        objects.map((o): [string, MeshResult] => {
+          if (o.params?.shape !== 'stl') return [o.id, meshOf(o)];
+          const entry = stl?.get(String(o.params.path));
+          return [
+            o.id,
+            { diagnostics: [], ...(entry?.status === 'ok' ? { mesh: entry.mesh } : {}) },
+          ];
+        }),
+      ),
+    [objects, stl],
+  );
+  useEffect(() => {
+    const found = [...built].filter(([, { diagnostics }]) => diagnostics.length > 0);
+    for (const [id, { diagnostics }] of found) report(id, diagnostics);
+    // Removed or meshed again: drop them. The store applies both in one update.
+    return () => {
+      for (const [id] of found) report(id, []);
+    };
+  }, [built, report]);
+  return built;
+}
+
+interface SceneContentProps {
+  showBack: boolean;
+  showAnchors: boolean;
+}
+
+export function SceneContent({ showBack, showAnchors }: SceneContentProps) {
   const roots = useAppStore((s) => s.file?.scene.roots);
   const poses = useAppStore((s) => s.file?.pivots.poses);
-  if (!roots || !poses) return null;
+  const placement = useMemo(
+    () => placeScene(roots ?? [], poses ?? new Map<string, Mat34>()),
+    [roots, poses],
+  );
+  // The sun turns the pivots: other places, same objects and meshes.
+  const objects = useMemo(() => objectsOf(roots ?? []), [roots]);
+  const meshes = useMeshes(objects);
+  const { together, alone } = useMemo(() => {
+    const together: BatchItem[] = [];
+    const alone: Omit<ObjectMeshProps, 'showBack'>[] = [];
+    for (const { object, world } of placement.objects) {
+      const mesh = meshes.get(object.id)?.mesh;
+      if (!mesh) continue;
+      const { id, front, back } = object;
+      if (isBatchable(object)) together.push({ id, mesh, world, front, back });
+      else alone.push({ object, mesh, world });
+    }
+    return { together, alone };
+  }, [placement, meshes]);
   return (
     <>
-      {roots.map((e) => (
-        <EntityGroup
-          key={e.id}
-          entity={e}
-          showBack={showBack}
-          showAnchors={showAnchors}
-          poses={poses}
-        />
+      <Batches items={together} showBack={showBack} />
+      {alone.map((o) => (
+        <ObjectMesh key={o.object.id} {...o} showBack={showBack} />
       ))}
+      {showAnchors && placement.anchors.map((a) => <AnchorGroup key={a.id} {...a} />)}
     </>
   );
 }
