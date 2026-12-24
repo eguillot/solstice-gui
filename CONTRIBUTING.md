@@ -44,6 +44,11 @@ npm run lint && npm run typecheck && npm test && npm run build
   copies to keep in sync). Both folders are excluded from Prettier and
   EditorConfig fixes on purpose: do not reformat them.
 - `npm run e2e` runs the Playwright smoke tests against a production build.
+- `npm run bench` measures the editor on a heliostat field (after
+  `npm run build`): `npm run bench -- --heliostats 1000 --facets 30`, or your
+  own scenes (`npm run bench -- local/plant.yaml`), and `--gpu` to use the
+  graphics card. Compare figures made on the same machine. Options:
+  `scripts/bench-fields.mjs`.
 
 ## Adding a shape
 
