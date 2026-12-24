@@ -147,6 +147,68 @@ export function hemisphereDisc(radius: number, clips: readonly Polyclip[]) {
 }
 
 /**
+ * The sheet a quadric is lifted from. The same plan and polyclips always give
+ * the same cut sheet, whatever the surface: mirrors of different focal lengths
+ * share it.
+ */
+export interface SheetPlan {
+  /** The AND bounds of a grid, or the radius of the hemisphere's disc. */
+  extent: Bounds2 | number;
+  /** Slices the solver would use. */
+  slices: number;
+  /** Slices drawn, after the display cap. */
+  drawnSlices: number;
+}
+
+export interface CutSheet {
+  sheet: Sheet;
+  /** See `QuadricMesh`. */
+  uncut: readonly number[];
+  unchecked: readonly number[];
+}
+
+function planSheet({ surface, clips, slices }: QuadricParams, maxCells: number): SheetPlan {
+  if (surface.kind === 'hemisphere') {
+    const disc = hemisphereDisc(surface.radius, clips);
+    if (!(disc.r > 0)) throw new Error('null hemisphere disc radius');
+    const n = slices ?? disc.slices;
+    return { extent: disc.r, slices: n, drawnSlices: capDiscSlices(n, maxCells) };
+  }
+  const bounds = andBounds(clips);
+  if (!bounds) throw new Error('infinite or null punched surface');
+  const n = slices ?? autoSlices(surface, bounds);
+  return { extent: bounds, slices: n, drawnSlices: capSlices(bounds, n, maxCells) };
+}
+
+/** Builds and clips the sheet of `plan`: nearly all the cost of a mesh. */
+export function cutSheet(plan: SheetPlan, clips: readonly Polyclip[]): CutSheet {
+  const { extent, slices, drawnSlices } = plan;
+  let sheet: Sheet;
+  let solver: { uncut: number[]; unchecked: number[] } | undefined;
+  if (typeof extent === 'number') {
+    sheet = triangulatedDisk(extent, drawnSlices);
+    if (drawnSlices < slices) {
+      // No check on the solver's disc: every contour that can leave a hole is
+      // unchecked, i.e. SUB, and AND crossing itself (even-odd rule).
+      const holed = clips.flatMap((c, i) =>
+        c.operation === 'SUB' || isSelfIntersecting(c.contour) ? [i] : [],
+      );
+      solver = { uncut: [], unchecked: holed };
+    }
+  } else {
+    sheet = triangulatedPlane(extent, drawnSlices);
+    if (drawnSlices < slices) solver = solverD10(extent, slices, clips);
+  }
+  // No polyclip, no clipping (hemisphere only): keep the exact disc.
+  const clipped = clips.length > 0 ? clipSheet(sheet, clips) : { ...sheet, uncut: [] };
+  return {
+    sheet: { coords: clipped.coords, indices: clipped.indices },
+    uncut: solver ? solver.uncut : clipped.uncut,
+    unchecked: solver ? solver.unchecked : [],
+  };
+}
+
+/**
  * Mesh of a clipped quadric in its local frame, front side (+Z) clockwise.
  * `maxCells` caps the sheet for display (the solver has no such cap): grid
  * cells for the plane, `n²` for an `n`-slice disc (about `2n²` triangles,
@@ -154,49 +216,28 @@ export function hemisphereDisc(radius: number, clips: readonly Polyclip[]) {
  * Throws when the AND bounds are empty ("infinite or null punched surface",
  * not for the hemisphere) or too thin, or when the hemisphere disc has a null
  * radius; the schema reports those cases beforehand.
+ * `cut` lets a caller keep the cut sheets; the mesh shares their indices.
  */
-export function meshQuadric(p: QuadricParams, maxCells = Infinity): QuadricMesh {
-  let sheet: Sheet;
-  let slices: number;
-  let drawnSlices: number;
-  let solver: { uncut: number[]; unchecked: number[] } | undefined;
-  if (p.surface.kind === 'hemisphere') {
-    const disc = hemisphereDisc(p.surface.radius, p.clips);
-    if (!(disc.r > 0)) throw new Error('null hemisphere disc radius');
-    slices = p.slices ?? disc.slices;
-    drawnSlices = capDiscSlices(slices, maxCells);
-    sheet = triangulatedDisk(disc.r, drawnSlices);
-    if (drawnSlices < slices) {
-      // No check on the solver's disc: every contour that can leave a hole is
-      // unchecked, i.e. SUB, and AND crossing itself (even-odd rule).
-      const holed = p.clips.flatMap((c, i) =>
-        c.operation === 'SUB' || isSelfIntersecting(c.contour) ? [i] : [],
-      );
-      solver = { uncut: [], unchecked: holed };
-    }
-  } else {
-    const bounds = andBounds(p.clips);
-    if (!bounds) throw new Error('infinite or null punched surface');
-    slices = p.slices ?? autoSlices(p.surface, bounds);
-    drawnSlices = capSlices(bounds, slices, maxCells);
-    sheet = triangulatedPlane(bounds, drawnSlices);
-    if (drawnSlices < slices) solver = solverD10(bounds, slices, p.clips);
-  }
-  // No polyclip, no clipping (hemisphere only): keep the exact disc.
-  const clipped = p.clips.length > 0 ? clipSheet(sheet, p.clips) : { ...sheet, uncut: [] };
+export function meshQuadric(
+  p: QuadricParams,
+  maxCells = Infinity,
+  cut: typeof cutSheet = cutSheet,
+): QuadricMesh {
+  const plan = planSheet(p, maxCells);
+  const { sheet, uncut, unchecked } = cut(plan, p.clips);
   const z = quadricZ(p.surface);
-  const n = clipped.coords.length / 2;
+  const n = sheet.coords.length / 2;
   const positions = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) {
-    const x = clipped.coords[2 * i] ?? 0;
-    const y = clipped.coords[2 * i + 1] ?? 0;
+    const x = sheet.coords[2 * i] ?? 0;
+    const y = sheet.coords[2 * i + 1] ?? 0;
     positions.set([x, y, z(x, y)], 3 * i);
   }
   return {
-    mesh: { positions, indices: clipped.indices },
-    slices,
-    drawnSlices,
-    uncut: solver ? solver.uncut : clipped.uncut,
-    unchecked: solver ? solver.unchecked : [],
+    mesh: { positions, indices: sheet.indices },
+    slices: plan.slices,
+    drawnSlices: plan.drawnSlices,
+    uncut,
+    unchecked,
   };
 }

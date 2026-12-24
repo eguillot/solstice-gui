@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { meshQuadric } from '../src/geometry/shapes/quadric';
 import { buildSceneModel, type SceneObject } from '../src/model/scene';
-import { MAX_DISPLAY_CELLS, meshOf } from '../src/scene/buffers';
+import { clearMeshCache, MAX_DISPLAY_CELLS, meshOf } from '../src/scene/buffers';
 import { loadYaml } from '../src/yaml/load';
 
 // Diagnostics found while meshing quadrics (spec: solstice-format.md#clip, D10).
@@ -80,5 +81,38 @@ describe('meshOf diagnostics', () => {
       meshOf(firstObject('parabol: {focal: 2, clip: [{operation: AND, circle: {radius: 1}}]}'))
         .diagnostics,
     ).toEqual([]);
+  });
+});
+
+describe('cut sheets shared between surfaces', () => {
+  const clip = [
+    { operation: 'AND', contour: [[-3, -2], [-3, 2], [3, 2], [3, -2]] }, // prettier-ignore
+    { operation: 'SUB', contour: [[0, 0], [0, 1], [1, 0]] }, // prettier-ignore
+  ] as const;
+  const yaml =
+    'clip: [{operation: AND, vertices: [[-3,-2],[-3,2],[3,2],[3,-2]]}, {operation: SUB, vertices: [[0,0],[0,1],[1,0]]}]';
+  const parabol = (focal: number, slices: number) =>
+    meshOf(firstObject(`parabol: {focal: ${focal}, slices: ${slices}, ${yaml}}`)).mesh!;
+
+  it('cuts mirrors that differ by their focal length once, each keeping its own mesh', () => {
+    clearMeshCache();
+    const meshes = [50, 80, 120].map((f) => parabol(f, 16));
+    expect(meshes[1]!.indices).toBe(meshes[0]!.indices);
+    expect(meshes[2]!.indices).toBe(meshes[0]!.indices);
+    [50, 80, 120].forEach((focal, i) => {
+      const alone = meshQuadric({ surface: { kind: 'parabol', focal }, clips: clip, slices: 16 });
+      expect(meshes[i]).toEqual(alone.mesh);
+    });
+  });
+  it('does not share a sheet of other slices, polyclips or disc', () => {
+    clearMeshCache();
+    parabol(50, 16);
+    const alone = meshQuadric({ surface: { kind: 'parabol', focal: 50 }, clips: clip, slices: 12 });
+    expect(parabol(50, 12)).toEqual(alone.mesh);
+    const bowl = (radius: number) =>
+      meshOf(firstObject(`hemisphere: {radius: ${radius}, slices: 8}`)).mesh!;
+    expect(bowl(1).positions).not.toEqual(bowl(2).positions);
+    const { mesh } = meshQuadric({ surface: { kind: 'hemisphere', radius: 2 }, clips: [], slices: 8 }); // prettier-ignore
+    expect(bowl(2)).toEqual(mesh);
   });
 });
