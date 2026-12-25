@@ -30,7 +30,8 @@ editor is meant to join.
 - In Chrome and Edge, a scene opened from a folder (or dropped) can be written
   back with _Save_ (Ctrl+S) and read again with _Reload_.
 - Examples, with real installations by PROMES-CNRS: MICROSOL-R parabolic
-  troughs, a linear Fresnel system, a solar tower with 393 heliostats.
+  troughs, a linear Fresnel system, a solar tower with 393 heliostats. The
+  solar furnace of Odeillo (20,666 mirrors) is rebuilt from published plans.
 
 **See**
 
@@ -93,3 +94,5 @@ with Méso-Star.
 The MICROSOL-R example is © CNRS 2017, the linear Fresnel and solar tower
 examples © CNRS 2018, GPL v3 or later: tutorials by PROMES-CNRS from the
 [LABEX SOLSTICE site](https://www.labex-solstice.fr/solstice-software/).
+The Odeillo example is written by `scripts/odeillo.ts`, from the field plan of
+PROMES-CNRS and the thesis of F. Hénault (1987), both cited in the file.

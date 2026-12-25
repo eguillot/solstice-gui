@@ -13,6 +13,8 @@ release (`scripts/release-notes.sh`, skill `release`).
   follows the system; a menu of the toolbar sets one, kept for the next visit.
   Embedded, the host decides (`theme`, `setTheme`, `onThemeChange`,
   `toolbar.theme`): the editor stays dark unless told otherwise.
+- Example: the 1 MW solar furnace of Odeillo (PROMES-CNRS), with its 63 heliostats
+  and its concentrator, 20,666 mirrors in all.
 
 ### Fixed
 

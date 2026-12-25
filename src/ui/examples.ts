@@ -54,4 +54,10 @@ export const EXAMPLES: readonly Example[] = [
     title: 'Solar tower, 393 heliostats (PROMES-CNRS)',
     load: () => files({ 'solar-tower.yaml': import('../../examples/solar-tower.yaml?raw') }),
   },
+  // Written by scripts/odeillo.ts from published plans.
+  {
+    id: 'odeillo',
+    title: 'Odeillo solar furnace, 20,666 mirrors',
+    load: () => files({ 'odeillo.yaml': import('../../examples/odeillo.yaml?raw') }),
+  },
 ];
