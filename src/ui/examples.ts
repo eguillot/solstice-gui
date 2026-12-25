@@ -60,4 +60,10 @@ export const EXAMPLES: readonly Example[] = [
     title: 'Odeillo solar furnace, 20,666 mirrors',
     load: () => files({ 'odeillo.yaml': import('../../examples/odeillo.yaml?raw') }),
   },
+  // Written by scripts/themis.ts from a published note.
+  {
+    id: 'themis',
+    title: 'Thémis solar tower, 107 heliostats',
+    load: () => files({ 'themis.yaml': import('../../examples/themis.yaml?raw') }),
+  },
 ];

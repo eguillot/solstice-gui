@@ -15,6 +15,8 @@ release (`scripts/release-notes.sh`, skill `release`).
   `toolbar.theme`): the editor stays dark unless told otherwise.
 - Example: the 1 MW solar furnace of Odeillo (PROMES-CNRS), with its 63 heliostats
   and its concentrator, 20,666 mirrors in all.
+- Example: the Thémis solar tower, with the 107 heliostats used by PROMES-CNRS,
+  of 9 modules and 52 mirrors each.
 
 ### Fixed
 
