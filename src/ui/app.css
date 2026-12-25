@@ -199,8 +199,19 @@
   color: var(--sg-muted);
 }
 
-/* As wide as its longest folder otherwise, at the expense of the file's name. */
+/* The list, as wide as its longest folder otherwise, gives way before the file's name. */
+.sg-toolbar > .sg-toolbar__run {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  /* So large that the name loses nothing: a fraction of a pixel cuts it. */
+  flex-shrink: 1000000;
+  min-width: 0;
+}
+
 .sg-toolbar__run select {
+  flex: 0 1 auto;
+  min-width: 4.5rem;
   max-width: 9rem;
 }
 

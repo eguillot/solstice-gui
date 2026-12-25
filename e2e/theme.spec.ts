@@ -70,12 +70,22 @@ test('changes the 3D view and the YAML pane, keeping the camera and the selectio
   expect(change(night, await viewOf(page))).toBeLessThan(10);
 });
 
-test('leaves room for the file name beside the menus', async ({ page }) => {
-  await page.setViewportSize({ width: 1300, height: 800 });
-  await page.goto('/');
-  await page.getByRole('combobox', { name: 'Load example' }).selectOption('microsolr');
-  const name = page.locator('.sg-toolbar__file');
-  await expect(name).toHaveText(/examples\/microsolr\.yaml/);
-  const cut = await name.evaluate((el) => el.scrollWidth - el.clientWidth);
-  expect(cut).toBeLessThanOrEqual(0);
-});
+// The width of the text depends on the fonts of the computer.
+for (const spacing of ['0', '0.5px']) {
+  test(`leaves room for the file name beside the menus: letters + ${spacing}`, async ({ page }) => {
+    await page.setViewportSize({ width: 1300, height: 800 });
+    await page.goto('/');
+    await page.addStyleTag({ content: `.sg-toolbar * { letter-spacing: ${spacing}; }` });
+    await page.getByRole('combobox', { name: 'Load example' }).selectOption('microsolr');
+    const name = page.locator('.sg-toolbar__file');
+    await expect(name).toHaveText(/examples\/microsolr\.yaml/);
+    await expect(page.getByRole('combobox', { name: 'Run folder' })).toBeVisible();
+    // `scrollWidth` is rounded, and a fraction of a pixel is enough to cut the name.
+    const cut = await name.evaluate((el) => {
+      const text = document.createRange();
+      text.selectNodeContents(el);
+      return text.getBoundingClientRect().width - el.getBoundingClientRect().width;
+    });
+    expect(cut).toBeLessThan(0.02);
+  });
+}
