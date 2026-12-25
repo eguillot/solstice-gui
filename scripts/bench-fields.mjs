@@ -1,12 +1,18 @@
 // Measures the editor on heliostat fields (issue #92). Run by hand, not in CI:
 //   npm run build && npm run bench -- --heliostats 1000
 // It prints the time to read a scene (in Node), then to load it, select a
-// heliostat, rename it and turn the view in Chromium. Figures depend on the
-// machine: compare runs made on the same one. Options:
+// heliostat, rename it, change a shape, type in the YAML and turn the view in
+// Chromium. Figures depend on the machine: compare runs made on the same one.
+// Options:
 //   --heliostats N   heliostats of the generated field (1000)
 //   --facets N       mirrors per heliostat (1)
 //   --bands N        distance bands, each with its focal length; 0 = one focal
 //                    length per heliostat (4)
+//   --profile        say where the time of each step goes: makes its own build,
+//                    whose functions keep their names, so ignores dist/. The
+//                    profiler slows the script down: read shares, not times
+//   --collapse       close every row of the tree once the scene is loaded: what
+//                    is saved is the cost of the rows
 //   --gpu            open a window and use the graphics card; without it,
 //                    drawing is done in software
 //   --channel NAME   use an installed browser, chrome or msedge, instead of the
@@ -15,10 +21,11 @@
 //   FILE...          measure these scenes instead of a generated one
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { SourceMap } from 'node:module';
 import { basename, dirname, join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { chromium } from '@playwright/test';
-import { preview, runnerImport } from 'vite';
+import { build, preview, runnerImport } from 'vite';
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -26,6 +33,8 @@ const { values, positionals } = parseArgs({
     heliostats: { type: 'string', default: '1000' },
     facets: { type: 'string', default: '1' },
     bands: { type: 'string', default: '4' },
+    profile: { type: 'boolean', default: false },
+    collapse: { type: 'boolean', default: false },
     gpu: { type: 'boolean', default: false },
     channel: { type: 'string' },
     write: { type: 'string' },
@@ -168,7 +177,76 @@ async function readInNode(text) {
   return { yaml: t1 - t0, model: performance.now() - t1 };
 }
 
-async function measure(browser, url, file) {
+/** Where a function comes from, by the path of its source; the first match wins. */
+const PARTS = [
+  ['YAML library', /node_modules\/yaml\//],
+  ['reading, model', /src\/(yaml|edit|model|schema|io)\//],
+  ['meshes', /src\/geometry\/|node_modules\/clipper2/],
+  ['3D scene', /src\/scene\/|node_modules\/(three|@react-three)/],
+  ['YAML pane', /src\/ui\/(YamlEditor|yamlSync)|node_modules\/@?(codemirror|lezer|marijn)/],
+  ['React', /node_modules\/(react|scheduler)/],
+  ['tree', /src\/ui\/OutlineTree/],
+  ['rest of the app', /src\//],
+];
+
+/** Self time of a CPU profile by part, in ms. Native code counts for its caller. */
+function partsOf({ nodes, samples, timeDeltas }, dir) {
+  const maps = new Map();
+  const sourceOf = ({ url, lineNumber, columnNumber }) => {
+    const name = /\/(assets\/[^/?]+\.js)/.exec(url)?.[1];
+    if (!name) return undefined;
+    if (!maps.has(name)) {
+      const file = join(dir, `${name}.map`);
+      maps.set(name, existsSync(file) && new SourceMap(JSON.parse(readFileSync(file, 'utf8'))));
+    }
+    return (maps.get(name) || undefined)?.findEntry(lineNumber, columnNumber)?.originalSource;
+  };
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const parent = new Map(nodes.flatMap((n) => (n.children ?? []).map((c) => [c, n.id])));
+  const known = new Map();
+  const partOf = (id) => {
+    if (id === undefined) return 'other script';
+    if (known.has(id)) return known.get(id);
+    const { callFrame } = byId.get(id);
+    let part;
+    if (callFrame.functionName === '(garbage collector)') part = 'freeing memory';
+    else if (/^\((idle|program)\)$/.test(callFrame.functionName)) part = null;
+    else {
+      const source = sourceOf(callFrame);
+      part = source && PARTS.find(([, path]) => path.test(source))?.[0];
+      part ??= partOf(parent.get(id));
+    }
+    known.set(id, part);
+    return part;
+  };
+  const times = new Map();
+  samples.forEach((id, i) => {
+    const part = partOf(id);
+    if (part) times.set(part, (times.get(part) ?? 0) + timeDeltas[i] / 1000);
+  });
+  return times;
+}
+
+/** Starts to record where the time goes; the function returned stops, and gives it in ms. */
+async function record(cdp, dir) {
+  const read = async () => {
+    const { metrics } = await cdp.send('Performance.getMetrics');
+    return Object.fromEntries(metrics.map((m) => [m.name, m.value * 1000]));
+  };
+  await cdp.send('Profiler.start');
+  const before = await read();
+  return async () => {
+    const after = await read();
+    const { profile } = await cdp.send('Profiler.stop');
+    const spent = (name) => after[name] - before[name];
+    const times = partsOf(profile, dir);
+    times.set('styles', spent('RecalcStyleDuration'));
+    times.set('layout', spent('LayoutDuration'));
+    return times;
+  };
+}
+
+async function measure(browser, url, file, dir) {
   const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
   page.setDefaultTimeout(30_000);
   await page.addInitScript(instrument);
@@ -191,10 +269,31 @@ async function measure(browser, url, file) {
     run().catch((e) => console.error(`  not measured: ${e.message.split('\n')[0]}`));
 
   const out = {};
+  const parts = new Map();
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Performance.enable');
+  await cdp.send('Profiler.enable');
+  /** Time from the start of an action to the last image it draws. */
+  const timed = async (name, quiet, act) => {
+    const stop = values.profile ? await record(cdp, dir) : undefined;
+    try {
+      const start = await now();
+      await act();
+      out[name] = await settled(start, quiet);
+    } finally {
+      const times = await stop?.();
+      if (times) parts.set(name, times);
+    }
+  };
   await step(async () => {
-    const start = await now();
-    await page.locator('input[type=file]').first().setInputFiles(file);
-    out['load (ms)'] = await settled(start, 3000);
+    await timed('load (ms)', 3000, () =>
+      page.locator('input[type=file]').first().setInputFiles(file),
+    );
+    // Not by its role: Playwright would look at every element of the page.
+    if (values.collapse)
+      await page.locator('.sg-tree-tools button', { hasText: 'Collapse all' }).click();
+    out['rows of the tree'] = await page.locator('.sg-tree__label').count();
+    out['page elements'] = await page.evaluate(() => document.querySelectorAll('*').length);
   });
   await step(async () => {
     // A heliostat, going by the names: renaming the tower would break the target of
@@ -204,13 +303,39 @@ async function measure(browser, url, file) {
     const entities = page.locator(`${top} > ${entity}, ${top} > details > summary > ${entity}`);
     const others = entities.filter({ hasNotText: /tower|receiver|target/i });
     const row = ((await others.count()) > 0 ? others : entities).first();
-    const start = await now();
-    await row.click();
-    out['select (ms)'] = await settled(start, 1000);
-    const name = page.getByRole('textbox', { name: 'name' }).first();
-    const edited = await now();
-    await name.fill(`${await name.inputValue()}_2`);
-    out['edit (ms)'] = await settled(edited, 1500);
+    await timed('select (ms)', 1000, () => row.click());
+    const name = page.locator('.sg-panel--right').getByRole('textbox', { name: 'name' }).first();
+    const renamed = `${await name.inputValue()}_2`;
+    await timed('rename (ms)', 1500, () => name.fill(renamed));
+  });
+  await step(async () => {
+    // A mirror: the first object with a focal length.
+    const objects = page.locator('.sg-tree__label[data-kind="object"]');
+    const mirror = objects.filter({ hasText: /parabol/ }).first();
+    if ((await mirror.count()) === 0) {
+      // Under a closed row: open the shared geometries, one after the other.
+      const closed = page.locator('.sg-tree details:not([open]) > summary', {
+        has: page.locator('[data-kind="geometry"]'),
+      });
+      for (let n = 0; n < 5 && (await mirror.count()) === 0; n++)
+        await closed.first().click({ position: { x: 4, y: 6 } });
+    }
+    await mirror.click();
+    const focal = page.locator('.sg-panel--right').getByRole('textbox', { name: 'focal' }).first();
+    const longer = String(Number(await focal.inputValue()) + 1);
+    await page.waitForTimeout(1000);
+    await timed('shape (ms)', 1500, async () => {
+      await focal.fill(longer);
+      await focal.press('Enter');
+    });
+  });
+  await step(async () => {
+    await page.getByRole('tab', { name: 'YAML' }).click();
+    await page.locator('.cm-content').click();
+    // A comment at the end of the file: the scene stays the same.
+    await page.keyboard.press('Control+End');
+    await page.waitForTimeout(1500);
+    await timed('type (ms)', 1500, () => page.keyboard.type('#'));
   });
   // Last: the camera glides on after the mouse, for a long time when images are slow.
   await step(async () => {
@@ -230,9 +355,12 @@ async function measure(browser, url, file) {
     out['script per image (ms)'] = median(frames.map((f) => f.script));
     out['between images (ms)'] = median(frames.slice(1).map((f, i) => f.start - frames[i].start));
   });
-  out['memory (MB)'] = await page.evaluate(() => (performance.memory?.usedJSHeapSize ?? NaN) / 1e6);
+  await cdp.send('HeapProfiler.collectGarbage');
+  out['memory in use (MB)'] = await page.evaluate(
+    () => (performance.memory?.usedJSHeapSize ?? NaN) / 1e6,
+  );
   await page.close();
-  return out;
+  return { out, parts };
 }
 
 const generated = positionals.length === 0;
@@ -242,7 +370,8 @@ if (values.write) {
   writeFileSync(values.write, text);
   console.log(`${values.write}: ${(text.length / 1e6).toFixed(1)} MB`);
 } else {
-  if (!existsSync('dist/index.html')) throw new Error('no build: run `npm run build` first');
+  if (!values.profile && !existsSync('dist/index.html'))
+    throw new Error('no build: run `npm run build` first');
   // First: when the browser is missing, nothing is left open.
   const browser = await chromium.launch({
     headless: !values.gpu,
@@ -253,8 +382,12 @@ if (values.write) {
     ],
   });
   const dir = mkdtempSync(join(tmpdir(), 'bench-fields-'));
-  const server = await preview({ preview: { port: 0 }, logLevel: 'error' });
+  let server;
   try {
+    const outDir = values.profile ? join(dir, 'app') : 'dist';
+    if (values.profile)
+      await build({ logLevel: 'error', build: { outDir, minify: false, sourcemap: true } });
+    server = await preview({ preview: { port: 0 }, build: { outDir }, logLevel: 'error' });
     let files = positionals;
     if (generated) {
       files = [join(dir, `field-${values.heliostats}x${values.facets}-${values.bands}.yaml`)];
@@ -264,13 +397,17 @@ if (values.write) {
       console.log(`\n${basename(file)}`);
       const { yaml, model } = await readInNode(readFileSync(file, 'utf8'));
       const row = { 'YAML, Node (ms)': yaml, 'model, Node (ms)': model };
-      Object.assign(row, await measure(browser, server.resolvedUrls.local[0], file));
-      for (const [name, value] of Object.entries(row))
+      const { out, parts } = await measure(browser, server.resolvedUrls.local[0], file, outDir);
+      for (const [name, value] of Object.entries({ ...row, ...out })) {
         console.log(`  ${name.padEnd(24)}${value < 10 ? value.toFixed(1) : Math.round(value)}`);
+        const times = [...(parts.get(name) ?? [])].sort((a, b) => b[1] - a[1]);
+        for (const [part, ms] of times)
+          if (ms >= 5) console.log(`    ${part.padEnd(22)}${Math.round(ms)}`);
+      }
     }
   } finally {
     await browser.close();
-    await server.close();
+    await server?.close();
     rmSync(dir, { recursive: true, force: true });
   }
 }
