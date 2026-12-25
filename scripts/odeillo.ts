@@ -268,8 +268,9 @@ const HEADER = `# ==============================================================
 #   real widths, according to its author.
 # - Reflectivities (0.80 and 0.78), and flatness of the heliostats' mirrors
 #   (0.4 mrad, standard deviation measured by autocollimation, without the
-#   canting of the facets): the same thesis, chapter II for the flatness. They
-#   date from the 1980s.
+#   canting of the facets): the same thesis, chapter II for the flatness.
+#   Indicative only: they date from the 1980s, and perhaps half of the mirrors
+#   have been replaced since, worn or broken (PROMES-CNRS).
 # - Focus building and doors: figures of PROMES-CNRS, from the plans of the
 #   project (1966), which may differ a little from what was built, and, for the
 #   heights below the focus, a survey of the front (2015). Not public.
