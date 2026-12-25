@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { buildConcentrator, buildHeliostats, odeilloYaml } from '../scripts/odeillo.ts';
+import {
+  buildConcentrator,
+  buildHeliostats,
+  leafAngle,
+  odeilloYaml,
+  WIDE_OPEN,
+} from '../scripts/odeillo.ts';
 import { readExample } from './helpers';
 
 // Reference figures: field plan of PROMES-CNRS, and annex IV of the thesis of
@@ -47,5 +53,12 @@ describe('Odeillo example', () => {
         expect(f.height).toBeLessThanOrEqual(0.4901);
       }
     }
+  });
+
+  it('turns the leaves of the doors from closed to flat', () => {
+    expect(leafAngle(0)).toBeCloseTo(36.1, 1);
+    expect(leafAngle(1.89)).toBeCloseTo(90, 9);
+    expect(leafAngle(3.5)).toBeCloseTo(133.5, 1);
+    expect(leafAngle(WIDE_OPEN)).toBeCloseTo(180, 9);
   });
 });

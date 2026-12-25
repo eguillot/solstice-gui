@@ -95,4 +95,4 @@ The MICROSOL-R example is © CNRS 2017, the linear Fresnel and solar tower
 examples © CNRS 2018, GPL v3 or later: tutorials by PROMES-CNRS from the
 [LABEX SOLSTICE site](https://www.labex-solstice.fr/solstice-software/).
 The Odeillo example is written by `scripts/odeillo.ts`, from the field plan of
-PROMES-CNRS and the thesis of F. Hénault (1987), both cited in the file.
+PROMES-CNRS ([8005925](https://zenodo.org/records/8005925), CC BY 4.0) and the thesis of F. Hénault (1987), both cited in the file.
