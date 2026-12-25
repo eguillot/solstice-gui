@@ -1,24 +1,65 @@
 import { expect, type Page } from '@playwright/test';
 
-/** Counts the WebGL draw calls of the page. */
-export async function countDraws(page: Page): Promise<() => Promise<number>> {
-  await page.addInitScript(() => {
-    const w = window as unknown as { draws: number };
-    w.draws = 0;
-    const gl = WebGL2RenderingContext.prototype;
-    for (const name of ['drawArrays', 'drawElements'] as const) {
-      const draw = gl[name] as (...args: number[]) => void;
-      (gl as unknown as Record<string, unknown>)[name] = function (
-        this: WebGL2RenderingContext,
-        ...args: number[]
-      ) {
-        w.draws++;
-        draw.apply(this, args);
-      };
-    }
-  });
-  return () => page.evaluate(() => (window as unknown as { draws: number }).draws);
+interface Counts {
+  draws: number;
+  /** Draw calls since the view was last cleared: those of the last image. */
+  image: number;
 }
+const counts = (page: Page) =>
+  page.evaluate(() => (window as unknown as { counts: Counts }).counts);
+
+/**
+ * Counts the WebGL draw calls of the page. A call that draws several objects
+ * (WEBGL_multi_draw) counts once; `multiDraw: false` hides that extension, as
+ * in a browser without it.
+ */
+export async function countDraws(
+  page: Page,
+  { multiDraw = true } = {},
+): Promise<() => Promise<number>> {
+  await page.addInitScript((multiDraw) => {
+    const count: Counts = { draws: 0, image: 0 };
+    (window as unknown as { counts: Counts }).counts = count;
+    type Calls = Record<string, (...args: unknown[]) => unknown>;
+    const before = (target: object, name: string, note: () => void) => {
+      const call = (target as Calls)[name];
+      if (!call) throw new Error(`no ${name}`);
+      (target as Calls)[name] = function (this: unknown, ...args: unknown[]) {
+        note();
+        return call.apply(this, args);
+      };
+    };
+    const drawn = () => {
+      count.draws++;
+      count.image++;
+    };
+    const gl = WebGL2RenderingContext.prototype;
+    before(gl, 'drawArrays', drawn);
+    before(gl, 'drawElements', drawn);
+    before(gl, 'clear', () => {
+      count.image = 0;
+    });
+    const extensions = new WeakSet<object>();
+    const get = gl.getExtension as (name: string) => object | null;
+    (gl as unknown as { getExtension: typeof get }).getExtension = function (
+      this: WebGL2RenderingContext,
+      name,
+    ) {
+      if (name !== 'WEBGL_multi_draw') return get.call(this, name);
+      const extension = multiDraw ? get.call(this, name) : null;
+      if (extension && !extensions.has(extension)) {
+        extensions.add(extension);
+        before(extension, 'multiDrawArraysWEBGL', drawn);
+        before(extension, 'multiDrawElementsWEBGL', drawn);
+      }
+      return extension;
+    };
+  }, multiDraw);
+  return async () => (await counts(page)).draws;
+}
+
+/** Draw calls of the last image (after `countDraws`). */
+export const drawsPerImage = async (page: Page) => (await counts(page)).image;
 
 /** Waits until the view stops drawing; returns the number of draw calls. */
 export async function settled(page: Page, draws: () => Promise<number>): Promise<number> {

@@ -21,5 +21,7 @@ export const LOOKS: Record<MaterialKind, Look> = {
 /** Colour of back faces when "show back faces" is on (makes inverted meshes obvious). */
 export const BACK_TINT = '#b5543c';
 export const SELECTED = '#f2b33d';
+/** How strongly a selected object glows in that colour. */
+export const SELECTED_INTENSITY = 0.55;
 /** Anchor markers (drawn on top of the geometry). spec: solstice-format.md#anchors */
 export const ANCHOR_COLOR = '#5fd18b';

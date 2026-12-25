@@ -1,0 +1,91 @@
+import { expect, test, type Page } from '@playwright/test';
+import { countDraws, drawsPerImage, settled } from './view';
+
+// Issue #92, step 2: opaque objects are drawn together (ADR 0009).
+
+/** Average colour of a square of 9 × 9 pixels at the centre of the 3D view. */
+const centre = (page: Page) =>
+  page.evaluate<[number, number, number]>(`(() => {
+    const view = document.querySelector('canvas');
+    const copy = document.createElement('canvas');
+    copy.width = copy.height = 9;
+    const context = copy.getContext('2d');
+    context.drawImage(view, view.width / 2 - 4, view.height / 2 - 4, 9, 9, 0, 0, 9, 9);
+    const { data } = context.getImageData(0, 0, 9, 9);
+    return [0, 1, 2].map((c) => data.filter((_, i) => i % 4 === c).reduce((a, b) => a + b, 0) / 81);
+  })()`);
+const distance = (a: number[], b: number[]) =>
+  Math.max(...a.map((v, i) => Math.abs(v - (b[i] ?? Infinity))));
+
+/** A square of 20 × 20 at the origin; `turn` in degrees about X. */
+const square = (turn: number) => `- sun: {dni: 1000}
+- material: &two_sides
+    front: {matte: {reflectivity: 0}}
+    back: {mirror: {reflectivity: 1, slope_error: 0}}
+- entity:
+    name: sheet
+    primary: 0
+    transform: {translation: [0, 0, 0], rotation: [${turn}, 0, 0]}
+    geometry:
+      - material: *two_sides
+        plane: {clip: [{operation: AND, vertices: [[-10, -10], [-10, 10], [10, 10], [10, -10]]}]}
+`;
+const open = async (page: Page, text: string) => {
+  await page
+    .locator('input[type=file]')
+    .first()
+    .setInputFiles({ name: 'scene.yaml', mimeType: 'text/yaml', buffer: Buffer.from(text) });
+  await page.locator('.sg-tree__label', { hasText: 'sheet' }).waitFor();
+};
+
+test('draws a field of heliostats in a few calls', async ({ page }) => {
+  const draws = await countDraws(page);
+  await page.goto('/');
+  await page.getByRole('combobox', { name: 'Load example' }).selectOption('solar-tower');
+  await settled(page, draws);
+  // One call per object and side was 1 580. Grid, axes, arrow and rays included.
+  expect(await drawsPerImage(page)).toBeLessThan(30);
+});
+
+for (const multiDraw of [true, false]) {
+  test(`shows the sides and the selection ${multiDraw ? 'with' : 'without'} multi-draw`, async ({
+    page,
+  }) => {
+    const draws = await countDraws(page, { multiDraw });
+    await page.goto('/');
+    const tint = page.getByLabel('Tint back faces');
+
+    // The front of a plane looks toward +Z, and the camera is above: no tint.
+    await open(page, square(0));
+    await settled(page, draws);
+    const front = await centre(page);
+    await tint.check();
+    await settled(page, draws);
+    expect(distance(front, await centre(page))).toBeLessThan(2);
+
+    // Turned over: another material, and tinted.
+    await open(page, square(180));
+    await settled(page, draws);
+    const tinted = await centre(page);
+    await tint.uncheck();
+    await settled(page, draws);
+    const back = await centre(page);
+    expect(distance(front, back)).toBeGreaterThan(20);
+    expect(distance(tinted, back)).toBeGreaterThan(20);
+
+    // A click selects the object, which glows; a click beside it clears both.
+    const canvas = page.locator('canvas');
+    const box = await canvas.boundingBox();
+    if (!box) throw new Error('no view');
+    const { width, height } = box;
+    await canvas.click({ position: { x: width / 2, y: height / 2 } });
+    await expect(page.locator('.sg-tree__label--selected')).toHaveCount(1);
+    await settled(page, draws);
+    const [red, , blue] = await centre(page);
+    expect(red - blue).toBeGreaterThan(back[0] - back[2] + 40);
+    await canvas.click({ position: { x: width / 2, y: height - 10 } });
+    await expect(page.locator('.sg-tree__label--selected')).toHaveCount(0);
+    await settled(page, draws);
+    expect(distance(back, await centre(page))).toBeLessThan(2);
+  });
+}

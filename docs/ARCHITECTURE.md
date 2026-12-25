@@ -60,7 +60,7 @@ of the anchored text, then patch the copy).
 | `src/model/` | Read-only views over the Document: `outline.ts` (tree of every item, with source ranges and alias info), `locate.ts` (outline id → Document node, aliases and shared anchors on the way) and `scene.ts` (instantiated entities with local transforms and validated shape params, anchors and pivots, anchor targets resolved). Both use the same ids. `pivots.ts` orients the pivots of a scene for a sun direction. `treeView.ts`: which nodes the tree shows open, and its groups by kind | `yaml/`, `schema/`, `geometry/transform`, `geometry/pivot`, `geometry/sun` |
 | `src/schema/` | Declarative parameter definitions (type, bounds, default, unit, help text, spec anchor) → validation + generated forms (`shapes.ts`, `transform.ts`, `sun.ts`, `material.ts`, `medium.ts`; `forms.ts`: sections per selected node, with the names a field may not take (siblings), the pivot targets naming it, an optional key the section stands for (`normal_map`) and a shape's polyclip list; `fields.ts`: typed-text checks; `steps.ts`: stepping a number; `spectrumTable.ts`: pasted/imported tables → rows, row checks, nm → µm, TSV) | `model/` |
 | `src/geometry/` | Pure meshers per shape (params → positions/indices), 2D clip engine (`clip/`: polyclips, carved sheets on clipper2-ts, ADR 0005; D10 check on the solver grid when the display cap applies), transforms, the sun direction of `solstice -D` (`sun.ts`), pivot solver (`pivot.ts`, a port of solstice-anim: angles and pivot matrix). **No React, no three.js scene objects** (typed arrays only) | — |
-| `src/scene/` | Build the three.js graph from the model, material colours, selection highlight, anchors; meshes cached by parameters, and one `BufferGeometry` per mesh, freed with its last user (template instances share both; keys hold only mesh inputs; least-recently-used, bounded by vertex count); the last cut sheets are kept too, since mirrors of different focal lengths share them; meshing diagnostics (D10 holes, display cap, with the clip's source range) reported back to the store in batches, dropped on unmount | `three`, `geometry/` |
+| `src/scene/` | Build the three.js graph from the model: world matrices, opaque objects drawn in batches, material colours, selection highlight, anchors; meshes cached by parameters, and one `BufferGeometry` per mesh, freed with its last user (template instances share both; keys hold only mesh inputs; least-recently-used, bounded by vertex count); the last cut sheets are kept too, since mirrors of different focal lengths share them; meshing diagnostics (D10 holes, display cap, with the clip's source range) reported back to the store in batches, dropped on unmount | `three`, `geometry/` |
 | `src/edit/` | Text patches (`patch.ts`: apply, invert, minimal diff, offset mapping) and the undo/redo history (`history.ts`, merged typing steps) shared by every edit source (ADR 0007); form fields → patches (`params.ts`: changed scalars only, missing keys inserted in the local style; `shared` edits the anchored text for all usages); alias policy, local copy of an alias (`alias.ts`); structural edits (`structure.ts`: remove an optional key, switch a kind key keeping the shared pairs' text and the value's style, refusing to drop an anchor; a material's sides: one descriptor written as `front` and `back`, or one side kept); spectrum lists (`spectrum.ts`: one cell, or the whole list rewritten one `{wavelength, data}` item per point in the local style); polyclip lists (`clips.ts`: add, remove, swap polyclips in the list's style, refusing to move or drop an anchor; a `vertices` cell, or the whole list rewritten); entities (`entities.ts`: add an empty entity or one holding an instance, duplicate an entity or a template after itself with a free name or anchor, delete one, refusing to leave an alias without its anchor); objects of a geometry (`geometry.ts`: add, duplicate, delete); top-level materials, media and spectra (`shared.ts`: add one before what can use it, point a key to one), all on the list items of `lists.ts`; an anchor renamed with its aliases (`anchors.ts`) | `yaml/`, `model/` (outline ids, sibling names) |
 | `src/ui/` | React components: outline tree, properties (`ParamForm.tsx`, which shows a field's error in the file with its diagnostic's message, from `paramError` in `schema/params.ts`; `SpectrumEditor.tsx`: table, paste/import, SVG preview; `VerticesTable.tsx`: a polyclip's x/y vertices), YAML pane (`YamlEditor.tsx`, CodeMirror 6 in a lazy chunk, a view of the store's text; `yamlSync.ts` maps its changes to patches and its cursor to a node, ADR 0007), sun direction control (`SunControl.tsx`, in the 3D view options; the arrow is drawn by `Viewport.tsx`), 3D view (`Viewport.tsx`: drawn on demand, so a change made outside React must call `invalidate`; the camera is framed on a load, always from the same direction, then only when the scene's extent changes and the user has not moved it, `scene/framing.ts`), toolbar (`examples.ts`: the scenes of _Load example_, one lazy chunk per file, passed by the standalone app only), diagnostics. Layout by the app's **own container size** (`layout.ts`: compact / medium / wide, focus text / both / 3D), not the window, so the GUI also fits when embedded in a host page. Styles scoped to `.solstice-gui` with `sg-` classes and `--sg-*` theme properties (`app.css`); page rules only in `standalone.css` (ADR 0006) | everything above |
 | `src/app/` | Composition root; Zustand store created per editor instance (`createAppStore`), given to components by `StoreProvider` and read with `useAppStore` (ADR 0006) | everything |
@@ -95,18 +95,24 @@ leaf so meshers stay unit-testable in Node.
 
 ## 3D scene
 
-`src/scene/SceneContent.tsx` walks `scene.roots`: one `<group>` per entity and
-per object with `matrixAutoUpdate = false` and the matrix from
-`geometry/transform.ts`, so the three.js hierarchy reproduces
-`world = parent · entity · pivot · object`, the pivot transform coming from
-`file.pivots.poses` (`model/pivots.ts` solves every pivot, parents first, for
-the store's `sun`; none until it is set). `PivotRays.tsx` draws the sunlight,
-normal, reflected ray and target of `file.pivots.aims`, as one `LineSegments`
-per kind (`rays.ts` builds the segments). Meshes come from the pure meshers
-(`geometry/shapes/*`, `geometry/stl.ts`), converted once to flat-shaded
-`BufferGeometry`. Each object is drawn twice (front and back materials)
-because Solstice's front side is three.js's `BackSide`
-([format: front side](solstice-format.md#front-side-and-winding-for-the-viewer)).
+`src/scene/placement.ts` walks `scene.roots` and gives every object and anchor
+its matrix in the world frame, `world = parent · entity · pivot · object`, the
+pivot transform coming from `file.pivots.poses` (`model/pivots.ts` solves
+every pivot, parents first, for the store's `sun`; none until it is set).
+Meshes come from the pure meshers (`geometry/shapes/*`, `geometry/stl.ts`),
+converted to flat-shaded `BufferGeometry`.
+
+`SceneContent.tsx` then draws the opaque objects together: one three.js
+`BatchedMesh` per pair of front and back materials (`batches.ts`, ADR 0009).
+Its material draws both sides at once and picks the back's look from
+`gl_FrontFacing`, inverted because Solstice's front side is three.js's
+`BackSide` ([format: front side](solstice-format.md#front-side-and-winding-for-the-viewer)).
+Turning the pivots only writes matrices; selecting, one mark per object. An
+object with a transparent or wireframe side is drawn alone, as two meshes.
+
+`PivotRays.tsx` draws the sunlight, normal, reflected ray and target of
+`file.pivots.aims`, as one `LineSegments` per kind (`rays.ts` builds the
+segments).
 
 ## Assets
 
@@ -121,9 +127,9 @@ can be saved to and read again (`save`, `reload`; ADR 0008).
 
 ## Selection
 
-One `NodeId` shared by the tree, the 3D view (via `userData.nodeId` on meshes)
-and the YAML editor (via the node's source range). Nodes reached through an
-alias keep a distinct id per usage path so a template instance can be selected
+One `NodeId` shared by the tree, the 3D view (via the clicked instance of a
+batch, or `userData.nodeId` on anchor markers) and the YAML editor (via the
+node's source range). Nodes reached through an alias keep a distinct id per usage path so a template instance can be selected
 individually, while edits resolve to the anchored node. After an edit, the
 selection follows its node by source range, not by id (`edit/selection.ts`,
 ADR 0007).

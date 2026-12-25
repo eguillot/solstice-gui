@@ -159,8 +159,9 @@ Tick a box in the same PR that delivers it.
       [#92](https://github.com/eguillot/solstice-gui/issues/92)
   - [x] Faster loading: one cut sheet for the mirrors that differ only by
         their focal length, anchors looked up by name
-  - [ ] Grouped drawing, heliostat states (standby, stow, missing), anchor
-        markers, edits, tree, and a mode for very large fields
+  - [x] Grouped drawing: opaque objects in a few draw calls (ADR 0009)
+  - [ ] Heliostat states (standby, stow, missing), anchor markers, edits,
+        tree, and a mode for very large fields
 
 ## Phones and tablets (cross-cutting)
 The UI must work on a smartphone (reference: iPhone 16 Pro) and a tablet, not

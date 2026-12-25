@@ -70,7 +70,6 @@ describe('anchor targets ([PARSER] solparser_find_anchor)', () => {
     ]);
   });
 
-  // [ANIM] pivot_solve_*_point: is_after_pivot(target) → RES_BAD_ARG.
   it('takes the first entity of a name, even when a later one has the anchor', () => {
     const m = model('- entity: {name: tower}\n' + TOWER + pivotAt('tower.rcv.aim'));
     expect(problems(m)).toContainEqual([
@@ -79,6 +78,7 @@ describe('anchor targets ([PARSER] solparser_find_anchor)', () => {
     ]);
   });
 
+  // [ANIM] pivot_solve_*_point: is_after_pivot(target) → RES_BAD_ARG.
   it('refuses an anchor that moves with a pivot', () => {
     const text =
       '- entity: {name: a, x_pivot: {target: {direction: [0, 0, 1]}}, children: [{name: c, anchors: [{name: p, position: [0, 0, 1]}]}]}\n' +
