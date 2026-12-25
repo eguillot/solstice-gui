@@ -32,8 +32,8 @@ What it means for a scene:
   module is one `parabolic-cylinder` (`docs/solstice-format.md`).
 - **A furnace reflects twice**: flat heliostats, then a fixed concentrator.
 
-The examples of the app are much smaller: `solar-tower.yaml` has 393 heliostats of one
-mirror, `microsolr.yaml` the three trough modules of MICROSOL-R.
+The examples of the app are listed in the [README](../README.md): `solar-tower.yaml` has
+393 heliostats of one mirror, `microsolr.yaml` the three trough modules of MICROSOL-R.
 
 ## Tower plants
 
@@ -69,7 +69,7 @@ mirror, `microsolr.yaml` the three trough modules of MICROSOL-R.
 | Plant | Country | Year | MW | Heliostats | Area of each (m²) | Facets on each | Facets in all | Tower (m) |
 |---|---|---|---|---|---|---|---|---|
 | [Badaling Dahan](https://www.heliocon.org/plants/Badaling_Dahan.html) | China | 2012 | 1 | 100 | 100 | 8 × 8 | 6,400 | 118 |
-| [Thémis](#themis), as built | France | 1983 | 2 | 201 | 53.9 | 9 | 1,809 | 101.5 |
+| [Thémis](#themis), as built | France | 1983 | 2 | 201 | 54.07 | 9 | 1,809 | 101.5 |
 | [NSTTF, Sandia](https://www.heliocon.org/plants/National_Solar_Thermal_Test_Facility.html) | United States | 1976 | 5 | 218 | 37 | 5 × 5 | 5,450 | 63 |
 | [Solar One](https://www.heliocon.org/plants/Solar_One.html) | United States | 1982 | 10 | 1,818 | 40 |  |  | 90 |
 | [Jülich](https://www.heliocon.org/plants/Julich_Solar_Tower.html) | Germany | 2008 | 1.5 | 2,153 | 8 | 2 × 2 | 8,612 | 60 |
@@ -89,12 +89,26 @@ observatory; since 2006 PROMES-CNRS runs the tower and part of the field for res
 | | |
 |---|---|
 | Heliostats as built | 201 |
-| Usable today | 195 |
-| Used by PROMES-CNRS | [107][sg17], renovated in 2021 and 2022 (CLÉ-DE-SOL project) |
-| Heliostat | CETHEL III bis, [53.93 m²][h87-2] (53.71 m² in a table of the same document) |
+| Heliostats today | [107 run by PROMES-CNRS][g26], renovated in 2021 and 2022 (CLÉ-DE-SOL project); 11 modified for astronomy, not usable for concentration; 83 rented by another entity |
+| Heliostat | CETHEL III bis, [54.07 m²][g26] of mirrors, so 5,786 m² for the 107 (53.93 and 53.71 m² in the [thesis][h87-2]) |
 | Facets of a heliostat | [9 modules][h87-2]: eight of 1.842 × 3.62 m and one of 0.852 × 2.56 m, so 963 for the 107 heliostats |
-| Mirrors of a module | six curved glass mirrors of 0.598 × 1.81 m, two on the small module |
-| Focal lengths | 36 values for the heliostats, each within 4 m of the distance to the receiver; 100, 140, 200 or 240 m for the modules |
+| Mirrors of a module | six curved glass mirrors of 0.598 × 1.81 m, four of 0.414 × 1.28 m on the small module: [52 for each heliostat][g26], 5,564 for the 107 |
+| Focal lengths | As built, [36 values][h87-2] for the heliostats, each within 4 m of the distance to the receiver; 100, 140, 200 or 240 m for the modules. [Today][g26], each heliostat of PROMES-CNRS is adjusted by hand; 9 groups of modules, number to be confirmed |
+| Tower | [101.55 m][h87-2], focal point at 86 m, opening of 4 × 4 m tilted by 30° |
+
+The reference is the technical note of PROMES-CNRS, [Guillot 2026][g26] (CC BY 4.0), written
+to simulate the field: coordinates of the heliostats, in a file, and dimensioned drawings
+of the heliostat and of the tower. The [thesis of F. Hénault (1987), chapter II][h87-2] (in
+French) has a plan of the field to scale and the way the modules are curved and adjusted.
+[Sánchez-González et al. 2017][sg17] measured the adjustment of one heliostat.
+
+Wikipedia differs: 195 usable heliostats on the French page, and none that works on the
+English one. The note is followed here.
+
+[g26]: https://doi.org/10.5281/zenodo.25632549
+[h87-2]: eight of 1.842 × 3.62 m and one of 0.852 × 2.56 m, so 963 for the 107 heliostats |
+| Mirrors of a module | six curved glass mirrors of 0.598 × 1.81 m, four of 0.414 × 1.28 m on the small module: [52 for each heliostat][g26], 5,564 for the 107 |
+| Focal lengths | As built, [36 values][h87-2] for the heliostats, each within 4 m of the distance to the receiver; 100, 140, 200 or 240 m for the modules. [Today][g26], each heliostat of PROMES-CNRS is adjusted by hand; 9 groups of modules, number to be confirmed |
 | Tower | [101.55 m][h87-2], focal point at 86 m, opening of 4 × 4 m tilted by 30° |
 
 The [thesis of F. Hénault (1987), chapter II][h87-2] (in French) also has a plan of the
@@ -190,6 +204,8 @@ when built and 495 mm today (figure of PROMES-CNRS). The plan of the field draws
 10.5 m below it. The [plan of the field][1] gives their places and numbers, and the
 [thesis of F. Hénault, annex IV][16] a way to build the concentrator facet by facet:
 paraboloid of focal length 18 m, eight tiers of 5 m, facets of 48.5 cm on frames of 49 cm.
+The thesis counts about 9,500 facets on the concentrator, PROMES-CNRS about 9,000: both are
+approximate.
 
 **Parkent**: sources differ on the number of heliostats. A paper on it also describes
 heliostats of 45 m² with 180 facets, which are those of Odeillo, so these figures are left
