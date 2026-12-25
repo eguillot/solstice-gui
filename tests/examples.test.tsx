@@ -8,7 +8,8 @@ import { EXAMPLES as DIR } from './helpers';
 
 // AUD-09: every scene of the Load example menu opens as it is on disk, with
 // its STL files found and nothing to report.
-describe('Load example', () => {
+// Odeillo (20,666 mirrors) takes 3 s alone: more than the default 5 s on a busy machine.
+describe('Load example', { timeout: 20_000 }, () => {
   it.each(EXAMPLES.map((x) => [x.id, x] as const))('%s', async (id, example) => {
     const files = await example.load();
     for (const f of files) {
