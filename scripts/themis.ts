@@ -220,6 +220,8 @@ const HEADER = `# ==============================================================
 # - Shape of the mirrors and of the modules: F. Hénault, thesis, Université
 #   Paris XI, 1987, chapter II,
 #   http://francois.henault.free.fr/odeillo/these/chap2.pdf
+# - Axis of the tower and cladding of its head: drawings of the project, given
+#   by PROMES-CNRS, not public.
 # - Slope error, about 1 mrad: A. Sánchez-González et al., Solar Energy 150,
 #   2017, https://hal.science/hal-03368189v1
 #
@@ -231,7 +233,12 @@ const HEADER = `# ==============================================================
 # - Reflectivity 0.90: average of clean mirrors. It ranges from 0.70 (dusty) to
 #   0.95 (new).
 # - Mirrors pass through the centre of rotation: the real offset is not given.
-# - The tower is a plain cylinder, without the head around the receiver.
+# - Tower: a plain cylinder. Its axis is 8 m south of the focal point, as on the
+#   drawings of the project, instead of about 8.7 m in the note.
+# - Metal cladding of the head of the tower: a shell of 50 cm, without its frame
+#   and floors. Some lengths are read on the drawings by scale. It reflects
+#   nothing, by choice: Solstice is not reliable in a matte cavity (solstice-gui,
+#   docs/OPEN_QUESTIONS.md).
 # - No pedestals, no terraces, no other buildings, and none of the 94
 #   heliostats that PROMES-CNRS does not use.
 # =============================================================================
@@ -271,13 +278,40 @@ ${modules.join('\n')}`;
     front: {mirror: {reflectivity: 0.9, slope_error: 0.001}}
     back: {matte: {reflectivity: 0.1}}
 - material: &concrete {matte: {reflectivity: 0.3}}
+- material: &cladding {matte: {reflectivity: 0}}
 
-# --- Tower: 8 m in diameter, its axis 8.7 m south of the focal point ----------
+# --- Tower: 8 m in diameter, its axis 8 m south of the focal point ------------
 - entity:
     name: tower
     primary: 0
-    transform: {translation: [0, -8.7, 50.775]}
+    transform: {translation: [0, -8, 50.775]}
     geometry: [{material: *concrete, cylinder: {radius: 4, height: 101.55, slices: 48}}]
+
+# --- Metal cladding of the head of the tower: a shell of 50 cm ----------------
+# 9.4 m wide. Its front leans by 30 degrees, square to the axis of the receiver.
+- entity:
+    name: cladding
+    primary: 0
+    geometry:
+    # Side walls: tilted top, strip along the front, straight bottom
+    - {material: *cladding, cuboid: {size: [0.5, 15.8, 10.4]}, transform: {translation: [-4.45, -1.26, 95.618], rotation: [-30, 0, 0]}}
+    - {material: *cladding, cuboid: {size: [0.5, 4.5, 7.06]}, transform: {translation: [-4.45, -0.732, 85.233], rotation: [-30, 0, 0]}}
+    - {material: *cladding, cuboid: {size: [0.5, 10.1, 24.5]}, transform: {translation: [-4.45, -5.6, 82.75]}}
+    - {material: *cladding, cuboid: {size: [0.5, 15.8, 10.4]}, transform: {translation: [4.45, -1.26, 95.618], rotation: [-30, 0, 0]}}
+    - {material: *cladding, cuboid: {size: [0.5, 4.5, 7.06]}, transform: {translation: [4.45, -0.732, 85.233], rotation: [-30, 0, 0]}}
+    - {material: *cladding, cuboid: {size: [0.5, 10.1, 24.5]}, transform: {translation: [4.45, -5.6, 82.75]}}
+    # Front, in the plane of the receiver, around its opening of 4 m x 4 m
+    - {material: *cladding, cuboid: {size: [2.2, 0.5, 16]}, transform: {translation: [-3.1, 1.283, 88.723], rotation: [-30, 0, 0]}}
+    - {material: *cladding, cuboid: {size: [2.2, 0.5, 16]}, transform: {translation: [3.1, 1.283, 88.723], rotation: [-30, 0, 0]}}
+    - {material: *cladding, cuboid: {size: [4, 0.5, 3]}, transform: {translation: [0, -1.967, 83.094], rotation: [-30, 0, 0]}}
+    - {material: *cladding, cuboid: {size: [4, 0.5, 9]}, transform: {translation: [0, 3.033, 91.754], rotation: [-30, 0, 0]}}
+    # Front below the receiver, floor, roofs, back on each side of the tower
+    - {material: *cladding, cuboid: {size: [8.4, 0.5, 10.4]}, transform: {translation: [0, -1.8, 77.2]}}
+    - {material: *cladding, cuboid: {size: [8.4, 9.1, 1.5]}, transform: {translation: [0, -6.1, 71.25]}}
+    - {material: *cladding, cuboid: {size: [8.4, 9.66, 0.5]}, transform: {translation: [0, 2.308, 97.658], rotation: [-30, 0, 0]}}
+    - {material: *cladding, cuboid: {size: [8.4, 8.85, 0.5]}, transform: {translation: [0, -6.225, 99.95]}}
+    - {material: *cladding, cuboid: {size: [1.3, 0.5, 23]}, transform: {translation: [-3.55, -10.4, 83.5]}}
+    - {material: *cladding, cuboid: {size: [1.3, 0.5, 23]}, transform: {translation: [3.55, -10.4, 83.5]}}
 
 # The opening of the historic receiver, 4 m x 4 m, looking down at 30 degrees:
 # transparent. Name it in a receivers file (side FRONT) to get its flux.

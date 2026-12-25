@@ -108,6 +108,24 @@ diverges where noted in [format: divergences](solstice-format.md#divergences-bet
   (`solstice_material.c`) ignores the maximum value, and `parser_next_token`
   splits a number that crosses its 511-character buffer. Read in the code,
   not run.
+- **Matte cavities: noisy, underestimated flux**: a ray in an almost closed
+  matte volume bounces many times. After 64 bounces, then every 16,
+  `trace_radiative_path` (`solstice-solver` `fb1b04c`, `ssol_solver.c`
+  l.1057-1076) kills the path once in two and doubles the weights of the whole
+  realisation if it survives, the cosine factor included, whatever flux the
+  path still carries. When more than half of the paths survive 16 bounces, the
+  variance has no bound: the mean is usually too low, sometimes far too high,
+  and the standard error printed says little. No error is reported. The noise
+  does not depend on the reflectivity, as long as it is not 0 (the path then
+  stops at once: the workaround of `examples/themis.yaml`).
+  Example, run with the WebAssembly build of solstice-web: a flat mirror of
+  2 × 2 m sends the sun into a closed box of 4 × 4 × 4 m inside, by an opening
+  of 2 × 2 m. The cosine factor is known, 0.9659, and Solstice gives it exactly
+  with walls of reflectivity 0; with 0.05, 0.3 or 0.9, it gives the same
+  0.968 ± 0.004 with 100,000 rays and 0.999 ± 0.033 with 1,000. On Thémis at
+  270,45, a cladding of reflectivity 0.3 gives 3.97 ± 0.18 MW instead of
+  4.89 ± 0.005. Fix: base the probability of survival on the remaining flux, or
+  stop a path whose flux is negligible.
 
 ## Resolved
 
