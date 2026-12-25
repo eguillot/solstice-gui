@@ -199,6 +199,11 @@
   color: var(--sg-muted);
 }
 
+/* As wide as its longest folder otherwise, at the expense of the file's name. */
+.sg-toolbar__run select {
+  max-width: 9rem;
+}
+
 .sg-panel {
   overflow: auto;
   padding: 0.5rem 0.75rem;

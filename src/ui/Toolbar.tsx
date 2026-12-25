@@ -278,11 +278,11 @@ export function Toolbar({ focus, onFocus, compact, project }: ToolbarProps) {
             if (isThemeChoice(e.target.value)) setTheme(e.target.value);
           }}
           aria-label="Theme"
-          title="Colours of the panes and the 3D view"
+          title="Theme: colours of the panes and the 3D view"
         >
-          <option value="system">Theme: system</option>
-          <option value="light">Theme: day</option>
-          <option value="dark">Theme: night</option>
+          <option value="system">System</option>
+          <option value="light">Day</option>
+          <option value="dark">Night</option>
         </select>
       )}
     </header>

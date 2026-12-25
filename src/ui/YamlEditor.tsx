@@ -77,6 +77,16 @@ const colours = EditorView.theme({
   '&.cm-focused .cm-selectionBackground, .cm-selectionBackground': {
     backgroundColor: 'var(--sg-highlight) !important',
   },
+  // Backgrounds that every text colour is readable on, unlike CodeMirror's own by night.
+  '.cm-searchMatch': {
+    backgroundColor: 'var(--sg-tag)',
+    outline: '1px solid var(--sg-muted)',
+  },
+  '.cm-searchMatch-selected': {
+    backgroundColor: 'var(--sg-highlight)',
+    outline: '2px solid var(--sg-accent)',
+  },
+  '.cm-selectionMatch': { backgroundColor: 'var(--sg-tag-alias)' },
   '.cm-panels': { backgroundColor: 'var(--sg-panel)', color: 'var(--sg-text)' },
   '.cm-tooltip': { backgroundColor: 'var(--sg-panel)', border: '1px solid var(--sg-border)' },
 });

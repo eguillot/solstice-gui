@@ -55,8 +55,27 @@ test('changes the 3D view and the YAML pane, keeping the camera and the selectio
   await expect(page.locator('.sg-tree__label--selected')).toHaveText(/control_room/);
   expect(await page.locator('.cm-activeLine').textContent()).toBe(cursor);
 
-  // Night again gives the same image: the camera and the selection have not moved.
+  // Search matches take the theme's colours (their contrast: tests/theme.test.ts).
+  await pane.locator('.cm-content').click();
+  await page.keyboard.press('ControlOrMeta+f');
+  await page.keyboard.type('name');
+  const match = page.locator('.cm-searchMatch:not(.cm-searchMatch-selected)').first();
+  await expect(match).toHaveCSS('background-color', 'rgb(247, 231, 196)'); // --sg-tag
   await menu(page).selectOption('dark');
+  await expect(match).toHaveCSS('background-color', 'rgb(59, 52, 32)');
+  await page.locator('.sg-tree__label', { hasText: 'control_room' }).click();
+
+  // Night again gives the same image: the camera and the selection have not moved.
   await settled(page, draws);
   expect(change(night, await viewOf(page))).toBeLessThan(10);
+});
+
+test('leaves room for the file name beside the menus', async ({ page }) => {
+  await page.setViewportSize({ width: 1300, height: 800 });
+  await page.goto('/');
+  await page.getByRole('combobox', { name: 'Load example' }).selectOption('microsolr');
+  const name = page.locator('.sg-toolbar__file');
+  await expect(name).toHaveText(/examples\/microsolr\.yaml/);
+  const cut = await name.evaluate((el) => el.scrollWidth - el.clientWidth);
+  expect(cut).toBeLessThanOrEqual(0);
 });

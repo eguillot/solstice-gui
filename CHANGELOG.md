@@ -31,7 +31,7 @@ release (`scripts/release-notes.sh`, skill `release`).
   its own colour.
 - Night theme: secondary text and errors are lighter, for a contrast of 4.5 to 1
   on every background (`--sg-muted`, `--sg-error`), and the options over the 3D
-  view are less transparent.
+  view are less transparent. Search matches of the YAML editor are readable too.
 
 ## [0.4.0] — 2026-12-23
 
