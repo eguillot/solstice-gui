@@ -22,7 +22,7 @@ each kind.
 | Tower, most heliostats | Ivanpah, three towers | 347,000 facets on 173,500 heliostats |
 | Parabolic trough | Solana | 3,232 collectors of 10 modules |
 | Linear Fresnel | eLLO, the largest whose mirrors are counted | 95,200 † |
-| Solar furnace | Odeillo | 11,340 † facets on 63 heliostats, then about 9,000 † on the concentrator |
+| Solar furnace | Odeillo | 11,340 facets on 63 heliostats, then 9,500 on the concentrator |
 
 What it means for a scene:
 
@@ -69,7 +69,7 @@ mirror, `microsolr.yaml` the three trough modules of MICROSOL-R.
 | Plant | Country | Year | MW | Heliostats | Area of each (m²) | Facets on each | Facets in all | Tower (m) |
 |---|---|---|---|---|---|---|---|---|
 | [Badaling Dahan](https://www.heliocon.org/plants/Badaling_Dahan.html) | China | 2012 | 1 | 100 | 100 | 8 × 8 | 6,400 | 118 |
-| [Thémis](#themis), as built | France | 1983 | 2 | 201 | 53.7 | 9 † | 1,809 | 105 |
+| [Thémis](#themis), as built | France | 1983 | 2 | 201 | 53.9 | 9 | 1,809 | 101.5 |
 | [NSTTF, Sandia](https://www.heliocon.org/plants/National_Solar_Thermal_Test_Facility.html) | United States | 1976 | 5 | 218 | 37 | 5 × 5 | 5,450 | 63 |
 | [Solar One](https://www.heliocon.org/plants/Solar_One.html) | United States | 1982 | 10 | 1,818 | 40 |  |  | 90 |
 | [Jülich](https://www.heliocon.org/plants/Julich_Solar_Tower.html) | Germany | 2008 | 1.5 | 2,153 | 8 | 2 × 2 | 8,612 | 60 |
@@ -90,15 +90,25 @@ observatory; since 2006 PROMES-CNRS runs the tower and part of the field for res
 |---|---|
 | Heliostats as built | 201 |
 | Usable today | 195 |
-| Used by PROMES-CNRS | 107, renovated in 2021 and 2022 (CLÉ-DE-SOL project) |
-| Mirror area of a heliostat | [53.7 m²](<https://en.wikipedia.org/wiki/Themis_(solar_power_plant)>) |
-| Facets of a heliostat | 9 modules [†](https://www.researchgate.net/publication/316432452_Determination_of_heliostat_canting_errors_via_deterministic_optimization), so 963 for the 107 heliostats |
-| Tower | 105 m (104 m in the English page) |
+| Used by PROMES-CNRS | [107][sg17], renovated in 2021 and 2022 (CLÉ-DE-SOL project) |
+| Heliostat | CETHEL III bis, [53.93 m²][h87-2] (53.71 m² in a table of the same document) |
+| Facets of a heliostat | [9 modules][h87-2]: eight of 1.842 × 3.62 m and one of 0.852 × 2.56 m, so 963 for the 107 heliostats |
+| Mirrors of a module | six curved glass mirrors of 0.598 × 1.81 m, two on the small module |
+| Focal lengths | 36 values for the heliostats, each within 4 m of the distance to the receiver; 100, 140, 200 or 240 m for the modules |
+| Tower | [101.55 m][h87-2], focal point at 86 m, opening of 4 × 4 m tilted by 30° |
+
+The [thesis of F. Hénault (1987), chapter II][h87-2] (in French) also has a plan of the
+field to scale, with the 201 heliostats numbered. The surveyed coordinates are in a report
+that it cites, not in the thesis. [Sánchez-González et al. 2017][sg17] has a dimensioned
+drawing of the heliostat.
 
 The English page says that the heliostats no longer work; the French one, more detailed
 and more recent on this point, is followed here. The reference document is
 [Guillot 2025](https://zenodo.org/records/17151720), a description of the field written
 to simulate it. Its access is restricted: it was not read for this page.
+
+[h87-2]: http://francois.henault.free.fr/odeillo/these/chap2.pdf
+[sg17]: https://hal.science/hal-03368189v1
 
 ## Parabolic trough plants
 
@@ -164,7 +174,7 @@ Augustin Fresnel 1, a prototype of 250 kW thermal, was tested at Thémis from 20
 
 | Furnace | Country | Thermal power | Heliostats | Area of each (m²) | Facets on each | Concentrator | Source |
 |---|---|---|---|---|---|---|---|
-| **Odeillo**, PROMES-CNRS | France | 1 MW | 63 | 45 | 180 † | 1,830 m² †, about 9,000 facets † | [1], [2], [3] |
+| **Odeillo**, PROMES-CNRS | France | 1 MW | 63 | 45 | 15 × 12 | 1,830 m², 9,500 facets | [1], [2], [3], [15] |
 | Parkent | Uzbekistan | 1 MW † | 62 or 63 | | | 1,849 m², 10,700 facets | [4], [5] |
 | PSA SF60, Almería | Spain | 60 kW † | 1 | 130 † | 130 † | 100 m² † | [6] |
 | Mont-Louis | France | 50 kW | 1 | 141 † | 567 † | 90 to 100 m² †, about 860 facets † | [7], [8], [14] |
@@ -173,10 +183,13 @@ Augustin Fresnel 1, a prototype of 250 kW thermal, was tested at Thémis from 20
 | PSI, Villigen | Switzerland | 40 kW † | 1 | 120 † | | 8.5 m in diameter, focal length 5.13 m † | [10] |
 | HFSF, NREL | United States | 10 kW † | 1 | 31.8 † | 20 † | 12.5 m² †, 25 facets † | [11] |
 
-**Odeillo**, in service since 1969, has with Parkent the largest concentrator. Its heliostats
-are 7 m by 6.5 m and stand on terraces, from 24.5 m above the axis of the concentrator to
-10.5 m below it. The [plan of the field][1] gives their places and numbers, the geometry of
-a heliostat and the focal length of the concentrator, 18 m: a good start for a scene.
+**Odeillo**, in service since 1969, has with Parkent the largest concentrator, 54 m wide and
+40 m high. Its heliostats are [7.5 m wide and 6 m high][15]: 15 × 12 flat facets, of 500 mm
+when built and 495 mm today (figure of PROMES-CNRS). The plan of the field draws them as
+7 m by 6.5 m. They stand on terraces, from 24.5 m above the axis of the concentrator to
+10.5 m below it. The [plan of the field][1] gives their places and numbers, and the
+[thesis of F. Hénault, annex IV][16] a way to build the concentrator facet by facet:
+paraboloid of focal length 18 m, eight tiers of 5 m, facets of 48.5 cm on frames of 49 cm.
 
 **Parkent**: sources differ on the number of heliostats. A paper on it also describes
 heliostats of 45 m² with 180 facets, which are those of Odeillo, so these figures are left
@@ -196,6 +209,8 @@ out until checked.
 [12]: https://sfera3.sollab.eu/wp-content/uploads/2020/01/The-Plataforma-Solar-de-Almeria-description.pdf
 [13]: https://www.dlr.de/en/latest/news/2015/20150915_german-aerospace-day-at-dlr-solar-energy-and-a-glimpse-into-the-heart-of-power-plant-turbines_15015/
 [14]: https://www.mont-louis.net/histoire-du-four-solaire/
+[15]: http://francois.henault.free.fr/odeillo/odeillo.htm
+[16]: http://francois.henault.free.fr/odeillo/these/annexes.pdf
 
 ## Sources
 
