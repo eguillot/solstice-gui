@@ -83,6 +83,7 @@ Other commands: `npm test`, `npm run e2e` (Playwright), `npm run lint`,
   `solstice-input(5)` man page **and** the reference parser, with divergences listed
 - [Architecture](docs/ARCHITECTURE.md) · [Roadmap](docs/ROADMAP.md) ·
   [Open questions](docs/OPEN_QUESTIONS.md) · [Decisions](docs/decisions/) · [Audits](docs/audits/)
+- [Sizes of real installations](docs/PLANTS.md) — towers, troughs, Fresnel, solar furnaces
 - [Contributing](CONTRIBUTING.md) · [Agent guide](AGENTS.md)
 
 ## License

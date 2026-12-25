@@ -29,7 +29,7 @@ npm run format      # Prettier write
   scenes in `local/` (rule 10).
 - Start with the format, `docs/solstice-format.md`; doubts: `docs/OPEN_QUESTIONS.md`;
   why: `docs/decisions/` (ADRs); plan: `docs/ROADMAP.md`; host page:
-  `docs/EMBEDDING.md`; audits: `docs/audits/`.
+  `docs/EMBEDDING.md`; real installations: `docs/PLANTS.md`; audits: `docs/audits/`.
 
 ## Rules
 
