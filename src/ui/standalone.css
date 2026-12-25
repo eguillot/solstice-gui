@@ -10,6 +10,22 @@ body {
   background: #16181d;
 }
 
+/* Seen before the editor, and past its edges on a phone. */
+@media (prefers-color-scheme: light) {
+  html,
+  body {
+    background: #ffffff;
+  }
+}
+html:has([data-sg-theme='light']),
+html:has([data-sg-theme='light']) body {
+  background: #ffffff;
+}
+html:has([data-sg-theme='dark']),
+html:has([data-sg-theme='dark']) body {
+  background: #16181d;
+}
+
 /* The app fills the screen (dvh: mobile browser bars). */
 #root {
   height: 100vh;

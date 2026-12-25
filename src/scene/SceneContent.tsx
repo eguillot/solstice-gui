@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import {
   BackSide,
+  Color,
   FrontSide,
   Matrix4,
   MeshBasicMaterial,
@@ -12,6 +13,7 @@ import {
 } from 'three';
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { useAppStore } from '../app/storeContext';
+import { useTheme } from '../app/theme';
 import type { Mesh } from '../geometry/mesh';
 import { toMatrix4Array, type Mat34 } from '../geometry/transform';
 import type { SceneAnchor, SceneObject } from '../model/scene';
@@ -19,7 +21,7 @@ import { isBatchable, isSelected, ObjectBatches, type BatchItem } from './batche
 import { holdGeometry, meshOf, sharedGeometry, type MeshResult } from './buffers';
 import { clickTarget, endsDrag } from './pick';
 import { objectsOf, placeScene, type PlacedAnchors } from './placement';
-import { ANCHOR_COLOR, BACK_TINT, LOOKS, SELECTED, SELECTED_INTENSITY } from './materials';
+import { SCENE_COLORS, SURFACES, useSceneColors, type SceneColors } from './colors';
 
 const toMatrix = (m: Mat34) => new Matrix4().fromArray(toMatrix4Array(m));
 
@@ -34,6 +36,7 @@ function Batches({ items, showBack }: { items: readonly BatchItem[]; showBack: b
   const select = useAppStore((s) => s.select);
   const selection = useAppStore((s) => s.selection);
   const invalidate = useThree((s) => s.invalidate);
+  const colors = useSceneColors();
   const group = useRef<Group>(null);
   const batches = useRef<ObjectBatches | null>(null);
   // The batches are not React's: each effect below applies one input to them.
@@ -55,9 +58,9 @@ function Batches({ items, showBack }: { items: readonly BatchItem[]; showBack: b
     invalidate();
   }, [selection, invalidate]);
   useLayoutEffect(() => {
-    batches.current?.tintBack(showBack);
+    batches.current?.paint(colors, showBack);
     invalidate();
-  }, [showBack, invalidate]);
+  }, [colors, showBack, invalidate]);
 
   return (
     <group
@@ -72,6 +75,10 @@ function Batches({ items, showBack }: { items: readonly BatchItem[]; showBack: b
   );
 }
 
+/** The colour of a side, as the batches' shader mixes it when selected. */
+const shown = (color: string, selected: boolean, colors: SceneColors) =>
+  new Color(color).lerp(new Color(colors.selected), selected ? colors.selectedMix : 0);
+
 interface ObjectMeshProps {
   object: SceneObject;
   mesh: Mesh;
@@ -83,6 +90,7 @@ interface ObjectMeshProps {
 function ObjectMesh({ object, mesh, world, showBack }: ObjectMeshProps) {
   const select = useAppStore((s) => s.select);
   const selected = useAppStore((s) => isSelected(object.id, s.selection));
+  const colors = useSceneColors();
   const geometry = useMemo(() => sharedGeometry(mesh), [mesh]);
   useEffect(() => holdGeometry(mesh), [mesh]);
   const matrix = useMemo(() => toMatrix(world), [world]);
@@ -94,29 +102,31 @@ function ObjectMesh({ object, mesh, world, showBack }: ObjectMeshProps) {
   };
   // Solstice front side = clockwise triangles = three.js BackSide.
   const sides = [
-    { side: BackSide, look: LOOKS[object.front], tint: undefined },
-    { side: FrontSide, look: LOOKS[object.back], tint: showBack ? BACK_TINT : undefined },
+    { side: BackSide, kind: object.front, tint: undefined },
+    { side: FrontSide, kind: object.back, tint: showBack ? colors.backTint : undefined },
   ] as const;
 
   return (
     <group matrix={matrix} matrixAutoUpdate={false}>
-      {sides.map(({ side, look, tint }) => (
-        <mesh key={side} geometry={geometry} onClick={onClick} dispose={null}>
-          <meshStandardMaterial
-            ref={freeMaterial}
-            side={side}
-            color={tint ?? look.color}
-            metalness={look.metalness}
-            roughness={look.roughness}
-            transparent={look.opacity < 1}
-            opacity={look.opacity}
-            depthWrite={look.opacity >= 1}
-            wireframe={look.wireframe ?? false}
-            emissive={selected ? SELECTED : '#000000'}
-            emissiveIntensity={selected ? SELECTED_INTENSITY : 0}
-          />
-        </mesh>
-      ))}
+      {sides
+        .map(({ side, kind, tint }) => ({ side, tint, ...colors.looks[kind], ...SURFACES[kind] }))
+        .map((look) => (
+          <mesh key={look.side} geometry={geometry} onClick={onClick} dispose={null}>
+            <meshStandardMaterial
+              ref={freeMaterial}
+              side={look.side}
+              color={shown(look.tint ?? look.color, selected, colors)}
+              metalness={look.metalness}
+              roughness={look.roughness}
+              transparent={look.opacity < 1}
+              opacity={look.opacity}
+              depthWrite={look.opacity >= 1}
+              wireframe={look.wireframe ?? false}
+              emissive={selected ? colors.selected : '#000000'}
+              emissiveIntensity={selected ? colors.selectedGlow : 0}
+            />
+          </mesh>
+        ))}
     </group>
   );
 }
@@ -126,15 +136,21 @@ const ANCHOR_SCREEN_SIZE = 0.012;
 const worldPos = new Vector3();
 /** Shared by every marker: a field of 1 000 heliostats has 1 000 anchors. */
 const markerGeometry = new OctahedronGeometry(0.5);
-const markerLook = (color: string) =>
-  new MeshBasicMaterial({ color, depthTest: false, transparent: true });
-const markerMaterial = markerLook(ANCHOR_COLOR);
-const markerSelected = markerLook(SELECTED);
+const markers = ({ anchor, selected }: SceneColors) => {
+  const look = (color: string) =>
+    new MeshBasicMaterial({ color, depthTest: false, transparent: true });
+  return { idle: look(anchor), selected: look(selected) };
+};
+const markerLooks = {
+  dark: markers(SCENE_COLORS.dark),
+  light: markers(SCENE_COLORS.light),
+};
 
 /** Anchor marker: an octahedron of constant screen size, selectable. */
 function AnchorMarker({ anchor }: { anchor: SceneAnchor }) {
   const select = useAppStore((s) => s.select);
   const selected = useAppStore((s) => isSelected(anchor.id, s.selection));
+  const looks = markerLooks[useTheme()];
   const ref = useRef<ThreeMesh>(null);
   useFrame(({ camera }) => {
     const mesh = ref.current;
@@ -147,7 +163,7 @@ function AnchorMarker({ anchor }: { anchor: SceneAnchor }) {
     <mesh
       ref={ref}
       geometry={markerGeometry}
-      material={selected ? markerSelected : markerMaterial}
+      material={selected ? looks.selected : looks.idle}
       position={anchor.position}
       renderOrder={10}
       userData={{ nodeId: anchor.id, anchor: true }}

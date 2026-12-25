@@ -7,6 +7,13 @@ release (`scripts/release-notes.sh`, skill `release`).
 
 ## [Unreleased]
 
+### Added
+
+- Day and night themes, for the panes, the YAML editor and the 3D view. The app
+  follows the system; a menu of the toolbar sets one, kept for the next visit.
+  Embedded, the host decides (`theme`, `setTheme`, `onThemeChange`,
+  `toolbar.theme`): the editor stays dark unless told otherwise.
+
 ### Fixed
 
 - Holes that Solstice does not cut (D10), on a surface drawn with fewer slices
@@ -21,6 +28,12 @@ release (`scripts/release-notes.sh`, skill `release`).
   length are cut once, and an anchor aimed at by a whole field is found at once.
 - The 3D view of a large field moves smoothly (#92): opaque objects are drawn
   together, in a few calls however many they are, instead of two per object.
+- Mirrors stand out from the background of the 3D view: they were nearly as dark
+  as it. Tinted back faces are brighter too, and a selected object keeps some of
+  its own colour.
+- Night theme: secondary text and errors are lighter, for a contrast of 4.5 to 1
+  on every background (`--sg-muted`, `--sg-error`), and the options over the 3D
+  view are less transparent. Search matches of the YAML editor are readable too.
 
 ## [0.4.0] — 2026-12-23
 

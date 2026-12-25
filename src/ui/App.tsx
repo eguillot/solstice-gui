@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState, type DragEvent } from 'react';
 import { useEditorOptions } from '../app/options';
+import { useTheme } from '../app/theme';
 import { useAppStore, useAppStoreApi } from '../app/storeContext';
 import { findNode } from '../model/outline';
 import { DiagnosticsBar } from './DiagnosticsBar';
@@ -29,6 +30,7 @@ export function App() {
   const edited = useAppStore((s) => s.edited);
   const undo = useAppStore((s) => s.undo);
   const redo = useAppStore((s) => s.redo);
+  const theme = useTheme();
   const [tab, setTab] = useState<RightTab>('properties');
   const { guardUnsaved, toolbar, examples, panes } = useEditorOptions();
   // The `panes` option (EMBEDDING.md): which areas exist at all.
@@ -70,6 +72,7 @@ export function App() {
   return (
     <div
       ref={ref}
+      data-sg-theme={theme}
       // A click in the 3D view gives the app the focus, hence its keys (undo, redo).
       tabIndex={-1}
       className={`solstice-gui sg-app sg-app--${size} sg-app--focus-${shown}${dragging ? ' sg-app--dragging' : ''}`}

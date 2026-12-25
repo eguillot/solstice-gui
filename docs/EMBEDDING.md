@@ -29,7 +29,7 @@ const editor = mount(element, {
   assets,                                  // see "Assets"
   runDir: '',                              // project root: see "Run folder"
   panes: { tree: true, properties: true, view3d: true, yaml: true }, // the default
-  toolbar: { open: false, export: false, title: false, focus: false }, // the default
+  toolbar: { open: false, export: false, title: false, focus: false, theme: false }, // the default
   specUrl: 'https://github.com/eguillot/solstice-gui/blob/main/docs/solstice-format.md',
   guardUnsaved: false,                     // no window.confirm / beforeunload
   onChange({ path, text, patches }) {},    // after every edit, undo, redo (not setYaml)
@@ -37,6 +37,8 @@ const editor = mount(element, {
   onDiagnostics(diagnostics) {},           // parse, schema, STL, PPM, mesh and pivot diagnostics, on change
   sun: { azimuth: 225, elevation: 35 },    // solstice -D225,35: see "Sun direction"
   onSunChange(sun) {},                     // the sun control or setSun changed it (null: unset)
+  theme: 'dark',                           // the default; or 'light', 'system': see "Theme"
+  onThemeChange(theme) {},                 // the toolbar's menu or setTheme changed it
 });
 
 await editor.ready;                        // the `yaml` above is shown, its STLs read
@@ -48,6 +50,7 @@ editor.selectAt(line, column?);            // reveal the node written there: see
 editor.setDiagnostics(list);               // list Solstice's messages, [] removes them: see "Solver errors"
 editor.setSun({ azimuth, elevation });     // or null; RangeError out of the -D bounds
 editor.getSun();                           // the direction shown, null when unset
+editor.setTheme('light');                  // 'dark', 'light' or 'system', else a RangeError
 editor.markSaved();                        // the host saved: clears the unsaved mark
 editor.unmount();                          // frees React, WebGL and caches
 ```
@@ -60,8 +63,8 @@ remain, and the freed space goes to the other panes (`gridTemplate` in
 `src/ui/layout.ts`). ✅
 
 `toolbar` turns on what a host usually has its own version of: the file
-buttons (`open`, `export`), the editor's name (`title`) and the Text/Both/3D
-switch (`focus`). With `focus` off, the switch still shows where the panes do
+buttons (`open`, `export`), the editor's name (`title`), the menu of themes
+(`theme`) and the Text/Both/3D switch (`focus`). With `focus` off, the switch still shows where the panes do
 not fit side by side (a phone, a narrow container): it is then the only way
 from the 3D view to the tree. ✅
 
@@ -76,7 +79,7 @@ undo and redo only, so an edit made while STL files are still loading is
 reported too. After `unmount()` the handle does nothing, but `ready` and a
 pending `setYaml` or `setAssets` still settle. The standalone app is
 `mount(document.getElementById('root'), { toolbar: ALL_BUTTONS, examples: EXAMPLES })`
-(`src/main.tsx`).
+plus `theme` and `onThemeChange` to remember the theme (`src/main.tsx`).
 
 ### Sun direction
 The sun direction is not in the scene file: Solstice takes it on its command
@@ -296,18 +299,29 @@ that it changed during the run.
 | 7 | Sizes from the container, not the viewport | the editor is a pane of the host | ✅ (`src/ui/layout.ts`, PR #14) |
 
 ### Theme
+The editor has two sets of colours, night (`dark`) and day (`light`), for its
+panes, the YAML editor and the 3D view. The host decides: the `theme` option,
+then `setTheme`, which keeps the file, the selection and the camera. Without
+it the editor is dark, whatever the system is set to, so that it does not turn
+light in a dark page. `'system'` follows `prefers-color-scheme` as it changes.
+`toolbar: { theme: true }` shows a menu for the user to choose; the editor
+stores nothing, so the host keeps what `onThemeChange` reports if it wants to. ✅
+
 Custom properties the host may set on the editor's root element
 (`.solstice-gui`): `--sg-bg`, `--sg-panel`, `--sg-border`, `--sg-text`,
 `--sg-muted`, `--sg-accent`, `--sg-error`, `--sg-warning`, `--sg-info`,
 `--sg-control` (buttons, selects), `--sg-highlight` (selection), `--sg-tag`,
 `--sg-tag-alias` (anchor and alias badges), `--sg-font`, and
-`--sg-color-scheme` (`dark` by default; set `light` with a light palette so
-scrollbars and native controls follow).
-The defaults are declared with zero specificity (`:where(.solstice-gui)`), so
-any host rule wins, whatever the stylesheet order:
+`--sg-color-scheme` (`dark` or `light`, for scrollbars and native controls; it
+follows the theme unless set).
+The values of both themes are declared with zero specificity
+(`:where(.solstice-gui)`), so any host rule wins, whatever the theme and the
+stylesheet order. The root carries the theme shown as `data-sg-theme`, for a
+rule that applies to one of them:
 
 ```css
 .solstice-gui { --sg-accent: #4fa3ff; --sg-font: Inter, sans-serif; }
+.solstice-gui[data-sg-theme='light'] { --sg-accent: #0b5cad; }
 ```
 
 The host's own rules on bare elements (`button`, `select`, `input`) do not
@@ -322,8 +336,9 @@ fields and sliders. The rest gets through:
 The editor sets nothing outside its root: no rule on `html`, `body`, `:root`
 or bare elements. The standalone app's page rules (margins, full-screen
 height, and its 14 px base size) live in `src/ui/standalone.css`, which a
-host does not import. The 3D view's colours (background, grid, materials) are
-not themed yet.
+host does not import. The 3D view's colours (background, grid, materials)
+follow `theme`, not the `--sg-*` properties: a mirror must stand out from the
+background, so they go together (`src/scene/colors.ts`).
 
 ### Size
 Text and spacing are in `rem`, so the whole editor follows the host page's

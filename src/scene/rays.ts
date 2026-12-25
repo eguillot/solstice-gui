@@ -9,13 +9,6 @@ export interface RayLines {
   target: Float32Array;
 }
 
-export const RAY_COLORS: Record<keyof RayLines, string> = {
-  sunlight: '#f5c542', // the sun arrow's
-  reflected: '#ff8a5c',
-  normal: '#7fd4ff',
-  target: '#e87bd0',
-};
-
 /** Names in the legend, as the spec words them. */
 export const RAY_LABELS: Record<keyof RayLines, string> = {
   sunlight: 'sunlight',
