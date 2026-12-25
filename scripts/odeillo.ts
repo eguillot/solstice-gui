@@ -5,7 +5,8 @@
 //   [annex]   F. Hénault, thesis, 1987, annex IV (pages 451 to 461),
 //             http://francois.henault.free.fr/odeillo/these/annexes.pdf
 //   [page]    F. Hénault, http://francois.henault.free.fr/odeillo/odeillo.htm
-//   [promes]  PROMES-CNRS, 2026: size and layout of the heliostats' facets
+//   [promes]  PROMES-CNRS, 2026: size and layout of the heliostats' facets,
+//             focus building and doors; the documents behind are not public
 // World frame: X east, Y north, Z up, origin at the focus.
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -225,6 +226,17 @@ export function buildHeliostats(): Heliostat[] {
   });
 }
 
+// --- Doors [promes] ----------------------------------------------------------
+const LEAF = 2.34; // width of a leaf
+const HINGE = 1.89; // from a hinge to the axis of the furnace
+
+/** Half opening of the doors when the leaves are flat against the front, m. */
+export const WIDE_OPEN = LEAF + HINGE;
+
+/** Angle of the leaves, degrees, for a half opening between 0 and WIDE_OPEN, m. */
+export const leafAngle = (halfOpening: number): number =>
+  (Math.acos(Math.max(-1, (HINGE - halfOpening) / LEAF)) * 180) / Math.PI;
+
 // --- YAML --------------------------------------------------------------------
 export const format = (n: number, digits: number) => String(Number(n.toFixed(digits)) || 0);
 export const vector = (v: Vector, digits: number) =>
@@ -247,7 +259,7 @@ const HEADER = `# ==============================================================
 #
 # Sources
 # - Heliostats: field plan by Bruno Rivoire (PROMES-CNRS, about 2000), modified
-#   in 2022, https://zenodo.org/records/8005925: places, numbers, heights,
+#   in 2022, https://zenodo.org/records/8005925, CC BY 4.0: places, numbers, heights,
 #   15 cm from the rotation centre to the mirrors.
 #   15 x 12 facets of 495 mm on a pitch of 500 mm: PROMES-CNRS.
 # - Concentrator: F. Hénault, thesis, Université Paris XI, 1987, annex IV,
@@ -256,14 +268,26 @@ const HEADER = `# ==============================================================
 #   real widths, according to its author.
 # - Reflectivities (0.80 and 0.78) and spread of the heliostats' normals
 #   (0.4 mrad): the same thesis. They date from the 1980s.
+# - Focus building and doors: figures of PROMES-CNRS, from the plans of the
+#   project (1966), which may differ a little from what was built, and, for the
+#   heights below the focus, a survey of the front (2015). Not public.
 #
 # Simplified or assumed
 # - Each concentrator facet is a small paraboloid focused at its own distance
 #   from the focus, rounded to 1 m. The real ones are flat mirrors bent by
 #   screws. Cut facets are rounded down to 1 cm.
 # - No slope error on the concentrator: no figure was found.
-# - Focus building: width and length from the plan; its heights and the size
-#   of its foot are deduced from the facets that its shadow leaves out.
+# - The real facets of the concentrator are rectangular, of about a dozen sizes
+#   to follow the curvature, plus small ones at the top of each panel. Here,
+#   7,488 of 9,326 are squares of 485 mm.
+# - Focus building, in plain blocks: the front is flat, while the real one is
+#   cut back by 40 cm on each side of the opening; the upper part has one
+#   length, 17 m, while its lower floor is about 14 m long; the room of the
+#   focus is 3 m wide, as its opening, while the real one is 4 m wide behind it.
+# - Doors: their top, 3 m above the focus, is read on photographs; the shape of
+#   the triangle is deduced from the closed leaves.
+# - Building and doors reflect nothing.
+# - The newer building around the foot is left out: the foot stops at its roof.
 # - No terraces, no pedestals, no laboratory behind the concentrator.
 # =============================================================================
 `;
@@ -337,15 +361,52 @@ export function odeilloYaml(): string {
 - material: &concentrator_mirror
     front: {mirror: {reflectivity: 0.78, slope_error: 0}}
     back: {matte: {reflectivity: 0.1}}
-- material: &concrete {matte: {reflectivity: 0.3}}
+- material: &concrete {matte: {reflectivity: 0}}
 
 # --- Focus building, open to the south at the focus --------------------------
 - entity:
     name: focus_building
     primary: 0
     geometry:
-    - {material: *concrete, cuboid: {size: [7.2, 16.6, 8.5]}, transform: {translation: [0, 8.5, -0.85]}}
-    - {material: *concrete, cuboid: {size: [4.8, 10, 7.9]}, transform: {translation: [0, 8.5, -9.05]}}
+    # Upper part, around the room of the focus: behind, sides, below, above
+    - {material: *concrete, cuboid: {size: [7.6, 13, 9.55]}, transform: {translation: [0, 10.7, -1.375]}}
+    - {material: *concrete, cuboid: {size: [2.3, 4, 9.55]}, transform: {translation: [-2.65, 2.2, -1.375]}}
+    - {material: *concrete, cuboid: {size: [2.3, 4, 9.55]}, transform: {translation: [2.65, 2.2, -1.375]}}
+    - {material: *concrete, cuboid: {size: [3, 4, 4.45]}, transform: {translation: [0, 2.2, -3.925]}}
+    - {material: *concrete, cuboid: {size: [3, 4, 0.4]}, transform: {translation: [0, 2.2, 3.2]}}
+    # Foot, and the support structure in front of it
+    - {material: *concrete, cuboid: {size: [4.25, 10.25, 7.8]}, transform: {translation: [0, 8.725, -10.05]}}
+    - {material: *concrete, cuboid: {size: [2.4, 1.55, 7.8]}, transform: {translation: [0, -0.775, -10.05]}}
+
+# --- Doors: they control the power -------------------------------------------
+# Two leaves of 2.34 m, hinged 1.89 m on each side of the axis of the furnace
+# and 25 cm in front of the focus. Both open by the same amount.
+# half_opening is the horizontal distance, in metres, from the axis (the plane
+# x = 0) to the free edge of a leaf, the one away from its hinge. The full
+# opening, from one free edge to the other, is twice that.
+#   0     closed: the free edges touch, 1.63 m in front of the focus
+#   1.89  leaves parallel to the axis (90 degrees)
+#   4.23  flat against the front (180 degrees), as here
+# To set it, change the last angle of the template, for both leaves:
+#   angle = acos((1.89 - half_opening) / 2.34), from ${format(leafAngle(0), 1)} (closed) to 180
+# Beyond about 3.5 m, the real doors start to shade the concentrator.
+- template: &door
+    name: leaf
+    primary: 0
+    transform: {rotation: [0, 0, ${format(leafAngle(WIDE_OPEN), 1)}]}
+    geometry:
+    - {material: *concrete, plane: {clip: [{operation: AND, vertices: [[-2.34, -4.075], [-2.34, 4.075], [0, 4.075], [0, -4.075]]}]}, transform: {rotation: [90, 0, 0]}}
+- entity: {name: door_east, transform: {translation: [1.89, -0.25, -1.075]}, children: [*door]}
+- entity: {name: door_west, transform: {translation: [-1.89, -0.25, -1.075], rotation: [0, 180, 0]}, children: [*door]}
+# The horizontal triangle that closes the top of the doors, hinged on the front.
+# Two positions, the first angle: 0 (closed) or 120 (open, folded down inside
+# the building). The real one can only be open when the leaves are open enough:
+# the limit is not known, and Solstice does not check it.
+- entity:
+    name: top_flap
+    primary: 0
+    transform: {translation: [0, -0.25, 3], rotation: [120, 0, 0]}
+    geometry: [{material: *concrete, plane: {clip: [{operation: AND, vertices: [[-1.89, 0], [1.89, 0], [0, -1.38]]}]}}]
 
 # A transparent disc of 80 cm at the focus, facing the concentrator: the size
 # of the 1000 kW spot. Name it in a receivers file to get its flux.
