@@ -148,7 +148,7 @@ function buildTier({ base, panels, gap }: (typeof TIERS)[number], tier: number):
 /** The west half, in the order of the panel numbers of [annex] (1 to 84). */
 export const buildConcentrator = (): Panel[] => TIERS.flatMap(buildTier);
 
-type Vector = readonly [number, number, number];
+export type Vector = readonly [number, number, number];
 const cross = (a: Vector, b: Vector): Vector => [
   a[1] * b[2] - a[2] * b[1],
   a[2] * b[0] - a[0] * b[2],
@@ -238,8 +238,9 @@ export const leafAngle = (halfOpening: number): number =>
   (Math.acos(Math.max(-1, (HINGE - halfOpening) / LEAF)) * 180) / Math.PI;
 
 // --- YAML --------------------------------------------------------------------
-const format = (n: number, digits: number) => String(Number(n.toFixed(digits)) || 0);
-const vector = (v: Vector, digits: number) => `[${v.map((n) => format(n, digits)).join(', ')}]`;
+export const format = (n: number, digits: number) => String(Number(n.toFixed(digits)) || 0);
+export const vector = (v: Vector, digits: number) =>
+  `[${v.map((n) => format(n, digits)).join(', ')}]`;
 
 function rectangle(width: number, height: number): string {
   const [x, y] = [format(width / 2, 4), format(height / 2, 4)];

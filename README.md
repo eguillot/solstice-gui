@@ -31,7 +31,8 @@ editor is meant to join.
   back with _Save_ (Ctrl+S) and read again with _Reload_.
 - Examples, with real installations by PROMES-CNRS: MICROSOL-R parabolic
   troughs, a linear Fresnel system, a solar tower with 393 heliostats. The
-  solar furnace of Odeillo (20,666 mirrors) is rebuilt from published plans.
+  solar furnace of Odeillo (20,666 mirrors) and the solar tower of Thémis (107
+  heliostats of 52 mirrors) are rebuilt from published plans.
 
 **See**
 
@@ -96,4 +97,9 @@ The MICROSOL-R example is © CNRS 2017, the linear Fresnel and solar tower
 examples © CNRS 2018, GPL v3 or later: tutorials by PROMES-CNRS from the
 [LABEX SOLSTICE site](https://www.labex-solstice.fr/solstice-software/).
 The Odeillo example is written by `scripts/odeillo.ts`, from the field plan of
-PROMES-CNRS ([8005925](https://zenodo.org/records/8005925), CC BY 4.0) and the thesis of F. Hénault (1987), both cited in the file.
+PROMES-CNRS ([8005925](https://zenodo.org/records/8005925), CC BY 4.0) and the
+thesis of F. Hénault (1987), both cited in the file.
+The Thémis example is written by `scripts/themis.ts`, from E. Guillot, _Thémis
+solar tower plant: a short technical description_, PROMES-CNRS, 2026
+([10.5281/zenodo.25632549](https://doi.org/10.5281/zenodo.25632549), CC BY 4.0),
+and the same thesis.
