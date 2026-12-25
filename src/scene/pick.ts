@@ -1,6 +1,13 @@
 import type { Intersection } from 'three';
 
 /**
+ * Whether a click ends a drag that turned or moved the view: browsers send one
+ * wherever the button is released. `delta` is the distance from the press, in
+ * pixels; a hand that shakes, or a finger, moves by a few.
+ */
+export const endsDrag = ({ delta }: { delta: number }): boolean => delta > 5;
+
+/**
  * Node to select for a click: an anchor marker along the ray wins over the
  * surface in front of it, since markers are drawn on top (an aim point inside
  * a receiver must stay clickable).

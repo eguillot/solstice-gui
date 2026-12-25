@@ -12,6 +12,8 @@ release (`scripts/release-notes.sh`, skill `release`).
 - Holes that Solstice does not cut (D10), on a surface drawn with fewer slices
   than Solstice uses: the warning was missing for a hole touching the side of a
   grid triangle (#12) and for a contour crossing itself (#13).
+- Turning or moving the 3D view no longer selects the object under the pointer
+  when the button is released.
 
 ### Changed
 

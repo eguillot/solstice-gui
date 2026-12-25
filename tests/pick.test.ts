@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Object3D } from 'three';
-import { clickTarget } from '../src/scene/pick';
+import { clickTarget, endsDrag } from '../src/scene/pick';
 
 const hit = (userData: Record<string, unknown>) => {
   const object = new Object3D();
@@ -24,4 +24,10 @@ describe('clickTarget (spec: solstice-format.md#anchors — markers drawn on top
   it('keeps the surface when no anchor is hit', () => {
     expect(clickTarget([hit({ nodeId: 'x' }), hit({})], 'x')).toBe('x');
   });
+});
+
+it('tells a drag of the view from a click, even one that shakes', () => {
+  expect(endsDrag({ delta: 0 })).toBe(false);
+  expect(endsDrag({ delta: 5 })).toBe(false);
+  expect(endsDrag({ delta: 6 })).toBe(true);
 });
