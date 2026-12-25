@@ -10,7 +10,7 @@ import type { Mesh } from '../geometry/mesh';
 import { toMatrix4Array, type Mat34 } from '../geometry/transform';
 import type { MaterialKind, SceneObject } from '../model/scene';
 import { toBufferGeometry } from './buffers';
-import { BACK_TINT, LOOKS, SELECTED, SELECTED_INTENSITY } from './materials';
+import { BACK_TINT, LOOKS, SELECTED, SELECTED_INTENSITY, SELECTED_MIX } from './materials';
 
 /** An object to draw, in the world frame. */
 export interface BatchItem {
@@ -82,6 +82,8 @@ function twoSidedMaterial(front: MaterialKind, back: MaterialKind) {
     backColor: { value: new Color(LOOKS[back].color) },
     backMetalness: { value: LOOKS[back].metalness },
     backRoughness: { value: LOOKS[back].roughness },
+    selectedColor: { value: new Color(SELECTED) },
+    selectedMix: { value: SELECTED_MIX },
   };
   const material = new MeshStandardMaterial({
     side: DoubleSide,
@@ -99,7 +101,9 @@ function twoSidedMaterial(front: MaterialKind, back: MaterialKind) {
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <color_fragment>',
       `if ( gl_FrontFacing ) diffuseColor.rgb = backColor;
-      totalEmissiveRadiance *= 1.0 - vColor.r;`,
+      float selected = 1.0 - vColor.r;
+      diffuseColor.rgb = mix( diffuseColor.rgb, selectedColor, selectedMix * selected );
+      totalEmissiveRadiance *= selected;`,
     );
     after(
       '#include <roughnessmap_fragment>',
@@ -111,7 +115,7 @@ function twoSidedMaterial(front: MaterialKind, back: MaterialKind) {
     );
     after(
       '#include <color_pars_fragment>',
-      'uniform vec3 backColor;\nuniform float backMetalness;\nuniform float backRoughness;',
+      'uniform vec3 backColor;\nuniform float backMetalness;\nuniform float backRoughness;\nuniform vec3 selectedColor;\nuniform float selectedMix;',
     );
   };
   return {

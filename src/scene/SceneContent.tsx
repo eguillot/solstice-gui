@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import {
   BackSide,
+  Color,
   FrontSide,
   Matrix4,
   MeshBasicMaterial,
@@ -19,7 +20,14 @@ import { isBatchable, isSelected, ObjectBatches, type BatchItem } from './batche
 import { holdGeometry, meshOf, sharedGeometry, type MeshResult } from './buffers';
 import { clickTarget } from './pick';
 import { objectsOf, placeScene, type PlacedAnchors } from './placement';
-import { ANCHOR_COLOR, BACK_TINT, LOOKS, SELECTED, SELECTED_INTENSITY } from './materials';
+import {
+  ANCHOR_COLOR,
+  BACK_TINT,
+  LOOKS,
+  SELECTED,
+  SELECTED_INTENSITY,
+  SELECTED_MIX,
+} from './materials';
 
 const toMatrix = (m: Mat34) => new Matrix4().fromArray(toMatrix4Array(m));
 
@@ -72,6 +80,10 @@ function Batches({ items, showBack }: { items: readonly BatchItem[]; showBack: b
   );
 }
 
+/** The colour of a side, as the batches' shader mixes it when selected. */
+const shown = (color: string, selected: boolean) =>
+  new Color(color).lerp(new Color(SELECTED), selected ? SELECTED_MIX : 0);
+
 interface ObjectMeshProps {
   object: SceneObject;
   mesh: Mesh;
@@ -104,7 +116,7 @@ function ObjectMesh({ object, mesh, world, showBack }: ObjectMeshProps) {
           <meshStandardMaterial
             ref={freeMaterial}
             side={side}
-            color={tint ?? look.color}
+            color={shown(tint ?? look.color, selected)}
             metalness={look.metalness}
             roughness={look.roughness}
             transparent={look.opacity < 1}

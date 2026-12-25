@@ -19,6 +19,9 @@ release (`scripts/release-notes.sh`, skill `release`).
   length are cut once, and an anchor aimed at by a whole field is found at once.
 - The 3D view of a large field moves smoothly (#92): opaque objects are drawn
   together, in a few calls however many they are, instead of two per object.
+- Mirrors stand out from the background of the 3D view: they were nearly as dark
+  as it. Tinted back faces are brighter too, and a selected object keeps some of
+  its own colour.
 
 ## [0.4.0] — 2026-12-23
 

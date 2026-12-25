@@ -110,6 +110,11 @@ Its material draws both sides at once and picks the back's look from
 Turning the pivots only writes matrices; selecting, one mark per object. An
 object with a transparent or wireframe side is drawn alone, as two meshes.
 
+Three lights: sky and ground, a fixed one from above, and one that follows the
+camera, so that a surface seen from any side stands out from the background. A
+mirror is drawn as a light surface, hardly metallic, since the scene has no
+surroundings to reflect. None of this depends on the sun direction.
+
 `PivotRays.tsx` draws the sunlight, normal, reflected ray and target of
 `file.pivots.aims`, as one `LineSegments` per kind (`rays.ts` builds the
 segments).

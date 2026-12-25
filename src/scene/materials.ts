@@ -10,7 +10,8 @@ export interface Look {
 
 /** Display style per Solstice material type. spec: solstice-format.md#material */
 export const LOOKS: Record<MaterialKind, Look> = {
-  mirror: { color: '#cfdbe8', metalness: 0.85, roughness: 0.2, opacity: 1 },
+  // Hardly metallic: a metal mostly shows what it reflects, and here there is nothing around it.
+  mirror: { color: '#cfdbe8', metalness: 0.1, roughness: 0.6, opacity: 1 },
   matte: { color: '#a39d92', metalness: 0, roughness: 0.9, opacity: 1 },
   dielectric: { color: '#7fc8e8', metalness: 0.1, roughness: 0.05, opacity: 0.35 },
   thin_dielectric: { color: '#a8dcef', metalness: 0.1, roughness: 0.05, opacity: 0.25 },
@@ -19,9 +20,11 @@ export const LOOKS: Record<MaterialKind, Look> = {
 };
 
 /** Colour of back faces when "show back faces" is on (makes inverted meshes obvious). */
-export const BACK_TINT = '#b5543c';
+export const BACK_TINT = '#e0603c';
 export const SELECTED = '#f2b33d';
-/** How strongly a selected object glows in that colour. */
-export const SELECTED_INTENSITY = 0.55;
+/** How far a selected object's own colour goes toward it: some is left to tell the materials apart. */
+export const SELECTED_MIX = 0.6;
+/** How strongly it also glows, so that it shows from its dark side. */
+export const SELECTED_INTENSITY = 0.3;
 /** Anchor markers (drawn on top of the geometry). spec: solstice-format.md#anchors */
 export const ANCHOR_COLOR = '#5fd18b';
