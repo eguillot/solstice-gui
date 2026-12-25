@@ -106,21 +106,6 @@ Wikipedia differs: 195 usable heliostats on the French page, and none that works
 English one. The note is followed here.
 
 [g26]: https://doi.org/10.5281/zenodo.25632549
-[h87-2]: eight of 1.842 × 3.62 m and one of 0.852 × 2.56 m, so 963 for the 107 heliostats |
-| Mirrors of a module | six curved glass mirrors of 0.598 × 1.81 m, four of 0.414 × 1.28 m on the small module: [52 for each heliostat][g26], 5,564 for the 107 |
-| Focal lengths | As built, [36 values][h87-2] for the heliostats, each within 4 m of the distance to the receiver; 100, 140, 200 or 240 m for the modules. [Today][g26], each heliostat of PROMES-CNRS is adjusted by hand; 9 groups of modules, number to be confirmed |
-| Tower | [101.55 m][h87-2], focal point at 86 m, opening of 4 × 4 m tilted by 30° |
-
-The [thesis of F. Hénault (1987), chapter II][h87-2] (in French) also has a plan of the
-field to scale, with the 201 heliostats numbered. The surveyed coordinates are in a report
-that it cites, not in the thesis. [Sánchez-González et al. 2017][sg17] has a dimensioned
-drawing of the heliostat.
-
-The English page says that the heliostats no longer work; the French one, more detailed
-and more recent on this point, is followed here. The reference document is
-[Guillot 2025](https://zenodo.org/records/17151720), a description of the field written
-to simulate it. Its access is restricted: it was not read for this page.
-
 [h87-2]: http://francois.henault.free.fr/odeillo/these/chap2.pdf
 [sg17]: https://hal.science/hal-03368189v1
 
