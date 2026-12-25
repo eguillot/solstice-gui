@@ -33,7 +33,7 @@ const file = readFileSync('examples/solar-tower.yaml', 'utf8').replaceAll(
 const mirror = '{mirror: {reflectivity: *ref_mirror, slope_error: 2e-3}}';
 
 test('the mirrors of a field stand out from the background', async ({ page }) => {
-  test.slow(); // images of a large field, without a graphics card
+  test.setTimeout(180_000); // images of a large field, without a graphics card
   await page.setViewportSize({ width: 1000, height: 600 });
   const draws = await countDraws(page);
   /** The same images of the field with `material` instead of its mirrors. */
@@ -78,7 +78,8 @@ test('the mirrors of a field stand out from the background', async ({ page }) =>
     }
     ratios.sort((a, b) => a - b);
     expect(ratios.length, `mirror pixels in view ${view}`).toBeGreaterThan(1000);
-    expect(ratios[Math.floor(ratios.length / 50)], `view ${view}`).toBeGreaterThan(3);
+    // 95 % of them: some lie on the gap between two mirrors, thinner than a pixel.
+    expect(ratios[Math.floor(ratios.length / 20)], `view ${view}`).toBeGreaterThan(3);
   });
 });
 
