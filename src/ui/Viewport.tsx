@@ -1,11 +1,12 @@
 import { Bounds, Grid, OrbitControls, useBounds } from '@react-three/drei';
-import { Canvas, useThree } from '@react-three/fiber';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import {
   DoubleSide,
   Vector3,
   type AxesHelper,
   type Box3,
+  type DirectionalLight,
   type Group,
   type Material,
   type Mesh,
@@ -119,6 +120,19 @@ function SunDrawing({
 }
 
 /**
+ * Light from the camera's side: whatever a surface faces, it stands out from
+ * the background when looked at. The other two leave some orientations dark.
+ */
+function CameraLight() {
+  const light = useRef<DirectionalLight>(null);
+  // The light shines from its position toward the origin, whatever the distance.
+  useFrame(({ camera }) => {
+    if (light.current) camera.getWorldDirection(light.current.position).negate();
+  });
+  return <directionalLight ref={light} intensity={1.4} />;
+}
+
+/**
  * Draws the grid as if a little farther than it is: a ground at z = 0, in the
  * same plane, then always hides it instead of flickering against it.
  */
@@ -174,8 +188,9 @@ export function Viewport({
         onPointerMissed={() => select(null)}
       >
         <color attach="background" args={['#1d2026']} />
-        <hemisphereLight args={['#dfe8f5', '#3a3530', 1.1]} position={[0, 0, 1]} />
-        <directionalLight position={[60, -40, 120]} intensity={1.6} />
+        <hemisphereLight args={['#dfe8f5', '#5a544e', 1.1]} position={[0, 0, 1]} />
+        <directionalLight position={[60, -40, 120]} intensity={1.2} />
+        <CameraLight />
         {/* drei's Grid lies in XZ; rotate it into the XY ground plane (Z up). */}
         <Grid
           ref={behindGround}
