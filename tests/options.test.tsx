@@ -52,12 +52,14 @@ describe('resolveOptions', () => {
       export: false,
       title: false,
       focus: false,
+      theme: false,
     });
     expect(resolveOptions({ toolbar: { export: true, open: undefined } }).toolbar).toEqual({
       open: false,
       export: true,
       title: false,
       focus: false,
+      theme: false,
     });
   });
 });

@@ -36,6 +36,7 @@ interface Handle {
   getText(): string | null;
   selectAt(line: number, column?: number): string | null;
   setDiagnostics(list: { message: string; line?: number; column?: number }[]): void;
+  setTheme(theme: 'dark' | 'light' | 'system'): void;
   unmount(): void;
 }
 interface HostWindow {
@@ -43,6 +44,9 @@ interface HostWindow {
   editors: Record<string, Handle>;
   events: Record<string, unknown[]>;
 }
+// The host decides the colours: the system's setting must not reach the editors.
+test.use({ colorScheme: 'light' });
+
 test('two editors in a foreign host page, from the library build', async ({ page }) => {
   const errors: string[] = [];
   const failed: string[] = [];
@@ -116,6 +120,19 @@ test('two editors in a foreign host page, from the library build', async ({ page
   // The STL given as bytes is found; B, without it, reports it missing.
   await expect(a.locator('.sg-diag--warning')).toHaveCount(0);
   await expect(b.locator('.sg-diag--warning')).toContainText('STL not found');
+
+  // Dark unless the host says otherwise, one editor at a time; its own colours win.
+  const app = (ed: typeof a) => ed.locator('.solstice-gui');
+  const night = 'rgb(22, 24, 29)';
+  await expect(app(a)).toHaveCSS('background-color', night);
+  await expect(app(b)).toHaveCSS('background-color', night);
+  await expect(a.getByRole('combobox', { name: 'Theme' })).toHaveCount(0);
+  await page.evaluate(() => (window as unknown as HostWindow).editors.b?.setTheme('light'));
+  await expect(app(b)).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(app(b)).toHaveCSS('color-scheme', 'light');
+  await expect(app(a)).toHaveCSS('background-color', night);
+  await page.addStyleTag({ content: '.solstice-gui { --sg-bg: rgb(1, 2, 3); }' });
+  await expect(app(b)).toHaveCSS('background-color', 'rgb(1, 2, 3)');
 
   // The host's rules do not reach the editor (CSS scoped under .solstice-gui).
   const undo = a.getByRole('button', { name: 'Undo' });

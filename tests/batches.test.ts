@@ -1,9 +1,18 @@
-import { BatchedMesh, Color, Group, Matrix4, Raycaster, Vector3 } from 'three';
+import {
+  BatchedMesh,
+  Color,
+  Group,
+  Matrix4,
+  Raycaster,
+  Vector3,
+  type MeshStandardMaterial,
+} from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import type { Mesh } from '../src/geometry/mesh';
 import type { Mat34 } from '../src/geometry/transform';
 import type { SceneEntity, SceneObject } from '../src/model/scene';
 import { groupItems, isBatchable, ObjectBatches, type BatchItem } from '../src/scene/batches';
+import { SCENE_COLORS } from '../src/scene/colors';
 import { meshOf } from '../src/scene/buffers';
 import { boxOf } from '../src/scene/framing';
 import { objectsOf, placeScene } from '../src/scene/placement';
@@ -143,6 +152,21 @@ describe('ObjectBatches', () => {
     expect(marks()).toEqual([true, false, false]);
     batches.select(null);
     expect(marks()).toEqual([false, false, false]);
+  });
+
+  it('takes the colours of a theme without building anything again', () => {
+    const { parent, batches } = setUp([item('a', 0), item('b', 10)]);
+    const [batch] = drawn(parent);
+    const { version } = batch!.material;
+    batches.paint(SCENE_COLORS.light, false);
+    expect(drawn(parent)).toEqual([batch]);
+    expect(batch!.material.version).toBe(version); // same shader
+    const color = () =>
+      `#${(drawn(parent)[0]!.material as MeshStandardMaterial).color.getHexString()}`;
+    expect(color()).toBe(SCENE_COLORS.light.looks.mirror.color);
+    // Batches made later have them too.
+    batches.update([item('a', 0)]);
+    expect(color()).toBe(SCENE_COLORS.light.looks.mirror.color);
   });
 
   it('names the object under a ray, seen from either side', () => {

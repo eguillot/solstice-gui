@@ -8,7 +8,13 @@ import {
 } from '@codemirror/language';
 import { lintGutter, setDiagnostics, type Diagnostic as CmDiagnostic } from '@codemirror/lint';
 import { highlightSelectionMatches, search, searchKeymap } from '@codemirror/search';
-import { Annotation, EditorSelection, EditorState, type Extension } from '@codemirror/state';
+import {
+  Annotation,
+  Compartment,
+  EditorSelection,
+  EditorState,
+  type Extension,
+} from '@codemirror/state';
 import {
   drawSelection,
   EditorView,
@@ -21,6 +27,7 @@ import { tags } from '@lezer/highlight';
 import { useEffect, useRef } from 'react';
 import { allDiagnostics, type AppStore, type OpenFile } from '../app/store';
 import { useAppStoreApi } from '../app/storeContext';
+import { useTheme } from '../app/theme';
 import { diffPatch } from '../edit/patch';
 import { findNode } from '../model/outline';
 import type { Diagnostic } from '../yaml/types';
@@ -50,29 +57,29 @@ const highlight = HighlightStyle.define([
   },
 ]);
 
-const theme = EditorView.theme(
-  {
-    '&': { height: '100%', backgroundColor: 'var(--sg-bg)', color: 'var(--sg-text)' },
-    '.cm-scroller': {
-      fontFamily: "ui-monospace, 'SF Mono', Menlo, Consolas, monospace",
-      lineHeight: '1.5',
-    },
-    '.cm-content': { caretColor: 'var(--sg-accent)' },
-    '.cm-cursor': { borderLeftColor: 'var(--sg-accent)' },
-    '.cm-gutters': {
-      backgroundColor: 'var(--sg-panel)',
-      color: 'var(--sg-muted)',
-      border: 'none',
-    },
-    '.cm-activeLine, .cm-activeLineGutter': { backgroundColor: 'var(--sg-control)' },
-    '&.cm-focused .cm-selectionBackground, .cm-selectionBackground': {
-      backgroundColor: 'var(--sg-highlight) !important',
-    },
-    '.cm-panels': { backgroundColor: 'var(--sg-panel)', color: 'var(--sg-text)' },
-    '.cm-tooltip': { backgroundColor: 'var(--sg-panel)', border: '1px solid var(--sg-border)' },
+/** Whether CodeMirror's own colours (search matches, buttons) are those of a dark theme. */
+const darkness = new Compartment();
+
+const colours = EditorView.theme({
+  '&': { height: '100%', backgroundColor: 'var(--sg-bg)', color: 'var(--sg-text)' },
+  '.cm-scroller': {
+    fontFamily: "ui-monospace, 'SF Mono', Menlo, Consolas, monospace",
+    lineHeight: '1.5',
   },
-  { dark: true },
-);
+  '.cm-content': { caretColor: 'var(--sg-accent)' },
+  '.cm-cursor': { borderLeftColor: 'var(--sg-accent)' },
+  '.cm-gutters': {
+    backgroundColor: 'var(--sg-panel)',
+    color: 'var(--sg-muted)',
+    border: 'none',
+  },
+  '.cm-activeLine, .cm-activeLineGutter': { backgroundColor: 'var(--sg-control)' },
+  '&.cm-focused .cm-selectionBackground, .cm-selectionBackground': {
+    backgroundColor: 'var(--sg-highlight) !important',
+  },
+  '.cm-panels': { backgroundColor: 'var(--sg-panel)', color: 'var(--sg-text)' },
+  '.cm-tooltip': { backgroundColor: 'var(--sg-panel)', border: '1px solid var(--sg-border)' },
+});
 
 /** Diagnostics with a source range, as CodeMirror lint marks. */
 function lintOf(
@@ -88,7 +95,7 @@ function lintOf(
   });
 }
 
-function extensions(store: AppStore, onCursor: (pos: number) => void): Extension {
+function extensions(store: AppStore, dark: boolean, onCursor: (pos: number) => void): Extension {
   return [
     lineNumbers(),
     highlightActiveLineGutter(),
@@ -110,7 +117,8 @@ function extensions(store: AppStore, onCursor: (pos: number) => void): Extension
     ]),
     yamlLanguage(),
     syntaxHighlighting(highlight),
-    theme,
+    colours,
+    darkness.of(EditorView.darkTheme.of(dark)),
     lintGutter(),
     EditorView.contentAttributes.of({ 'aria-label': 'YAML source' }),
     EditorView.updateListener.of((update) => {
@@ -132,6 +140,17 @@ function extensions(store: AppStore, onCursor: (pos: number) => void): Extension
 export function YamlEditor() {
   const store = useAppStoreApi();
   const host = useRef<HTMLDivElement>(null);
+  const theme = useTheme();
+  const dark = useRef(true);
+  const shown = useRef<EditorView | null>(null);
+
+  // Before the effect that makes the view, which reads `dark`.
+  useEffect(() => {
+    dark.current = theme === 'dark';
+    shown.current?.dispatch({
+      effects: darkness.reconfigure(EditorView.darkTheme.of(dark.current)),
+    });
+  }, [theme]);
 
   useEffect(() => {
     const parent = host.current;
@@ -155,8 +174,9 @@ export function YamlEditor() {
       toReveal = false; // the cursor is already where the user put it
     };
     const create = (doc: string) =>
-      EditorState.create({ doc, extensions: extensions(store, onCursor) });
+      EditorState.create({ doc, extensions: extensions(store, dark.current, onCursor) });
     const view = new EditorView({ parent, state: create('') });
+    shown.current = view;
 
     /**
      * Bring the view in line with the store. Run after the store update, not
@@ -228,6 +248,7 @@ export function YamlEditor() {
     return () => {
       unsubscribe();
       destroyed = true;
+      shown.current = null;
       view.destroy();
     };
   }, [store]);

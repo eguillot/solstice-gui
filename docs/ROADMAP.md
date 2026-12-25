@@ -150,6 +150,8 @@ Tick a box in the same PR that delivers it.
 - [x] Add, duplicate and delete a top-level material, spectrum or medium; choose
       the media of a dielectric and a spectrum of the file
 - [x] Rename an anchor (`&name`) with all its aliases
+- [x] Day and night themes, following the system or chosen; set by the host when
+      embedded
 - [ ] Distance measurement, screenshots
 - [ ] Report the upstream findings to Méso-Star (D10, D11, hemisphere disc
       return code — see OPEN_QUESTIONS)

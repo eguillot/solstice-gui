@@ -15,7 +15,8 @@ import { sunDirection } from '../geometry/sun';
 import { useAppStore } from '../app/storeContext';
 import { boxOf, boxToFrame, needsFraming, START } from '../scene/framing';
 import { PivotRays } from '../scene/PivotRays';
-import { RAY_COLORS, RAY_LABELS } from '../scene/rays';
+import { useSceneColors, type SceneColors } from '../scene/colors';
+import { RAY_LABELS } from '../scene/rays';
 import { SceneContent } from '../scene/SceneContent';
 import { SunControl } from './SunControl';
 
@@ -103,6 +104,7 @@ function SunDrawing({
 }) {
   const sun = useAppStore((s) => s.sun);
   const frame = useSceneFrame(content);
+  const { rays } = useSceneColors();
   if (!sun || !frame) return null;
   const d = new Vector3(...sunDirection(sun));
   const { centre, diagonal } = frame;
@@ -111,8 +113,8 @@ function SunDrawing({
   return (
     <>
       <arrowHelper
-        key={`${sun.azimuth},${sun.elevation},${length}`}
-        args={[d, origin, length, RAY_COLORS.sunlight, length * 0.15, length * 0.07]}
+        key={`${sun.azimuth},${sun.elevation},${length},${rays.sunlight}`}
+        args={[d, origin, length, rays.sunlight, length * 0.15, length * 0.07]}
       />
       {showRays && <PivotRays size={diagonal || 10} />}
     </>
@@ -123,13 +125,13 @@ function SunDrawing({
  * Light from the camera's side: whatever a surface faces, it stands out from
  * the background when looked at. The other two leave some orientations dark.
  */
-function CameraLight() {
+function CameraLight({ intensity }: { intensity: number }) {
   const light = useRef<DirectionalLight>(null);
   // The light shines from its position toward the origin, whatever the distance.
   useFrame(({ camera }) => {
     if (light.current) camera.getWorldDirection(light.current.position).negate();
   });
-  return <directionalLight ref={light} intensity={1.4} />;
+  return <directionalLight ref={light} intensity={intensity} />;
 }
 
 /**
@@ -159,6 +161,21 @@ function beforeGround(axes: AxesHelper | null) {
   };
 }
 
+/** The X, Y and Z axes, in three.js's colours or the theme's. */
+function Axes({ colors }: { colors: SceneColors['axes'] }) {
+  // Its colours are in its buffer: another theme makes another one.
+  return (
+    <axesHelper
+      key={String(colors)}
+      ref={(axes) => {
+        beforeGround(axes);
+        if (axes && colors) axes.setColors(...colors);
+      }}
+      args={[10]}
+    />
+  );
+}
+
 /**
  * 3D view. World frame = Solstice frame: right-handed, Z up
  * (spec: solstice-format.md#coordinate-system-summary-for-the-viewer).
@@ -172,6 +189,7 @@ export function Viewport({
   hidden?: boolean;
 }) {
   const select = useAppStore((s) => s.select);
+  const colors = useSceneColors();
   const [showBack, setShowBack] = useState(false);
   const [showAnchors, setShowAnchors] = useState(true);
   const [showRays, setShowRays] = useState(true);
@@ -187,10 +205,15 @@ export function Viewport({
         gl={{ preserveDrawingBuffer: true }}
         onPointerMissed={() => select(null)}
       >
-        <color attach="background" args={['#1d2026']} />
-        <hemisphereLight args={['#dfe8f5', '#5a544e', 1.1]} position={[0, 0, 1]} />
-        <directionalLight position={[60, -40, 120]} intensity={1.2} />
-        <CameraLight />
+        <color attach="background" args={[colors.background]} />
+        <hemisphereLight
+          color={colors.lights.sky}
+          groundColor={colors.lights.ground}
+          intensity={1.1}
+          position={[0, 0, 1]}
+        />
+        <directionalLight position={[60, -40, 120]} intensity={colors.lights.sun} />
+        <CameraLight intensity={colors.lights.camera} />
         {/* drei's Grid lies in XZ; rotate it into the XY ground plane (Z up). */}
         <Grid
           ref={behindGround}
@@ -198,13 +221,13 @@ export function Viewport({
           infiniteGrid
           cellSize={1}
           sectionSize={10}
-          cellColor="#2c313a"
-          sectionColor="#4a5160"
+          cellColor={colors.grid.cell}
+          sectionColor={colors.grid.section}
           fadeDistance={1500}
           fadeStrength={1.5}
           side={DoubleSide}
         />
-        <axesHelper ref={beforeGround} args={[10]} />
+        <Axes colors={colors.axes} />
         <SunDrawing content={content} showRays={showRays} />
         <Bounds margin={1.3}>
           <group ref={content}>
@@ -252,7 +275,7 @@ export function Viewport({
           <ul className="sg-rays" aria-label="Pivot rays legend">
             {(Object.keys(RAY_LABELS) as (keyof typeof RAY_LABELS)[]).map((kind) => (
               <li key={kind}>
-                <span style={{ background: RAY_COLORS[kind] }} aria-hidden /> {RAY_LABELS[kind]}
+                <span style={{ background: colors.rays[kind] }} aria-hidden /> {RAY_LABELS[kind]}
               </li>
             ))}
           </ul>
