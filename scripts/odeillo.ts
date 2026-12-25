@@ -276,7 +276,10 @@ const HEADER = `# ==============================================================
 # - Each concentrator facet is a small paraboloid focused at its own distance
 #   from the focus, rounded to 1 m. The real ones are flat mirrors bent by
 #   screws. Cut facets are rounded down to 1 cm.
-# - No slope error on the concentrator: no figure was found.
+# - Slope error of the concentrator, 2 mrad: a stopgap, not a measurement.
+#   Fitted so that the flux at the centre is about 10 MW/m2, the most the real
+#   furnace reaches (PROMES-CNRS), for a DNI of 1000 W/m2. It stands for all
+#   the defects of the concentrator. Without it: about 20 MW/m2.
 # - The real facets of the concentrator are rectangular, of about a dozen sizes
 #   to follow the curvature, plus small ones at the top of each panel. Here,
 #   7,488 of 9,326 are squares of 485 mm.
@@ -359,7 +362,7 @@ export function odeilloYaml(): string {
     front: {mirror: {reflectivity: 0.8, slope_error: 0.0004}}
     back: {matte: {reflectivity: 0.1}}
 - material: &concentrator_mirror
-    front: {mirror: {reflectivity: 0.78, slope_error: 0}}
+    front: {mirror: {reflectivity: 0.78, slope_error: 0.002}}
     back: {matte: {reflectivity: 0.1}}
 - material: &concrete {matte: {reflectivity: 0}}
 
