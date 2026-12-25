@@ -19,7 +19,7 @@ import { toMatrix4Array, type Mat34 } from '../geometry/transform';
 import type { SceneAnchor, SceneObject } from '../model/scene';
 import { isBatchable, isSelected, ObjectBatches, type BatchItem } from './batches';
 import { holdGeometry, meshOf, sharedGeometry, type MeshResult } from './buffers';
-import { clickTarget } from './pick';
+import { clickTarget, endsDrag } from './pick';
 import { objectsOf, placeScene, type PlacedAnchors } from './placement';
 import { SCENE_COLORS, SURFACES, useSceneColors, type SceneColors } from './colors';
 
@@ -67,7 +67,7 @@ function Batches({ items, showBack }: { items: readonly BatchItem[]; showBack: b
       ref={group}
       onClick={(e: ThreeEvent<MouseEvent>) => {
         const id = batches.current?.idAt(e.object, e.batchId);
-        if (id === undefined) return;
+        if (id === undefined || endsDrag(e)) return;
         e.stopPropagation();
         select(clickTarget(e.intersections, id));
       }}
@@ -96,6 +96,7 @@ function ObjectMesh({ object, mesh, world, showBack }: ObjectMeshProps) {
   const matrix = useMemo(() => toMatrix(world), [world]);
 
   const onClick = (e: ThreeEvent<MouseEvent>) => {
+    if (endsDrag(e)) return;
     e.stopPropagation();
     select(clickTarget(e.intersections, object.id));
   };
@@ -167,6 +168,7 @@ function AnchorMarker({ anchor }: { anchor: SceneAnchor }) {
       renderOrder={10}
       userData={{ nodeId: anchor.id, anchor: true }}
       onClick={(e: ThreeEvent<MouseEvent>) => {
+        if (endsDrag(e)) return;
         e.stopPropagation();
         select(anchor.id);
       }}

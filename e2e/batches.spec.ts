@@ -89,3 +89,34 @@ for (const multiDraw of [true, false]) {
     expect(distance(back, await centre(page))).toBeLessThan(2);
   });
 }
+
+// Opaque objects are drawn in a batch, the others alone: two click handlers.
+for (const [kind, text] of [
+  ['opaque', square(0)],
+  ['transparent', square(0).replace('{matte: {reflectivity: 0}}', '{virtual: }')],
+] as const) {
+  test(`turning the view does not change the selection: ${kind}`, async ({ page }) => {
+    await page.setViewportSize({ width: 1000, height: 600 });
+    const draws = await countDraws(page);
+    await page.goto('/');
+    await open(page, text);
+    await settled(page, draws);
+    const box = await page.locator('canvas').boundingBox();
+    if (!box) throw new Error('no view');
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    const selected = page.locator('.sg-tree__label--selected');
+    const drag = async (by: number) => {
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + by, y, { steps: 4 });
+      await page.mouse.up();
+    };
+    // Pressed and released on the object.
+    await drag(40);
+    await settled(page, draws);
+    await expect(selected).toHaveCount(0);
+    // A click that shakes still selects.
+    await drag(3);
+    await expect(selected).toHaveCount(1);
+  });
+}
