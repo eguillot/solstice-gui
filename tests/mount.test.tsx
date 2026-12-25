@@ -406,6 +406,56 @@ describe('mount', () => {
     expect(h.getSun()).toBeNull();
   });
 
+  describe('theme', () => {
+    /** A system set to day or night, that can be switched. */
+    const system = (light: boolean) => {
+      const query = Object.assign(new EventTarget(), { matches: light });
+      vi.stubGlobal('matchMedia', () => query);
+      return (next: boolean) => {
+        query.matches = next;
+        query.dispatchEvent(new Event('change'));
+      };
+    };
+    const shown = (el: HTMLElement) =>
+      el.querySelector('.solstice-gui')?.getAttribute('data-sg-theme');
+    afterEach(() => vi.stubGlobal('matchMedia', undefined));
+
+    it('stays dark without a word from the host, whatever the system', async () => {
+      system(true);
+      const el = host();
+      await open(el);
+      expect(shown(el)).toBe('dark');
+      expect(el.querySelector('[aria-label="Theme"]')).toBeNull();
+    });
+
+    it('follows the system only when asked, also as it changes', async () => {
+      const set = system(false);
+      const el = host();
+      const onThemeChange = vi.fn();
+      const h = await open(el, { theme: 'system', onThemeChange });
+      expect(shown(el)).toBe('dark');
+      act(() => set(true));
+      expect(shown(el)).toBe('light');
+      expect(onThemeChange).not.toHaveBeenCalled(); // the choice is the same
+      act(() => h.setTheme('dark'));
+      expect(shown(el)).toBe('dark');
+      expect(onThemeChange.mock.calls).toEqual([['dark']]);
+    });
+
+    it('changes one editor, from the host or its menu, and refuses other names', async () => {
+      const [a, b] = [host(), host()];
+      const onThemeChange = vi.fn();
+      const h = await open(a, { theme: 'light', toolbar: { theme: true }, onThemeChange });
+      await open(b);
+      expect([shown(a), shown(b)]).toEqual(['light', 'dark']);
+      fireEvent.change(within(a).getByLabelText('Theme'), { target: { value: 'dark' } });
+      expect(shown(a)).toBe('dark');
+      expect(onThemeChange).toHaveBeenLastCalledWith('dark');
+      expect(() => h.setTheme('day' as 'dark')).toThrow(RangeError);
+      expect(() => mount(host(), { theme: 'day' as 'dark' })).toThrow(RangeError);
+    });
+  });
+
   it('keeps two editors independent and leaves nothing on unmount', async () => {
     const a = host();
     const b = host();

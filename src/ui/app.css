@@ -4,17 +4,19 @@
  * it, nor being styled by its classes (ADR 0006, rule 5). The page-level
  * rules of the standalone app are in standalone.css.
  *
- * Theme: defaults in :where() (zero specificity), so any host rule that sets
- * these custom properties on .solstice-gui wins (docs/EMBEDDING.md).
+ * Themes, night then day: defaults in :where() (zero specificity), so any host
+ * rule that sets these custom properties on .solstice-gui wins
+ * (docs/EMBEDDING.md). Text has a contrast of at least 4.5 to 1 on each
+ * background (tests/theme.test.ts). The 3D view's colours: src/scene/colors.ts.
  */
 :where(.solstice-gui) {
   --sg-bg: #16181d;
   --sg-panel: #1f2229;
   --sg-border: #2e333d;
   --sg-text: #d8dce4;
-  --sg-muted: #8a93a3;
+  --sg-muted: #a8b0be;
   --sg-accent: #f2b33d;
-  --sg-error: #ff6b6b;
+  --sg-error: #ff9090;
   --sg-warning: #f2b33d;
   --sg-info: #6cc4f0;
   --sg-control: #2b303a;
@@ -23,6 +25,23 @@
   --sg-tag-alias: #20323b;
   --sg-color-scheme: dark;
   --sg-font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+:where(.solstice-gui[data-sg-theme='light']) {
+  --sg-bg: #ffffff;
+  --sg-panel: #f4f5f8;
+  --sg-border: #c9ced8;
+  --sg-text: #1d222b;
+  --sg-muted: #565e6c;
+  --sg-accent: #8a5200;
+  --sg-error: #b3261e;
+  --sg-warning: #8a5200;
+  --sg-info: #00608f;
+  --sg-control: #e6e9ef;
+  --sg-highlight: #d5deee;
+  --sg-tag: #f7e7c4;
+  --sg-tag-alias: #d6eaf5;
+  --sg-color-scheme: light;
 }
 
 .solstice-gui {
@@ -178,6 +197,22 @@
 
 .sg-toolbar__run {
   color: var(--sg-muted);
+}
+
+/* The list, as wide as its longest folder otherwise, gives way before the file's name. */
+.sg-toolbar > .sg-toolbar__run {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  /* So large that the name loses nothing: a fraction of a pixel cuts it. */
+  flex-shrink: 1000000;
+  min-width: 0;
+}
+
+.sg-toolbar__run select {
+  flex: 0 1 auto;
+  min-width: 4.5rem;
+  max-width: 9rem;
 }
 
 .sg-panel {
@@ -543,7 +578,7 @@
   right: 0.75rem;
   color: var(--sg-muted);
   font-size: 0.85em;
-  background: color-mix(in srgb, var(--sg-bg) 70%, transparent);
+  background: color-mix(in srgb, var(--sg-bg) 85%, transparent);
   padding: 0.2rem 0.5rem;
   border-radius: 4px;
 }

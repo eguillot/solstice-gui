@@ -1,4 +1,5 @@
 import { createStore, type StoreApi } from 'zustand/vanilla';
+import type { ThemeChoice } from './theme';
 import type { Mesh } from '../geometry/mesh';
 import { readPpm } from '../geometry/ppm';
 import { parseStl } from '../geometry/stl';
@@ -103,6 +104,9 @@ export interface AppState {
    */
   sun: SunAngles | null;
   setSun: (sun: SunAngles | null) => void;
+  /** Colours asked for (theme.ts gives the ones shown). */
+  theme: ThemeChoice;
+  setTheme: (theme: ThemeChoice) => void;
   /**
    * Open a set of files; the YAML shown is `prefer` or the first one found.
    * The run folder is the host's (`createAppStore`), else the YAML's folder.
@@ -197,7 +201,10 @@ export type AppStore = StoreApi<AppState>;
  * one leaves nothing behind. Components reach it through `StoreProvider`.
  * `runDir`: the run folder a host states, kept whatever is opened and however.
  */
-export function createAppStore({ runDir }: { runDir?: string | undefined } = {}): AppStore {
+export function createAppStore({
+  runDir,
+  theme = 'dark',
+}: { runDir?: string | undefined; theme?: ThemeChoice | undefined } = {}): AppStore {
   return createStore<AppState>((set, get) => {
     /** Bumped when another file or run folder is shown: STL loads for the previous one are dropped. */
     let generation = 0;
@@ -418,6 +425,8 @@ export function createAppStore({ runDir }: { runDir?: string | undefined } = {})
       selection: null,
       hostDiagnostics: [],
       setHostDiagnostics: (hostDiagnostics) => set({ hostDiagnostics }),
+      theme,
+      setTheme: (theme) => set({ theme }),
       sun: null,
       setSun: (sun) => {
         const file = get().file;

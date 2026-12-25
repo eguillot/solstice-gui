@@ -67,6 +67,7 @@ test('controls are large enough for fingers', async ({ page }) => {
     page.getByRole('button', { name: 'Text' }),
     page.getByRole('button', { name: '3D' }),
     page.getByRole('combobox', { name: 'Load example' }),
+    page.getByRole('combobox', { name: 'Theme' }),
   ]) {
     const b = await box(control);
     expect(b.height).toBeGreaterThanOrEqual(44);

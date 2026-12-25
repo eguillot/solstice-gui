@@ -10,7 +10,7 @@ import type { Mesh } from '../geometry/mesh';
 import { toMatrix4Array, type Mat34 } from '../geometry/transform';
 import type { MaterialKind, SceneObject } from '../model/scene';
 import { toBufferGeometry } from './buffers';
-import { BACK_TINT, LOOKS, SELECTED, SELECTED_INTENSITY, SELECTED_MIX } from './materials';
+import { SCENE_COLORS, SURFACES, type SceneColors } from './colors';
 
 /** An object to draw, in the world frame. */
 export interface BatchItem {
@@ -26,7 +26,7 @@ export interface BatchItem {
  * place in the drawing order, and wireframes a mode of their own.
  */
 export const isBatchable = ({ front, back }: Pick<SceneObject, 'front' | 'back'>): boolean =>
-  [LOOKS[front], LOOKS[back]].every((look) => look.opacity >= 1 && !look.wireframe);
+  [SURFACES[front], SURFACES[back]].every((s) => s.opacity >= 1 && !s.wireframe);
 
 /** True when `id` is the selection or lies under it in the tree. */
 export function isSelected(id: string, selection: string | null): boolean {
@@ -77,22 +77,14 @@ export function groupItems(
  * The colour of an instance is its selection: white, or black when selected.
  */
 function twoSidedMaterial(front: MaterialKind, back: MaterialKind) {
-  const { color, metalness, roughness } = LOOKS[front];
   const uniforms = {
-    backColor: { value: new Color(LOOKS[back].color) },
-    backMetalness: { value: LOOKS[back].metalness },
-    backRoughness: { value: LOOKS[back].roughness },
-    selectedColor: { value: new Color(SELECTED) },
-    selectedMix: { value: SELECTED_MIX },
+    backColor: { value: new Color() },
+    backMetalness: { value: 0 },
+    backRoughness: { value: 0 },
+    selectedColor: { value: new Color() },
+    selectedMix: { value: 0 },
   };
-  const material = new MeshStandardMaterial({
-    side: DoubleSide,
-    color,
-    metalness,
-    roughness,
-    emissive: SELECTED,
-    emissiveIntensity: SELECTED_INTENSITY,
-  });
+  const material = new MeshStandardMaterial({ side: DoubleSide });
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     const after = (chunk: string, code: string) => {
@@ -118,10 +110,21 @@ function twoSidedMaterial(front: MaterialKind, back: MaterialKind) {
       'uniform vec3 backColor;\nuniform float backMetalness;\nuniform float backRoughness;\nuniform vec3 selectedColor;\nuniform float selectedMix;',
     );
   };
-  return {
-    material,
-    tintBack: (tint: boolean) => uniforms.backColor.value.set(tint ? BACK_TINT : LOOKS[back].color),
+  /** Only values change: neither the shader nor the buffers are built again. */
+  const paint = (colors: SceneColors, tintBack: boolean) => {
+    const [ahead, behind] = [colors.looks[front], colors.looks[back]];
+    material.color.set(ahead.color);
+    material.metalness = ahead.metalness;
+    material.roughness = ahead.roughness;
+    uniforms.backColor.value.set(tintBack ? colors.backTint : behind.color);
+    uniforms.backMetalness.value = behind.metalness;
+    uniforms.backRoughness.value = behind.roughness;
+    uniforms.selectedColor.value.set(colors.selected);
+    uniforms.selectedMix.value = colors.selectedMix;
+    material.emissive.set(colors.selected);
+    material.emissiveIntensity = colors.selectedGlow;
   };
+  return { material, paint };
 }
 
 const IDLE = new Color(1, 1, 1);
@@ -131,7 +134,7 @@ const matrix = new Matrix4();
 /** Objects of the same front and back materials, drawn in one call. */
 class Batch {
   readonly object: BatchedMesh;
-  readonly tintBack: (tint: boolean) => void;
+  readonly paint: (colors: SceneColors, tintBack: boolean) => void;
   private readonly picked: boolean[];
 
   constructor(private items: readonly BatchItem[]) {
@@ -140,8 +143,8 @@ class Batch {
     const meshes = new Set(items.map((i) => i.mesh));
     let vertices = 0;
     for (const mesh of meshes) vertices += flatVertices(mesh);
-    const { material, tintBack } = twoSidedMaterial(first.front, first.back);
-    this.tintBack = tintBack;
+    const { material, paint } = twoSidedMaterial(first.front, first.back);
+    this.paint = paint;
     this.object = new BatchedMesh(items.length, vertices, 0, material);
     // The file's order, as when each object was drawn alone.
     this.object.sortObjects = false;
@@ -203,6 +206,7 @@ class Batch {
 export class ObjectBatches {
   private readonly batches = new Map<string, Batch>();
   private selection: string | null = null;
+  private colors = SCENE_COLORS.dark;
   private tint = false;
 
   constructor(private readonly parent: Object3D) {}
@@ -221,7 +225,7 @@ export class ObjectBatches {
       else {
         batch?.dispose();
         batch = new Batch(group);
-        batch.tintBack(this.tint);
+        batch.paint(this.colors, this.tint);
         this.parent.add(batch.object);
         this.batches.set(key, batch);
       }
@@ -234,10 +238,11 @@ export class ObjectBatches {
     for (const batch of this.batches.values()) batch.select(selection);
   }
 
-  /** Shows back sides in one colour (makes inverted meshes obvious). */
-  tintBack(tint: boolean): void {
-    this.tint = tint;
-    for (const batch of this.batches.values()) batch.tintBack(tint);
+  /** The colours of a theme; `tintBack` shows back sides in one colour (makes inverted meshes obvious). */
+  paint(colors: SceneColors, tintBack: boolean): void {
+    this.colors = colors;
+    this.tint = tintBack;
+    for (const batch of this.batches.values()) batch.paint(colors, tintBack);
   }
 
   /** The id of a clicked instance: `object` and `batchId` of a three.js intersection. */

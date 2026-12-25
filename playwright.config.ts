@@ -10,6 +10,8 @@ export default defineConfig({
   use: {
     baseURL: 'http://localhost:4173',
     trace: 'off',
+    // The app follows the system: night, except where a test says otherwise.
+    colorScheme: 'dark',
   },
   projects: [
     {

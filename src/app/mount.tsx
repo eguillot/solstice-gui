@@ -11,6 +11,7 @@ import type { EditorOptionsInput } from './options';
 import { OptionsProvider } from './OptionsProvider';
 import { allDiagnostics, createAppStore, type InputFile } from './store';
 import { StoreProvider } from './StoreProvider';
+import { isThemeChoice, type ThemeChoice } from './theme';
 
 /** File contents as a host holds them. */
 export type Bytes = Blob | Uint8Array;
@@ -74,6 +75,14 @@ export interface MountOptions extends EditorOptionsInput {
   sun?: SunAngles | null | undefined;
   /** When the sun direction changes (the editor's sun control or `setSun`). */
   onSunChange?: ((sun: SunAngles | null) => void) | undefined;
+  /**
+   * Colours of the panes and the 3D view: `dark` (default), `light`, or
+   * `system` to follow `prefers-color-scheme` as it changes. Throws a
+   * `RangeError` like `setTheme` for anything else.
+   */
+  theme?: ThemeChoice | undefined;
+  /** When the choice changes (the toolbar's menu or `setTheme`), not when the system does. */
+  onThemeChange?: ((theme: ThemeChoice) => void) | undefined;
 }
 
 export interface EditorHandle {
@@ -110,6 +119,8 @@ export interface EditorHandle {
   setSun(sun: SunAngles | null): void;
   /** The sun direction shown, null when unset. */
   getSun(): SunAngles | null;
+  /** Set the colours, keeping everything else (file, selection, camera). */
+  setTheme(theme: ThemeChoice): void;
   /** The host saved the text: it becomes the baseline of the unsaved-edits guard. */
   markSaved(): void;
   /** Remove the editor: frees React, WebGL and caches. The handle does nothing afterwards. */
@@ -143,6 +154,12 @@ function checkSun(sun: SunAngles | null): SunAngles | null {
   return { azimuth: sun.azimuth, elevation: sun.elevation };
 }
 
+function checkTheme(theme: ThemeChoice): ThemeChoice {
+  if (!isThemeChoice(theme))
+    throw new RangeError(`theme: ${String(theme)} is not dark, light or system`);
+  return theme;
+}
+
 function hostDiagnostic(text: string, d: HostDiagnostic): Diagnostic {
   const out: Diagnostic = { severity: d.severity ?? 'error', message: d.message };
   if (d.line === undefined) return out;
@@ -162,7 +179,10 @@ const diagnosticsKey = (list: readonly Diagnostic[]) =>
  * independent editor with its own store; React stays inside.
  */
 export function mount(element: HTMLElement, options: MountOptions = {}): EditorHandle {
-  const store = createAppStore({ runDir: options.runDir });
+  const store = createAppStore({
+    runDir: options.runDir,
+    theme: checkTheme(options.theme ?? 'dark'),
+  });
   if (options.sun) store.getState().setSun(checkSun(options.sun));
   let assets = inputFiles(options.assets);
   let mounted = true;
@@ -183,6 +203,7 @@ export function mount(element: HTMLElement, options: MountOptions = {}): EditorH
       );
     }
     if (options.onSunChange && s.sun !== prev.sun) options.onSunChange(s.sun);
+    if (options.onThemeChange && s.theme !== prev.theme) options.onThemeChange(s.theme);
     if (options.onDiagnostics && file !== before) {
       const list = file ? allDiagnostics(file) : [];
       const key = diagnosticsKey(list);
@@ -246,6 +267,10 @@ export function mount(element: HTMLElement, options: MountOptions = {}): EditorH
       if (mounted) store.getState().setSun(checked);
     },
     getSun: () => store.getState().sun,
+    setTheme: (theme) => {
+      const checked = checkTheme(theme);
+      if (mounted) store.getState().setTheme(checked);
+    },
     markSaved: () => {
       if (mounted) store.getState().markSaved();
     },

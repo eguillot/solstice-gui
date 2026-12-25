@@ -2,6 +2,7 @@ import { useRef, useState, type ChangeEvent } from 'react';
 import type { InputFile } from '../app/store';
 import { useEditorOptions } from '../app/options';
 import { useAppStore } from '../app/storeContext';
+import { isThemeChoice } from '../app/theme';
 import { downloadText } from '../io/files';
 import { canPickFolder, pickFolder } from '../io/project';
 import { exportYaml } from '../yaml/load';
@@ -61,6 +62,8 @@ export function Toolbar({ focus, onFocus, compact, project }: ToolbarProps) {
   const canReload = useAppStore((s) => s.canReload);
   // A host that states the run folder decides it (EMBEDDING.md, "Run folder").
   const hostRunDir = useAppStore((s) => s.runDirPinned === 'host');
+  const theme = useAppStore((s) => s.theme);
+  const setTheme = useAppStore((s) => s.setTheme);
   const { guardUnsaved, toolbar, examples } = useEditorOptions();
   const undoStep = history.undo.at(-1);
   const redoStep = history.redo.at(-1);
@@ -268,6 +271,20 @@ export function Toolbar({ focus, onFocus, compact, project }: ToolbarProps) {
           </select>
         </label>
       ) : null}
+      {toolbar.theme && (
+        <select
+          value={theme}
+          onChange={(e) => {
+            if (isThemeChoice(e.target.value)) setTheme(e.target.value);
+          }}
+          aria-label="Theme"
+          title="Theme: colours of the panes and the 3D view"
+        >
+          <option value="system">System</option>
+          <option value="light">Day</option>
+          <option value="dark">Night</option>
+        </select>
+      )}
     </header>
   );
 }

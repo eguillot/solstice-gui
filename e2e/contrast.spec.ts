@@ -12,8 +12,9 @@ const pixels = (page: Page) =>
     context.drawImage(view, 0, 0);
     return [...context.getImageData(0, 0, copy.width, copy.height).data];
   })()`);
-/** The colour set in `Viewport.tsx`. */
-const BACKGROUND = [0x1d, 0x20, 0x26];
+/** The view's background in each theme (`src/scene/colors.ts`). */
+const BACKGROUNDS = { dark: [0x1d, 0x20, 0x26], light: [0xec, 0xef, 0xf4] };
+const THEMES = ['dark', 'light'] as const;
 
 /** Relative luminance of a pixel, as WCAG 2 defines it. */
 const luminance = (rgb: readonly number[]) => {
@@ -49,14 +50,20 @@ test('the mirrors of a field stand out from the background', async ({ page }) =>
       });
     await page.locator('.sg-tree__label').first().waitFor();
     await page.getByLabel('Pivot rays').uncheck();
-    await settled(page, draws);
-    const taken = [await pixels(page)];
+    const taken: { theme: (typeof THEMES)[number]; image: number[] }[] = [];
+    const take = async () => {
+      for (const theme of THEMES) {
+        await page.emulateMedia({ colorScheme: theme });
+        await settled(page, draws);
+        taken.push({ theme, image: await pixels(page) });
+      }
+    };
+    await take();
     // The sun turns the mirrors. The camera stays: it takes a hundred images to
     // stop, too long here on a slow machine.
     await page.getByLabel('azimuth', { exact: true }).fill('200');
     await page.getByLabel('elevation', { exact: true }).fill('40');
-    await settled(page, draws);
-    taken.push(await pixels(page));
+    await take();
     return taken;
   };
   expect(file).toContain(mirror);
@@ -64,8 +71,8 @@ test('the mirrors of a field stand out from the background', async ({ page }) =>
   const width = await page.evaluate(() => document.querySelector('canvas')?.width ?? 0);
   const mattes = await images('{matte: {reflectivity: 1}}');
 
-  mirrors.forEach((image, view) => {
-    const other = mattes[view];
+  mirrors.forEach(({ theme, image }, view) => {
+    const other = mattes[view]?.image;
     if (!other) throw new Error('no image');
     // The pixels that change with the material are the mirrors'. Those at an
     // edge also show what is behind: keep the ones with four such neighbours.
@@ -74,7 +81,7 @@ test('the mirrors of a field stand out from the background', async ({ page }) =>
     const ratios: number[] = [];
     for (let i = 0; i < image.length; i += 4) {
       if (![i, i - 4, i + 4, i - 4 * width, i + 4 * width].every(isMirror)) continue;
-      ratios.push(contrast(luminance(image.slice(i, i + 3)), luminance(BACKGROUND)));
+      ratios.push(contrast(luminance(image.slice(i, i + 3)), luminance(BACKGROUNDS[theme])));
     }
     ratios.sort((a, b) => a - b);
     expect(ratios.length, `mirror pixels in view ${view}`).toBeGreaterThan(1000);
@@ -83,52 +90,54 @@ test('the mirrors of a field stand out from the background', async ({ page }) =>
   });
 });
 
-test('a mirror stands out whichever way it faces, from any side', async ({ page }) => {
-  test.slow(); // the camera takes many images to stop
-  await page.setViewportSize({ width: 1000, height: 600 });
-  const draws = await countDraws(page);
-  await page.goto('/');
-  // A sphere has every orientation; above the grid, which would hide some.
-  const sphere =
-    '- sun: {dni: 1000}\n- entity:\n    name: ball\n    primary: 0\n    transform: {translation: [0, 0, 60]}\n    geometry:\n' +
-    '      - sphere: {radius: 20, slices: 64}\n' +
-    '        material: {mirror: {reflectivity: 1, slope_error: 0}}\n';
-  await page
-    .locator('input[type=file]')
-    .first()
-    .setInputFiles({ name: 'ball.yaml', mimeType: 'text/yaml', buffer: Buffer.from(sphere) });
-  await page.locator('.sg-tree__label', { hasText: 'ball' }).waitFor();
-  await settled(page, draws);
-  const box = await page.locator('canvas').boundingBox();
-  if (!box) throw new Error('no view');
-  // Turned from a corner: a drag that ends on the sphere selects it.
-  const [x, y] = [box.x + 20, box.y + box.height - 20];
-  // As loaded, then from another side. Not from below: the grid is in front.
-  for (const turn of [0, 1 / 4]) {
-    if (turn) {
-      await page.mouse.move(x, y);
-      await page.mouse.down();
-      await page.mouse.move(x + turn * box.height, y); // the height: a whole turn
-      await page.mouse.up();
-      await settled(page, draws);
-    }
-    const image = await pixels(page);
-    const [width, height] = await page.evaluate(() => {
-      const view = document.querySelector('canvas');
-      return [view?.width ?? 0, view?.height ?? 0];
-    });
-    let lowest = Infinity;
-    // Well inside the sphere, which nearly fills the smaller side of the view.
-    const reach = Math.floor(Math.min(width, height) * 0.33);
-    for (let v = -reach; v <= reach; v += 4)
-      for (let u = -reach; u <= reach; u += 4) {
-        if (Math.hypot(u, v) > reach) continue;
-        const i = 4 * ((Math.floor(height / 2) + v) * width + Math.floor(width / 2) + u);
-        lowest = Math.min(
-          lowest,
-          contrast(luminance(image.slice(i, i + 3)), luminance(BACKGROUND)),
-        );
+for (const theme of THEMES)
+  test(`a mirror stands out whichever way it faces, from any side: ${theme}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: theme });
+    test.slow(); // the camera takes many images to stop
+    await page.setViewportSize({ width: 1000, height: 600 });
+    const draws = await countDraws(page);
+    await page.goto('/');
+    // A sphere has every orientation; above the grid, which would hide some.
+    const sphere =
+      '- sun: {dni: 1000}\n- entity:\n    name: ball\n    primary: 0\n    transform: {translation: [0, 0, 60]}\n    geometry:\n' +
+      '      - sphere: {radius: 20, slices: 64}\n' +
+      '        material: {mirror: {reflectivity: 1, slope_error: 0}}\n';
+    await page
+      .locator('input[type=file]')
+      .first()
+      .setInputFiles({ name: 'ball.yaml', mimeType: 'text/yaml', buffer: Buffer.from(sphere) });
+    await page.locator('.sg-tree__label', { hasText: 'ball' }).waitFor();
+    await settled(page, draws);
+    const box = await page.locator('canvas').boundingBox();
+    if (!box) throw new Error('no view');
+    // Turned from a corner: a drag that ends on the sphere selects it.
+    const [x, y] = [box.x + 20, box.y + box.height - 20];
+    // As loaded, then from another side. Not from below: the grid is in front.
+    for (const turn of [0, 1 / 4]) {
+      if (turn) {
+        await page.mouse.move(x, y);
+        await page.mouse.down();
+        await page.mouse.move(x + turn * box.height, y); // the height: a whole turn
+        await page.mouse.up();
+        await settled(page, draws);
       }
-    expect(lowest, `view turned by ${turn}`).toBeGreaterThan(3);
-  }
-});
+      const image = await pixels(page);
+      const [width, height] = await page.evaluate(() => {
+        const view = document.querySelector('canvas');
+        return [view?.width ?? 0, view?.height ?? 0];
+      });
+      let lowest = Infinity;
+      // Well inside the sphere, which nearly fills the smaller side of the view.
+      const reach = Math.floor(Math.min(width, height) * 0.33);
+      for (let v = -reach; v <= reach; v += 4)
+        for (let u = -reach; u <= reach; u += 4) {
+          if (Math.hypot(u, v) > reach) continue;
+          const i = 4 * ((Math.floor(height / 2) + v) * width + Math.floor(width / 2) + u);
+          lowest = Math.min(
+            lowest,
+            contrast(luminance(image.slice(i, i + 3)), luminance(BACKGROUNDS[theme])),
+          );
+        }
+      expect(lowest, `view turned by ${turn}`).toBeGreaterThan(3);
+    }
+  });

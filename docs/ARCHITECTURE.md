@@ -115,6 +115,10 @@ camera, so that a surface seen from any side stands out from the background. A
 mirror is drawn as a light surface, hardly metallic, since the scene has no
 surroundings to reflect. None of this depends on the sun direction.
 
+All the colours are in `colors.ts`, one set for the night and one for the day.
+Changing the theme (`app/theme.ts`, `theme` in the store) only sets values in
+the materials: no shader or buffer is built again.
+
 `PivotRays.tsx` draws the sunlight, normal, reflected ray and target of
 `file.pivots.aims`, as one `LineSegments` per kind (`rays.ts` builds the
 segments).

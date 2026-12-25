@@ -59,6 +59,8 @@ export interface ToolbarButtons {
    * the 3D view to the tree.
    */
   focus: boolean;
+  /** The menu to choose the colours: system, day or night (`theme` of `mount`). */
+  theme: boolean;
 }
 
 /** A scene of the _Load example_ menu, read when chosen. */
@@ -88,13 +90,19 @@ export const SPEC_REF: string =
 export const DEFAULT_OPTIONS: EditorOptions = {
   specUrl: `https://github.com/eguillot/solstice-gui/blob/${SPEC_REF}/docs/solstice-format.md`,
   guardUnsaved: true,
-  toolbar: { open: false, export: false, title: false, focus: false },
+  toolbar: { open: false, export: false, title: false, focus: false, theme: false },
   examples: [],
   panes: { tree: true, properties: true, view3d: true, yaml: true },
 };
 
 /** Everything on: the standalone app. */
-export const ALL_BUTTONS: ToolbarButtons = { open: true, export: true, title: true, focus: true };
+export const ALL_BUTTONS: ToolbarButtons = {
+  open: true,
+  export: true,
+  title: true,
+  focus: true,
+  theme: true,
+};
 
 /** The defaults overridden by `options` (undefined entries keep the default). */
 export function resolveOptions(options: EditorOptionsInput = {}): EditorOptions {
