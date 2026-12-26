@@ -239,7 +239,7 @@ export const leafAngle = (halfOpening: number): number =>
 
 // --- YAML --------------------------------------------------------------------
 export const format = (n: number, digits: number) => String(Number(n.toFixed(digits)) || 0);
-export const vector = (v: Vector, digits: number) =>
+export const vector = (v: readonly number[], digits: number) =>
   `[${v.map((n) => format(n, digits)).join(', ')}]`;
 
 function rectangle(width: number, height: number): string {
@@ -417,13 +417,14 @@ export function odeilloYaml(): string {
     transform: {translation: [0, -0.25, 3], rotation: [120, 0, 0]}
     geometry: [{material: *concrete, plane: {clip: [{operation: AND, vertices: [[-1.89, 0], [1.89, 0], [0, -1.38]]}]}}]
 
-# A transparent disc of 80 cm at the focus, facing the concentrator: the size
-# of the 1000 kW spot. Name it in a receivers file to get its flux.
+# Target for the flux: a transparent square of 1.5 m x 1.5 m at the focus, facing
+# the concentrator. To get its flux, name it in the receivers file (option -R of
+# Solstice): - {name: focus, side: FRONT}
 - entity:
     name: focus
     primary: 0
     transform: {rotation: [90, 0, 0]}
-    geometry: [{material: {virtual: ""}, plane: {clip: [{operation: AND, circle: {radius: 0.4}}]}}]
+    geometry: [{material: {virtual: ""}, plane: {clip: [{operation: AND, vertices: [[-0.75, -0.75], [-0.75, 0.75], [0.75, 0.75], [0.75, -0.75]]}]}}]
 
 # --- Heliostats: 15 x 12 flat facets, turned to send the sunlight south ------
 - geometry: &heliostat_facets
