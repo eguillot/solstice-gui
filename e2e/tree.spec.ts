@@ -33,6 +33,27 @@ test('opens instances, goes to definitions and groups by kind', async ({ page })
   await page.getByRole('button', { name: '*mirror' }).first().click();
   await expect(selected).toContainText('mirror');
 
+  // Find: into the closed instances, and the keyboard stays in the field.
+  const find = page.getByRole('searchbox', { name: 'Find by name' });
+  await find.fill('reflector');
+  await expect(page.locator('.sg-tree-find__count')).toHaveText('3');
+  await find.press('Shift+Enter');
+  await expect(page.locator('.sg-tree-find__count')).toHaveText('3 of 3');
+  await expect(selected).toContainText('reflector');
+  await expect(selected).toBeInViewport();
+  await expect(find).toBeFocused();
+
+  // On a short window the field stays in reach, and does not cover the line found.
+  await page.setViewportSize({ width: 1280, height: 520 });
+  for (const key of ['Enter', 'Enter', 'Shift+Enter', 'Shift+Enter']) {
+    await find.press(key);
+    await expect(find).toBeInViewport({ ratio: 1 });
+    const field = await find.boundingBox();
+    await expect
+      .poll(async () => (await selected.boundingBox())?.y)
+      .toBeGreaterThanOrEqual((field?.y ?? 0) + (field?.height ?? 0));
+  }
+
   await page.getByRole('checkbox', { name: 'Group by kind' }).check();
   await expect(page.locator('.sg-tree-group h3')).toHaveText([
     'Sun',

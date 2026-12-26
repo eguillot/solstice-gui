@@ -6,6 +6,7 @@ import { StoreProvider } from '../src/app/StoreProvider';
 import { useAppStore } from '../src/app/storeContext';
 import type { OutlineNode } from '../src/model/outline';
 import { groupByKind } from '../src/model/treeView';
+import { searchTree } from '../src/model/treeSearch';
 import { OutlineTree } from '../src/ui/OutlineTree';
 import { readExample } from './helpers';
 
@@ -131,5 +132,68 @@ describe('group by kind (AUD-06)', () => {
     });
     const groups = groupByKind([node('0', 'unknown'), node('1', 'entity'), node('2', 'medium')]);
     expect(groups.map((g) => g.title)).toEqual(['Media', 'Entities', 'Other']);
+  });
+});
+
+describe('find by name', () => {
+  const field = () => screen.getByRole('searchbox', { name: 'Find by name' });
+  const type = (value: string) => fireEvent.change(field(), { target: { value } });
+  const enter = (shiftKey = false) => fireEvent.keyDown(field(), { key: 'Enter', shiftKey });
+  const count = () => document.querySelector('.sg-tree-find__count')?.textContent;
+  const selected = () => document.querySelector('.sg-tree__label--selected');
+
+  it('goes through the nodes found, opens the lines above them, and starts again', async () => {
+    const store = await open();
+    type('REFLECTOR');
+    expect(count()).toBe('3');
+    expect(lines('reflector')).toHaveLength(1);
+    const seen = [1, 2, 3].map((rank) => {
+      enter();
+      expect(count()).toBe(`${rank} of 3`);
+      expect(selected()?.textContent).toContain('reflector');
+      return store.getState().selection;
+    });
+    expect(new Set(seen).size).toBe(3);
+    expect(lines('reflector')).toHaveLength(3);
+    enter();
+    expect(store.getState().selection).toBe(seen[0]);
+    enter(true);
+    expect(store.getState().selection).toBe(seen[2]);
+  });
+
+  it('starts from the selected line, found or not', async () => {
+    const store = await open();
+    type('reflector');
+    enter();
+    const first = store.getState().selection;
+    fireEvent.click(line('tower'));
+    expect(count()).toBe('3');
+    press('Previous match');
+    expect(store.getState().selection).not.toBe(first);
+    expect(count()).toMatch(/of 3$/);
+  });
+
+  it('says when nothing is found, and Escape clears', async () => {
+    const store = await open();
+    type('nowhere');
+    expect(count()).toBe('Not found');
+    enter();
+    expect(store.getState().selection).toBeNull();
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Next match' }).disabled).toBe(
+      true,
+    );
+    fireEvent.keyDown(field(), { key: 'Escape' });
+    expect(count()).toBe('');
+  });
+
+  it('follows the order shown', async () => {
+    const { file } = (await open()).getState();
+    const nodes = file?.outline ?? [];
+    const grouped = groupByKind(nodes).flatMap((g) => g.nodes);
+    // The template's name and its anchor both match: found once.
+    expect(searchTree(nodes, 'heliostat').count).toBe(searchTree(grouped, ' heliostat ').count);
+    expect(searchTree(nodes, '  ').count).toBe(0);
+    const last = searchTree(grouped, 'r').next(null, true);
+    expect(last).toMatch(new RegExp(`^${grouped.at(-1)?.id}`));
   });
 });
