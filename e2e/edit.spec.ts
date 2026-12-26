@@ -254,3 +254,12 @@ test('typing in the forms of a large scene waits for a pause too', async ({ page
   await expect(z).toHaveValue('7');
   expect(errors).toEqual([]);
 });
+
+test('the pause in typing can be turned off, and the choice is kept', async ({ page }) => {
+  await page.goto('/');
+  const follow = page.getByRole('combobox', { name: 'Follow typing' });
+  await expect(follow).toHaveValue('auto');
+  await follow.selectOption('always');
+  await page.reload();
+  await expect(follow).toHaveValue('always');
+});

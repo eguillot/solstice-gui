@@ -39,6 +39,8 @@ const editor = mount(element, {
   onSunChange(sun) {},                     // the sun control or setSun changed it (null: unset)
   theme: 'dark',                           // the default; or 'light', 'system': see "Theme"
   onThemeChange(theme) {},                 // the toolbar's menu or setTheme changed it
+  followTyping: 'auto',                    // the default; or 'always', 'pause': see below
+  onFollowTypingChange(follow) {},         // the menu "Follow typing" of the 3D view changed it
 });
 
 await editor.ready;                        // the `yaml` above is shown, its STLs read
@@ -75,13 +77,16 @@ the library does not hold the standalone app's demo scenes. ✅
 `patches` holds one patch, `{ start, end, insert }` over the smallest span
 that differs from the previous text (UTF-16 offsets). Options are read once,
 at `mount`. `onChange` follows the store's `editCount`, bumped by edits,
-undo and redo only. In a scene slow to read (more than 50 ms), what is typed
+undo and redo only. `followTyping` says when the scene follows what is typed:
+`always`, after a `pause`, or `auto`, after a pause only in a scene this
+computer is slow to read (more than 50 ms). Then, what is typed
 in the YAML pane or in a field is reported once, after a pause of 0.5 s or when
 it is left, and at `unmount()`; `getText()` always gives the text as typed. An
 edit made while STL files are still loading is reported too. After `unmount()`
 the handle does nothing, but `ready` and a pending `setYaml` or `setAssets` still settle. The standalone app is
 `mount(document.getElementById('root'), { toolbar: ALL_BUTTONS, examples: EXAMPLES })`
-plus `theme` and `onThemeChange` to remember the theme (`src/main.tsx`).
+plus `theme`, `followTyping` and their callbacks to remember both choices
+(`src/main.tsx`).
 
 ### Sun direction
 The sun direction is not in the scene file: Solstice takes it on its command

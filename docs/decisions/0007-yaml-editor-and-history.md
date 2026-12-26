@@ -87,6 +87,9 @@ dedupes the packages.
     A value typed in a form waits the same way (`writeTyped`), kept by its field
     until it is written, as its patches start from `file`; so do the pivots
     while the sun direction is typed or slid. A host's `setSun` turns them at once.
+    Turning the pivots costs much less than reading, so it is timed apart.
+    The user can force either way (`followTyping`): a time measured once may
+    mislead, and some prefer to see the scene follow, or not.
 - Text and history are kept **per file** while the files stay open, so
   switching scenes and back restores both. Opening files starts afresh.
 

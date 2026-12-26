@@ -1021,6 +1021,13 @@
 }
 
 /* Sun direction of the run (spec: #sun), in the view options. */
+.sg-follow {
+  display: block;
+  margin-top: 0.3rem;
+  border-top: 1px solid var(--sg-border);
+  padding-top: 0.3rem;
+}
+
 .sg-sun {
   border: 0;
   border-top: 1px solid var(--sg-border);

@@ -1,4 +1,5 @@
 import { createStore, type StoreApi } from 'zustand/vanilla';
+import type { FollowTyping } from './follow';
 import type { ThemeChoice } from './theme';
 import type { Mesh } from '../geometry/mesh';
 import { readPpm } from '../geometry/ppm';
@@ -103,11 +104,14 @@ export interface AppState {
    * another scene is opened.
    */
   sun: SunAngles | null;
-  /** With `typing`, the pivots of a scene slow to read turn at the next pause. */
+  /** With `typing`, the pivots turn at the next pause if they are slow to (`followTyping`). */
   setSun: (sun: SunAngles | null, options?: { typing?: boolean }) => void;
   /** Colours asked for (theme.ts gives the ones shown). */
   theme: ThemeChoice;
   setTheme: (theme: ThemeChoice) => void;
+  /** Whether typing waits for a pause; "slow" below supposes `auto`. */
+  followTyping: FollowTyping;
+  setFollowTyping: (follow: FollowTyping) => void;
   /**
    * Open a set of files; the YAML shown is `prefer` or the first one found.
    * The run folder is the host's (`createAppStore`), else the YAML's folder.
@@ -216,7 +220,7 @@ const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 
 export type AppStore = StoreApi<AppState>;
 
-/** A scene that takes longer than this to read waits for a pause in typing… */
+/** A scene that takes longer than this to read, or its pivots to turn, waits for a pause in typing… */
 const SLOW_MS = 50;
 /** …of this length. */
 export const TYPING_PAUSE_MS = 500;
@@ -226,15 +230,17 @@ export const TYPING_PAUSE_MS = 500;
  * lives at module level, so several editors can share a page and an unmounted
  * one leaves nothing behind. Components reach it through `StoreProvider`.
  * `runDir`: the run folder a host states, kept whatever is opened and however.
- * `slowMs`: from what reading time typing waits for a pause (for tests).
+ * `slowMs`: from what time typing waits for a pause (for tests).
  */
 export function createAppStore({
   runDir,
   theme = 'dark',
+  followTyping = 'auto',
   slowMs = SLOW_MS,
 }: {
   runDir?: string | undefined;
   theme?: ThemeChoice | undefined;
+  followTyping?: FollowTyping | undefined;
   slowMs?: number | undefined;
 } = {}): AppStore {
   return createStore<AppState>((set, get) => {
@@ -263,7 +269,12 @@ export function createAppStore({
     let sunTimer: ReturnType<typeof setTimeout> | undefined;
     /** Time the open scene last took to read. */
     let readingMs = 0;
-    const slow = () => readingMs > slowMs;
+    /** Time the pivots last took to turn, up to the 3D view: much less than reading. */
+    let turningMs = 0;
+    const waits = (ms: number) => {
+      const follow = get().followTyping;
+      return follow === 'auto' ? ms > slowMs : follow === 'pause';
+    };
 
     const currentText = () => {
       if (field) settle();
@@ -273,7 +284,13 @@ export function createAppStore({
     function turnPivots(): void {
       clearTimeout(sunTimer);
       const { file, sun } = get();
-      if (file) set({ file: { ...file, pivots: orientPivots(file.scene, sun) } });
+      if (!file) return;
+      const start = performance.now();
+      set({ file: { ...file, pivots: orientPivots(file.scene, sun) } });
+      // Timers run once the interface has followed.
+      setTimeout(() => {
+        turningMs = performance.now() - start;
+      });
     }
 
     const placed = (folder: string, files: readonly InputFile[]): InputFile[] =>
@@ -540,11 +557,16 @@ export function createAppStore({
       setHostDiagnostics: (hostDiagnostics) => set({ hostDiagnostics }),
       theme,
       setTheme: (theme) => set({ theme }),
+      followTyping,
+      setFollowTyping: (followTyping) => {
+        settle();
+        set({ followTyping });
+      },
       sun: null,
       setSun: (sun, { typing = false } = {}) => {
         set({ sun });
         clearTimeout(sunTimer);
-        if (typing && slow()) sunTimer = setTimeout(turnPivots, TYPING_PAUSE_MS);
+        if (typing && waits(turningMs)) sunTimer = setTimeout(turnPivots, TYPING_PAUSE_MS);
         else turnPivots();
       },
       revealTick: 0,
@@ -559,7 +581,7 @@ export function createAppStore({
       settle,
       writeTyped: (key, write) => {
         const file = get().file;
-        if (!slow() || !file) {
+        if (!waits(readingMs) || !file) {
           write();
           return false;
         }
@@ -695,7 +717,7 @@ export function createAppStore({
         }
         const r = record(get().history, before, patches, options);
         if (r.text === before) return;
-        if (typing && slow()) wait(r);
+        if (typing && waits(readingMs)) wait(r);
         else update(r);
       },
       replaceText: (text, options) => {

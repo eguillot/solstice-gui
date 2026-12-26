@@ -149,11 +149,58 @@ describe('a value typed in a field of a scene slow to read', () => {
   });
 });
 
+const PIVOT = '- sun: {dni: 1}\n- entity: {name: h, zx_pivot: {target: {direction: [0, 0, 1]}}}\n';
+
+describe('the choice to wait or not', () => {
+  it('follows at once in a slow scene, reading what waited', () => {
+    typeLine();
+    s().setFollowTyping('always');
+    expect(shown()).toBe(LINE + TEXT);
+    type(0, '#\n');
+    expect(shown()).toBe('#\n' + LINE + TEXT);
+    expect(s().waiting).toBe(false);
+  });
+
+  it('waits in a scene quick to read', async () => {
+    vi.useRealTimers();
+    await open(Infinity);
+    vi.useFakeTimers();
+    s().setFollowTyping('pause');
+    type(0, '#\n');
+    expect(shown()).toBe(TEXT);
+    vi.advanceTimersByTime(TYPING_PAUSE_MS);
+    expect(shown()).toBe('#\n' + TEXT);
+  });
+
+  it('is automatic for the sun too: from the time the pivots took to turn', async () => {
+    vi.useRealTimers();
+    store = createAppStore({ slowMs: 50 });
+    await s().openFiles([{ path: PATH, blob: new Blob([PIVOT]) }]);
+    vi.useFakeTimers();
+    const pivots = () => s().file?.pivots;
+    const turn = (azimuth: number) => {
+      const before = pivots();
+      s().setSun({ azimuth, elevation: 30 }, { typing: true });
+      return pivots() !== before;
+    };
+    expect(turn(1)).toBe(true);
+    vi.advanceTimersByTime(10);
+    expect(turn(2)).toBe(true);
+    // The interface takes 80 ms to follow.
+    const slow = vi.spyOn(performance, 'now').mockReturnValue(performance.now() + 80);
+    vi.advanceTimersByTime(10);
+    slow.mockRestore();
+    expect(turn(3)).toBe(false);
+    s().setFollowTyping('always');
+    expect(turn(4)).toBe(true);
+  });
+});
+
 it('turns the pivots after a pause while the sun is typed, at once for a host', async () => {
   vi.useRealTimers();
-  const text = '- sun: {dni: 1}\n- entity: {name: h, zx_pivot: {target: {direction: [0, 0, 1]}}}\n';
-  await s().openFiles([{ path: PATH, blob: new Blob([text]) }]);
+  await s().openFiles([{ path: PATH, blob: new Blob([PIVOT]) }]);
   vi.useFakeTimers();
+  s().setFollowTyping('pause');
   const pose = () => s().file?.pivots.poses.get('1/entity');
   s().setSun({ azimuth: 4, elevation: 30 }, { typing: true });
   s().setSun({ azimuth: 45, elevation: 30 }, { typing: true });

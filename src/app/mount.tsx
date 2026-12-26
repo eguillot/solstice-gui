@@ -11,6 +11,7 @@ import type { EditorOptionsInput } from './options';
 import { OptionsProvider } from './OptionsProvider';
 import { allDiagnostics, createAppStore, type InputFile } from './store';
 import { StoreProvider } from './StoreProvider';
+import { isFollowTyping, type FollowTyping } from './follow';
 import { isThemeChoice, type ThemeChoice } from './theme';
 
 /** File contents as a host holds them. */
@@ -83,6 +84,14 @@ export interface MountOptions extends EditorOptionsInput {
   theme?: ThemeChoice | undefined;
   /** When the choice changes (the toolbar's menu or `setTheme`), not when the system does. */
   onThemeChange?: ((theme: ThemeChoice) => void) | undefined;
+  /**
+   * When the scene follows what is typed: `always`, after a `pause`, or `auto`
+   * (default): after a pause when the computer is too slow for the open scene.
+   * Throws a `RangeError` for anything else.
+   */
+  followTyping?: FollowTyping | undefined;
+  /** When the user changes it (the 3D view's options). */
+  onFollowTypingChange?: ((follow: FollowTyping) => void) | undefined;
 }
 
 export interface EditorHandle {
@@ -160,6 +169,12 @@ function checkTheme(theme: ThemeChoice): ThemeChoice {
   return theme;
 }
 
+function checkFollow(follow: FollowTyping): FollowTyping {
+  if (!isFollowTyping(follow))
+    throw new RangeError(`followTyping: ${String(follow)} is not auto, always or pause`);
+  return follow;
+}
+
 function hostDiagnostic(text: string, d: HostDiagnostic): Diagnostic {
   const out: Diagnostic = { severity: d.severity ?? 'error', message: d.message };
   if (d.line === undefined) return out;
@@ -182,6 +197,7 @@ export function mount(element: HTMLElement, options: MountOptions = {}): EditorH
   const store = createAppStore({
     runDir: options.runDir,
     theme: checkTheme(options.theme ?? 'dark'),
+    followTyping: checkFollow(options.followTyping ?? 'auto'),
   });
   if (options.sun) store.getState().setSun(checkSun(options.sun));
   let assets = inputFiles(options.assets);
@@ -204,6 +220,8 @@ export function mount(element: HTMLElement, options: MountOptions = {}): EditorH
     }
     if (options.onSunChange && s.sun !== prev.sun) options.onSunChange(s.sun);
     if (options.onThemeChange && s.theme !== prev.theme) options.onThemeChange(s.theme);
+    if (options.onFollowTypingChange && s.followTyping !== prev.followTyping)
+      options.onFollowTypingChange(s.followTyping);
     if (options.onDiagnostics && file !== before) {
       const list = file ? allDiagnostics(file) : [];
       const key = diagnosticsKey(list);

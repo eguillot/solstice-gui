@@ -17,6 +17,7 @@ export type {
 } from './app/mount';
 export { ALL_BUTTONS, DEFAULT_OPTIONS } from './app/options';
 export type { EditorOptions, EditorOptionsInput, Example, ToolbarButtons } from './app/options';
+export type { FollowTyping } from './app/follow';
 export type { Theme, ThemeChoice } from './app/theme';
 export type { Patch } from './edit/patch';
 export type { InputFile } from './app/store';
