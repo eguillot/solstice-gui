@@ -47,6 +47,8 @@
 #   the triangle is deduced from the closed leaves.
 # - Building and doors reflect nothing.
 # - The newer building around the foot is left out: the foot stops at its roof.
+# - The support structure under the doors is left out: the simulation does not
+#   need it.
 # - No terraces, no pedestals, no laboratory behind the concentrator.
 # =============================================================================
 
@@ -72,9 +74,8 @@
     - {material: *concrete, cuboid: {size: [2.3, 4, 9.55]}, transform: {translation: [2.65, 2.2, -1.375]}}
     - {material: *concrete, cuboid: {size: [3, 4, 4.45]}, transform: {translation: [0, 2.2, -3.925]}}
     - {material: *concrete, cuboid: {size: [3, 4, 0.4]}, transform: {translation: [0, 2.2, 3.2]}}
-    # Foot, and the support structure in front of it
+    # Foot
     - {material: *concrete, cuboid: {size: [4.25, 10.25, 7.8]}, transform: {translation: [0, 8.725, -10.05]}}
-    - {material: *concrete, cuboid: {size: [2.4, 1.55, 7.8]}, transform: {translation: [0, -0.775, -10.05]}}
 
 # --- Doors: they control the power -------------------------------------------
 # Two leaves of 2.34 m, hinged 1.89 m on each side of the axis of the furnace
