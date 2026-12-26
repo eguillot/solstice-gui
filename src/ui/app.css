@@ -280,8 +280,9 @@
   display: flex;
   align-items: center;
   gap: 0.3rem;
-  margin-bottom: 0.2rem;
-  padding: 0.3rem 0;
+  /* Wider on the left than the lines, whose markers stick out. */
+  margin: 0 0 0.2rem -0.3rem;
+  padding: 0.3rem 0 0.3rem 0.3rem;
   background: var(--sg-panel);
 }
 
@@ -330,7 +331,7 @@
 .sg-tree__label {
   cursor: pointer;
   /* Scrolled to, a line stops below the search field. */
-  scroll-margin-top: 3.5rem;
+  scroll-margin-top: 4rem;
   /* A double-click goes to the definition: it must not select the text. */
   user-select: none;
   border-radius: 3px;
@@ -655,7 +656,8 @@
   }
 
   /* 44 px tall, and 16 px text at the standalone 14 px root: iOS zooms in on smaller fields. */
-  .sg-input {
+  .solstice-gui .sg-input,
+  .solstice-gui .sg-tree-find input {
     min-height: 44px;
     font-size: 1.1429rem;
   }

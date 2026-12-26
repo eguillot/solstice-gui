@@ -72,4 +72,21 @@ test('controls are large enough for fingers', async ({ page }) => {
     const b = await box(control);
     expect(b.height).toBeGreaterThanOrEqual(44);
   }
+  // Fields: 16 px text as well, or iOS zooms in on them.
+  await page.getByRole('combobox', { name: 'Load example' }).selectOption('heliostat-field');
+  await page.getByRole('button', { name: 'Text' }).click();
+  const find = page.getByRole('searchbox', { name: 'Find by name' });
+  await find.fill('reflector');
+  await find.press('Enter');
+  // A line scrolled to from below stops under the field, not behind it.
+  await page.getByRole('button', { name: '*concrete' }).first().click();
+  const bar = await box(page.locator('.sg-tree-find'));
+  const line = page.locator('.sg-tree__label--selected');
+  await expect(line).toContainText('concrete');
+  expect((await box(line)).y).toBeGreaterThanOrEqual(bar.y + bar.height);
+  for (const field of [find, page.getByRole('textbox', { name: 'name' }).first()]) {
+    expect((await box(field)).height).toBeGreaterThanOrEqual(44);
+    const size = await field.evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
+    expect(size).toBeGreaterThanOrEqual(16);
+  }
 });

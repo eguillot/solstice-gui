@@ -24,6 +24,8 @@ release (`scripts/release-notes.sh`, skill `release`).
 
 ### Fixed
 
+- Touch screens: the text of the form fields is 16 px as meant, so that iOS does
+  not zoom in on them.
 - Holes that Solstice does not cut (D10), on a surface drawn with fewer slices
   than Solstice uses: the warning was missing for a hole touching the side of a
   grid triangle (#12) and for a contour crossing itself (#13).
