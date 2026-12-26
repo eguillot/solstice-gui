@@ -190,13 +190,13 @@ to the host's `package.json` and the archive's SHA-512 to its lock file, which
 `npm ci` checks:
 
 ```sh
-npm install https://github.com/eguillot/solstice-gui/releases/download/v0.4.0/solstice-gui-0.4.0.tar.gz
+npm install https://github.com/eguillot/solstice-gui/releases/download/v0.5.0/solstice-gui-0.5.0.tar.gz
 ```
 
 As a folder, with no package manager:
 
 ```sh
-v=0.4.0
+v=0.5.0
 base=https://github.com/eguillot/solstice-gui/releases/download/v$v
 curl -fsSLO "$base/solstice-gui-$v.tar.gz" -O "$base/solstice-gui-$v.tar.gz.sha256"
 sha256sum -c "solstice-gui-$v.tar.gz.sha256"

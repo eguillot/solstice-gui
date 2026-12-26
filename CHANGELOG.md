@@ -7,6 +7,17 @@ release (`scripts/release-notes.sh`, skill `release`).
 
 ## [Unreleased]
 
+## [0.5.0] — 2026-12-26
+
+Large scenes open and are edited much faster, the app has a day and a night
+theme, and two real installations of PROMES-CNRS join the examples: the solar
+furnace of Odeillo and the Thémis tower.
+
+**Host pages**: nothing to change for the theme, the editor stays dark unless
+asked otherwise (`theme`). On a large scene `onChange` may now come up to half a
+second after the typing: call `getText()` before a run or a save started from a
+keyboard shortcut. `followTyping: 'always'` keeps the previous behaviour.
+
 ### Added
 
 - Day and night themes, for the panes, the YAML editor and the 3D view. The app
@@ -38,8 +49,9 @@ release (`scripts/release-notes.sh`, skill `release`).
 
 - Large scenes: typing no longer waits for the scene, in the YAML pane, the forms and
   the sun direction. The tree, the 3D view and the diagnostics follow after a pause of
-  half a second, or on Enter in a field; undo, save and export always have what was typed. Embedded, `onChange`
-  reports that typing once, after the pause, and `getText()` gives it at once.
+  half a second, or on Enter in a field; undo, save and export always have what was
+  typed. Embedded, `onChange` reports that typing once, after the pause, and
+  `getText()` gives it at once.
   _Follow typing_, in the options of the 3D view, turns the pause off or always on;
   _Automatic_ waits only when the computer is too slow for the scene
   (`followTyping` and `onFollowTypingChange` for a host).
@@ -290,7 +302,8 @@ First release of the library build for host pages, such as solstice-web
   architecture, ADRs, open questions, roadmap, embedding guide, agent guide
   and skills.
 
-[Unreleased]: https://github.com/eguillot/solstice-gui/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/eguillot/solstice-gui/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/eguillot/solstice-gui/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/eguillot/solstice-gui/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/eguillot/solstice-gui/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/eguillot/solstice-gui/compare/v0.1.0...v0.2.0
