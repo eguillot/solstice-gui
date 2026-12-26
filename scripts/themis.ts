@@ -17,42 +17,93 @@ import { format, vector, type Vector } from './odeillo.ts';
 /** Focal point: 86 m above the foot of the tower [note]. */
 const FOCUS: Vector = [0, 0, 86];
 
-// --- Second focal point, Mini-Pégase -----------------------------------------
-// [note] gives 1.5 m x 1.5 m and a height of about 81 m, and draws it on the
-// section of the tower: in the part of the front that leans by 30 degrees, below
-// the main opening. The other figures are read on that section, within 20 cm.
-/** Leaning front, in front of the plane of the main opening, m. */
-const PANEL_AHEAD = 1.58;
-const PANEL_TOP = 82.45;
-/** Front of the vertical wall below it, m north of the main focal point. */
-const WALL = -1.55;
+// --- Leaning front of the tower head -----------------------------------------
+// One plane, flush with the side walls, 2 m in front of the plane of the main
+// opening (drawings of the project). Photographs of PROMES-CNRS show the splay
+// around the main opening, and Mini-Pégase, of 1.5 m x 1.5 m and at about 81 m
+// [note], in the middle of the width, its lower edge where the front becomes
+// vertical. The splay is measured on them, against the width of 9.4 m.
+// Frame of the front: origin at the main focal point, X east, Y out of the
+// opening, Z up along the front.
 const [LEAN_COS, LEAN_SIN] = [Math.sqrt(3) / 2, 0.5];
-/** The point of the leaning front at the height `z`, `behind` it. */
-const onPanel = (z: number, behind = 0): Vector => [
+const AHEAD = 2;
+/** Half sizes of the splay in the front, and of the main opening behind it. */
+const SPLAY = [4.05, 2.95] as const;
+const OPENING = 2;
+const MINI_HALF = 0.75;
+/** Height above the main focal point to place along the front, and back. */
+const along = (height: number): number => (height + AHEAD * LEAN_SIN) / LEAN_COS;
+const onFront = (v: number): Vector => [
   0,
-  (PANEL_AHEAD + (z - FOCUS[2]) * LEAN_SIN) / LEAN_COS - behind * LEAN_COS,
-  z + behind * LEAN_SIN,
+  AHEAD * LEAN_COS + v * LEAN_SIN,
+  FOCUS[2] - AHEAD * LEAN_SIN + v * LEAN_COS,
 ];
-/** Where the leaning front meets the wall. */
-const PANEL_FOOT = FOCUS[2] - (PANEL_AHEAD - WALL * LEAN_COS) / LEAN_SIN;
-export const MINI_PEGASE: Vector = onPanel(81);
+const MINI = along(81 - FOCUS[2]);
+export const MINI_PEGASE: Vector = onFront(MINI);
+/** Foot of the leaning front, 10 cm below Mini-Pégase. */
+const FOOT = MINI - MINI_HALF - 0.1;
+const FRONT_TOP = 11.5;
+const [, WALL, WALL_TOP] = onFront(FOOT);
+const WALL_FOOT = 72;
 
-/** The leaning front, 8.4 m wide and 50 cm thick, around the opening of Mini-Pégase. */
+/** Leaning front: a shell of 50 cm around the splay and Mini-Pégase, then the splay. */
 function leaningFront(): string {
-  const half = 0.75 * LEAN_COS; // half height of the opening
-  const block = (x: number, width: number, from: number, to: number) => {
-    const [, y, z] = onPanel((from + to) / 2, 0.25);
-    const size = [width, 0.5, (to - from) / LEAN_COS] as const;
-    return `    - {material: *cladding, cuboid: {size: ${vector(size, 3)}}, transform: {translation: ${vector([x, y, z], 3)}, rotation: [-30, 0, 0]}}`;
+  const [w, h] = SPLAY;
+  const block = (x0: number, x1: number, v0: number, v1: number) =>
+    `    - {material: *cladding, cuboid: {size: ${vector([x1 - x0, 0.5, v1 - v0], 3)}}, transform: {translation: ${vector([(x0 + x1) / 2, AHEAD - 0.25, (v0 + v1) / 2], 3)}}}`;
+  // Trapezoid from an edge of the main opening (half length `a`) to the edge of
+  // the splay (half length `b`), `out` further from the middle.
+  const slope = (a: number, b: number, out: number, edge: 'x' | 'y', pose: string) => {
+    const length = Math.hypot(AHEAD, out);
+    const corners = [
+      [-a, 0],
+      [a, 0],
+      [b, length],
+      [-b, length],
+    ].map(([u = 0, v = 0]) => vector(edge === 'x' ? [u, v] : [v, u], 4));
+    return `    - {material: *cladding, plane: {clip: [{operation: AND, vertices: [${corners.join(', ')}]}]}, transform: {${pose}}}`;
   };
+  const tilt = (out: number) => (Math.atan2(out, AHEAD) * 180) / Math.PI;
+  const [up, side] = [tilt(h - OPENING), tilt(w - OPENING)];
   return [
-    block(-2.475, 3.45, PANEL_FOOT, PANEL_TOP),
-    block(2.475, 3.45, PANEL_FOOT, PANEL_TOP),
-    block(0, 1.5, PANEL_FOOT, MINI_PEGASE[2] - half),
-    block(0, 1.5, MINI_PEGASE[2] + half, PANEL_TOP),
+    block(-4.2, -w, FOOT, FRONT_TOP),
+    block(w, 4.2, FOOT, FRONT_TOP),
+    block(-w, w, h, FRONT_TOP),
+    block(-w, w, MINI + MINI_HALF, -h),
+    block(-w, -MINI_HALF, FOOT, MINI + MINI_HALF),
+    block(MINI_HALF, w, FOOT, MINI + MINI_HALF),
+    block(-MINI_HALF, MINI_HALF, FOOT, MINI - MINI_HALF),
+    '    # Splay, from the front to the main opening: above, below, east, west',
+    slope(
+      OPENING,
+      w,
+      h - OPENING,
+      'x',
+      `translation: [0, 0, 2], rotation: [${format(up, 3)}, 0, 0]`,
+    ),
+    slope(
+      OPENING,
+      w,
+      h - OPENING,
+      'x',
+      `translation: [0, 0, -2], rotation: [${format(-up, 3)}, 0, 0]`,
+    ),
+    slope(
+      OPENING,
+      h,
+      w - OPENING,
+      'y',
+      `translation: [2, 0, 0], rotation: [90, ${format(90 - side, 3)}, 0]`,
+    ),
+    slope(
+      OPENING,
+      h,
+      w - OPENING,
+      'y',
+      `translation: [-2, 0, 0], rotation: [90, ${format(90 + side, 3)}, 0]`,
+    ),
   ].join('\n');
 }
-const WALL_FOOT = 72;
 
 /**
  * The heliostats run by PROMES-CNRS: centre of rotation, from the coordinate
@@ -277,9 +328,14 @@ const HEADER = `# ==============================================================
 #   and floors. Some lengths are read on the drawings by scale. It reflects
 #   nothing, by choice: Solstice is not reliable in a matte cavity (solstice-gui,
 #   docs/OPEN_QUESTIONS.md).
-# - Mini-Pégase: size and height (about 81 m) are those of the note. Its place in
-#   the front is read on the section drawn there, within 20 cm. It is assumed to
-#   be in the middle of the width, and to lean by 30 degrees as the front does.
+# - Front of the tower head: one plane, flush with the side walls, with a splay
+#   around the main opening. The splay, 8.1 m x 5.9 m in the front, is measured on
+#   photographs of PROMES-CNRS, against the width of 9.4 m.
+# - Mini-Pégase: 1.5 m x 1.5 m, about 81 m high (note), leaning by 30 degrees as
+#   the front, in the middle of its width and at its foot (photographs). The tilt
+#   of a real target there depends on the experiment. Its distance from the tower
+#   is known within about 50 cm. The gangway and the calibration targets are left
+#   out.
 # - No pedestals, no terraces, no other buildings, and none of the 94
 #   heliostats that PROMES-CNRS does not use.
 # =============================================================================
@@ -335,27 +391,35 @@ ${modules.join('\n')}`;
     primary: 0
     geometry:
     # Side walls: tilted top, strip along the front, straight bottom
-    - {material: *cladding, cuboid: {size: [0.5, 15.8, 10.4]}, transform: {translation: [-4.45, -1.26, 95.618], rotation: [-30, 0, 0]}}
-    - {material: *cladding, cuboid: {size: [0.5, 4.5, 7.06]}, transform: {translation: [-4.45, -0.732, 85.233], rotation: [-30, 0, 0]}}
-    - {material: *cladding, cuboid: {size: [0.5, 10.1, 24.5]}, transform: {translation: [-4.45, -5.6, 82.75]}}
-    - {material: *cladding, cuboid: {size: [0.5, 15.8, 10.4]}, transform: {translation: [4.45, -1.26, 95.618], rotation: [-30, 0, 0]}}
-    - {material: *cladding, cuboid: {size: [0.5, 4.5, 7.06]}, transform: {translation: [4.45, -0.732, 85.233], rotation: [-30, 0, 0]}}
-    - {material: *cladding, cuboid: {size: [0.5, 10.1, 24.5]}, transform: {translation: [4.45, -5.6, 82.75]}}
-    # Front, in the plane of the receiver, around its opening of 4 m x 4 m
-    - {material: *cladding, cuboid: {size: [2.2, 0.5, 16]}, transform: {translation: [-3.1, 1.283, 88.723], rotation: [-30, 0, 0]}}
-    - {material: *cladding, cuboid: {size: [2.2, 0.5, 16]}, transform: {translation: [3.1, 1.283, 88.723], rotation: [-30, 0, 0]}}
-    - {material: *cladding, cuboid: {size: [4, 0.5, 3]}, transform: {translation: [0, -1.967, 83.094], rotation: [-30, 0, 0]}}
-    - {material: *cladding, cuboid: {size: [4, 0.5, 9]}, transform: {translation: [0, 3.033, 91.754], rotation: [-30, 0, 0]}}
-    # Front below the receiver: leaning, around the opening of Mini-Pégase, then
-    # straight down
-${leaningFront()}
-    - {material: *cladding, cuboid: {size: ${vector([8.4, 0.5, PANEL_FOOT - WALL_FOOT], 3)}}, transform: {translation: ${vector([0, WALL - 0.25, (PANEL_FOOT + WALL_FOOT) / 2], 3)}}}
-    # Floor, roofs, back on each side of the tower
-    - {material: *cladding, cuboid: {size: [8.4, 9.1, 1.5]}, transform: {translation: [0, -6.1, 71.25]}}
-    - {material: *cladding, cuboid: {size: [8.4, 9.66, 0.5]}, transform: {translation: [0, 2.308, 97.658], rotation: [-30, 0, 0]}}
+${[-4.45, 4.45]
+  .map((x) => {
+    const strip = [(AHEAD - 2.5) / 2, (FOOT + 2.5) / 2] as const;
+    const centre = [
+      x,
+      strip[0] * LEAN_COS + strip[1] * LEAN_SIN,
+      FOCUS[2] - strip[0] * LEAN_SIN + strip[1] * LEAN_COS,
+    ] as const;
+    return `    - {material: *cladding, cuboid: {size: [0.5, 15.8, 10.4]}, transform: {translation: [${x}, -1.26, 95.618], rotation: [-30, 0, 0]}}
+    - {material: *cladding, cuboid: {size: ${vector([0.5, 4.5, 2.5 - FOOT], 3)}}, transform: {translation: ${vector(centre, 3)}, rotation: [-30, 0, 0]}}
+    - {material: *cladding, cuboid: {size: ${vector([0.5, WALL + 10.65, 24.5], 3)}}, transform: {translation: ${vector([x, (WALL - 10.65) / 2, 82.75], 3)}}}`;
+  })
+  .join('\n')}
+    # Vertical front, floor, roofs, back on each side of the tower
+    - {material: *cladding, cuboid: {size: ${vector([8.4, 0.5, WALL_TOP - WALL_FOOT], 3)}}, transform: {translation: ${vector([0, WALL - 0.25, (WALL_TOP + WALL_FOOT) / 2], 3)}}}
+    - {material: *cladding, cuboid: {size: ${vector([8.4, WALL + 10.65, 1.5], 3)}}, transform: {translation: ${vector([0, (WALL - 10.65) / 2, 71.25], 3)}}}
+    - {material: *cladding, cuboid: {size: [8.4, 10.66, 0.5]}, transform: {translation: [0, 2.741, 97.408], rotation: [-30, 0, 0]}}
     - {material: *cladding, cuboid: {size: [8.4, 8.85, 0.5]}, transform: {translation: [0, -6.225, 99.95]}}
     - {material: *cladding, cuboid: {size: [1.3, 0.5, 23]}, transform: {translation: [-3.55, -10.4, 83.5]}}
     - {material: *cladding, cuboid: {size: [1.3, 0.5, 23]}, transform: {translation: [3.55, -10.4, 83.5]}}
+# Leaning front, in its own frame: origin at the main focal point, Y out of the
+# opening, Z up along the front.
+- entity:
+    name: cladding_front
+    primary: 0
+    transform: {translation: ${vector(FOCUS, 0)}, rotation: [-30, 0, 0]}
+    geometry:
+    # Around the splay of the main opening and around Mini-Pégase
+${leaningFront()}
 
 # --- Targets for the flux: transparent, in the two openings -------------------
 # To get their flux, name them in the receivers file (option -R of Solstice):
@@ -369,7 +433,8 @@ ${leaningFront()}
     transform: {translation: ${vector(FOCUS, 0)}, rotation: [-120, 0, 0]}
     anchors: [{name: focus, position: [0, 0, 0]}]
     geometry: [{material: {virtual: ""}, plane: {clip: [{operation: AND, vertices: [[-2, -2], [-2, 2], [2, 2], [2, -2]]}]}}]
-# Second focal point, Mini-Pégase: 1.5 m x 1.5 m, about 81 m above the ground.
+# Second focal point, Mini-Pégase: 1.5 m x 1.5 m, about 81 m above the ground,
+# leaning by 30 degrees as the front.
 - entity:
     name: mini_pegase
     primary: 0

@@ -59,32 +59,26 @@ describe('Thémis example', () => {
     );
     expect(MINI_PEGASE[2]).toBe(81); // height of the note
 
-    const [cos, sin] = [Math.cos(Math.PI / 6), Math.sin(Math.PI / 6)];
+    // Blocks of the leaning front, in its frame: X east, Z up along the front,
+    // origin at the main focal point.
+    const front = yaml.split('name: cladding_front\n')[1]?.split('\n\n')[0] ?? '';
     const blocks = [
-      ...yaml.matchAll(
-        /\*cladding, cuboid: \{size: (\[.*?\])\}, transform: \{translation: (\[.*?\])(, rotation: \[-30, 0, 0\])?\}/g,
-      ),
-    ].map(([, size, centre, leaning]) => ({
+      ...front.matchAll(/size: (\[.*?\])\}, transform: \{translation: (\[.*?\])/g),
+    ].map(([, size, centre]) => ({
       size: JSON.parse(size ?? '') as number[],
       centre: JSON.parse(centre ?? '') as number[],
-      leaning: leaning !== undefined,
     }));
-    expect(blocks.length).toBe(20);
-    // Blocks holding a point of the front, `x` and `v` from the middle of an
-    // opening, in the middle of the thickness.
-    const covered = ([x0, y0, z0]: readonly number[], x: number, v: number) =>
-      blocks.some(({ size, centre, leaning }) => {
-        const d = [
-          (x0 ?? 0) + x - (centre[0] ?? 0),
-          (y0 ?? 0) + v * sin - 0.25 * cos - (centre[1] ?? 0),
-          (z0 ?? 0) + v * cos + 0.25 * sin - (centre[2] ?? 0),
-        ] as const;
-        const local = leaning ? [d[0], d[1] * cos - d[2] * sin, d[1] * sin + d[2] * cos] : d;
-        return local.every((c, i) => Math.abs(c) < (size[i] ?? 0) / 2);
-      });
-    for (const [centre, half] of [
-      [[0, 0, 86], 2],
-      [MINI_PEGASE, 0.75],
+    expect(blocks.length).toBe(7);
+    const covered = (x: number, v: number) =>
+      blocks.some(
+        ({ size, centre }) =>
+          Math.abs(x - (centre[0] ?? 0)) < (size[0] ?? 0) / 2 &&
+          Math.abs(v - (centre[2] ?? 0)) < (size[2] ?? 0) / 2,
+      );
+    const mini = MINI_PEGASE[1] * 0.5 + (MINI_PEGASE[2] - 86) * Math.cos(Math.PI / 6);
+    for (const [v0, w, h] of [
+      [0, 4.05, 2.95], // splay of the main opening
+      [mini, 0.75, 0.75],
     ] as const) {
       for (const [x, v] of [
         [1, 0],
@@ -92,8 +86,8 @@ describe('Thémis example', () => {
         [0, 1],
         [0, -1],
       ] as const) {
-        expect(covered(centre, x * (half - 0.05), v * (half - 0.05))).toBe(false);
-        expect(covered(centre, x * (half + 0.05), v * (half + 0.05))).toBe(true);
+        expect(covered(x * (w - 0.05), v0 + v * (h - 0.05))).toBe(false);
+        expect(covered(x * (w + 0.05), v0 + v * (h + 0.05))).toBe(true);
       }
     }
   });

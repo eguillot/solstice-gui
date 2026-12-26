@@ -239,7 +239,7 @@ export const leafAngle = (halfOpening: number): number =>
 
 // --- YAML --------------------------------------------------------------------
 export const format = (n: number, digits: number) => String(Number(n.toFixed(digits)) || 0);
-export const vector = (v: Vector, digits: number) =>
+export const vector = (v: readonly number[], digits: number) =>
   `[${v.map((n) => format(n, digits)).join(', ')}]`;
 
 function rectangle(width: number, height: number): string {
