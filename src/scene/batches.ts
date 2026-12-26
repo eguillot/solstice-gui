@@ -131,52 +131,123 @@ const IDLE = new Color(1, 1, 1);
 const PICKED = new Color(0, 0, 0);
 const matrix = new Matrix4();
 
+/** Room for a mesh in the buffers of a batch: `vertices` is what it can hold. */
+interface Slot {
+  geometry: number;
+  vertices: number;
+}
+
 /** Objects of the same front and back materials, drawn in one call. */
 class Batch {
   readonly object: BatchedMesh;
   readonly paint: (colors: SceneColors, tintBack: boolean) => void;
-  private readonly picked: boolean[];
+  /** Object, mesh, place and mark of each instance, whose id is its rank in the file. */
+  private items: readonly BatchItem[] = [];
+  private readonly picked: boolean[] = [];
+  /** Where each mesh is. One no longer drawn stays until its room is needed. */
+  private readonly slots = new Map<Mesh, Slot>();
+  private freeVertices: number;
+  private readonly capacity: number;
 
-  constructor(private items: readonly BatchItem[]) {
+  constructor(items: readonly BatchItem[]) {
     const [first] = items;
     if (!first) throw new Error('empty batch');
+    const sizes = [...new Set(items.map((i) => i.mesh))].map(flatVertices);
+    // Spare room, for objects changed or added later: a few, or the largest one again.
+    const used = sizes.reduce((sum, n) => sum + n, 0);
+    const largest = sizes.reduce((max, n) => Math.max(max, n), 0);
+    this.capacity = used + Math.max(largest, Math.ceil(used / 8));
+    this.freeVertices = this.capacity;
+    const { material, paint } = twoSidedMaterial(first.front, first.back);
+    this.paint = paint;
+    this.object = new BatchedMesh(items.length, this.capacity, 0, material);
+    // The file's order, as when each object was drawn alone.
+    this.object.sortObjects = false;
+    this.update(items);
+    // three.js sends new buffers whole, but keeps the ranges noted so far: the
+    // first edit would send everything again.
+    for (const attribute of Object.values(this.object.geometry.attributes))
+      if ('clearUpdateRanges' in attribute) attribute.clearUpdateRanges();
+  }
+
+  /**
+   * Draws `items` by changing only the buffers of the meshes that are new and
+   * the matrices of the objects that moved. False, with nothing changed, when
+   * the new meshes do not fit, or fill little of the buffers (another scene):
+   * the batch is then to be built again.
+   */
+  update(items: readonly BatchItem[]): boolean {
     const meshes = new Set(items.map((i) => i.mesh));
     let vertices = 0;
     for (const mesh of meshes) vertices += flatVertices(mesh);
-    const { material, paint } = twoSidedMaterial(first.front, first.back);
-    this.paint = paint;
-    this.object = new BatchedMesh(items.length, vertices, 0, material);
-    // The file's order, as when each object was drawn alone.
-    this.object.sortObjects = false;
-    const geometries = new Map<Mesh, number>();
-    for (const mesh of meshes) {
+    if (vertices * 4 < this.capacity || !this.store(meshes)) return false;
+    this.resize(items.length);
+    let changed = items.length !== this.items.length;
+    items.forEach(({ mesh, world }, i) => {
+      const before = this.items[i];
+      if (mesh !== before?.mesh) {
+        this.object.setGeometryIdAt(i, this.slots.get(mesh)?.geometry ?? 0);
+        changed = true;
+      }
+      if (!before || world.some((v, k) => v !== before.world[k])) {
+        this.object.setMatrixAt(i, matrix.fromArray(toMatrix4Array(world)));
+        changed = true;
+      }
+    });
+    this.items = items;
+    if (changed) {
+      // Measured again when needed: three.js keeps the ones of the first positions.
+      this.object.boundingBox = null;
+      this.object.boundingSphere = null;
+    }
+    return true;
+  }
+
+  /** Give a slot to each of `meshes`: one no longer used and large enough, else free room. */
+  private store(meshes: ReadonlySet<Mesh>): boolean {
+    const added = [...meshes]
+      .filter((mesh) => !this.slots.has(mesh))
+      .sort((a, b) => flatVertices(b) - flatVertices(a));
+    if (added.length === 0) return true;
+    const unused = [...this.slots]
+      .filter(([mesh]) => !meshes.has(mesh))
+      .sort(([, a], [, b]) => a.vertices - b.vertices);
+    let free = this.freeVertices;
+    const plan = added.map((mesh) => {
+      const size = flatVertices(mesh);
+      const i = unused.findIndex(([, slot]) => slot.vertices >= size);
+      if (i < 0) free -= size;
+      return { mesh, reused: i < 0 ? undefined : unused.splice(i, 1)[0] };
+    });
+    if (free < 0) return false;
+    this.freeVertices = free;
+    for (const { mesh, reused } of plan) {
       const geometry = toBufferGeometry(mesh);
-      geometries.set(mesh, this.object.addGeometry(geometry)); // copies it
+      if (reused) {
+        const [old, slot] = reused;
+        this.object.setGeometryAt(slot.geometry, geometry); // copies it
+        this.slots.delete(old);
+        this.slots.set(mesh, slot);
+      } else {
+        const id = this.object.addGeometry(geometry);
+        this.slots.set(mesh, { geometry: id, vertices: flatVertices(mesh) });
+      }
       geometry.dispose();
     }
-    items.forEach((item, i) => {
-      this.object.addInstance(geometries.get(item.mesh) ?? 0); // its id is `i`
-      this.object.setColorAt(i, IDLE);
-    });
-    this.picked = items.map(() => false);
-    this.place(items);
+    return true;
   }
 
-  /** Whether `items` are the same surfaces, perhaps elsewhere or under other ids. */
-  fits(items: readonly BatchItem[]): boolean {
-    return (
-      items.length === this.items.length && items.every((it, i) => it.mesh === this.items[i]?.mesh)
-    );
-  }
-
-  place(items: readonly BatchItem[]): void {
-    this.items = items;
-    items.forEach(({ world }, i) => {
-      this.object.setMatrixAt(i, matrix.fromArray(toMatrix4Array(world)));
-    });
-    // Measured again when needed: three.js keeps the ones of the first positions.
-    this.object.boundingBox = null;
-    this.object.boundingSphere = null;
+  /** As many instances as objects. three.js gives the ids in order, the last ones freed first. */
+  private resize(count: number): void {
+    while (this.picked.length > count) {
+      this.picked.pop();
+      this.object.deleteInstance(this.picked.length);
+    }
+    if (count > this.object.maxInstanceCount) this.object.setInstanceCount(Math.ceil(count * 1.25));
+    while (this.picked.length < count) {
+      this.object.setColorAt(this.object.addInstance(0), IDLE);
+      this.picked.push(false);
+    }
   }
 
   select(selection: string | null): void {
@@ -211,7 +282,7 @@ export class ObjectBatches {
 
   constructor(private readonly parent: Object3D) {}
 
-  /** Draws `items`; buffers are kept when only positions change. */
+  /** Draws `items`, changing only what is new since the last ones. */
   update(items: readonly BatchItem[]): void {
     const groups = groupItems(items);
     for (const [key, batch] of this.batches) {
@@ -221,8 +292,7 @@ export class ObjectBatches {
     }
     for (const [key, group] of groups) {
       let batch = this.batches.get(key);
-      if (batch?.fits(group)) batch.place(group);
-      else {
+      if (!batch?.update(group)) {
         batch?.dispose();
         batch = new Batch(group);
         batch.paint(this.colors, this.tint);

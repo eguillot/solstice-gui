@@ -5,6 +5,7 @@ import {
   Matrix4,
   Raycaster,
   Vector3,
+  type BufferAttribute,
   type MeshStandardMaterial,
 } from 'three';
 import { describe, expect, it, vi } from 'vitest';
@@ -121,16 +122,62 @@ describe('ObjectBatches', () => {
     expect(before!.getMatrixAt(1, new Matrix4()).elements[12]).toBe(20);
   });
 
-  it('follows added, changed and deleted objects, and frees what goes', () => {
+  /** What a batch draws: for each instance, its first vertices and its place. */
+  const contents = (batch: BatchedMesh) =>
+    Array.from({ length: batch.instanceCount }, (_, i) => {
+      const { start, count } = batch.getGeometryRangeAt(batch.getGeometryIdAt(i))!;
+      const { array } = batch.geometry.getAttribute('position');
+      const { elements } = batch.getMatrixAt(i, new Matrix4());
+      return [[...array.slice(start * 3, (start + count) * 3)], elements.slice(12, 15)];
+    });
+
+  it('changes only the objects that did, whatever the edits, as if made again', () => {
+    const start = Array.from({ length: 12 }, (_, i) =>
+      item(`${i}`, i * 10, { mesh: cube(1 + i / 4) }),
+    );
+    const { parent, batches } = setUp(start);
+    const [batch] = drawn(parent);
+    const same = (items: BatchItem[]) => {
+      batches.update(items);
+      expect(drawn(parent)).toEqual([batch]);
+      expect(contents(batch!)).toEqual(contents(drawn(setUp(items).parent)[0]!));
+      expect(boxOf(parent)).toEqual(boxOf(setUp(items).parent));
+    };
+    const changed = start.map((it, i) => (i === 5 ? { ...it, mesh: cube(9) } : it));
+    const place = vi.spyOn(batch!, 'setMatrixAt');
+    const shape = vi.spyOn(batch!, 'setGeometryAt');
+    const ranges = () =>
+      Object.values(batch!.geometry.attributes).map((a) => (a as BufferAttribute).updateRanges);
+    expect(ranges()).toEqual([[], []]); // new buffers are sent whole
+    same(changed);
+    expect(ranges().map((r) => r.map(({ count }) => count))).toEqual([[108], [108]]); // one cube
+    expect(place).not.toHaveBeenCalled();
+    expect(shape).toHaveBeenCalledTimes(1);
+    same(start); // undone
+    same(start.map((it, i) => (i === 3 ? item('3', 35, { mesh: it.mesh }) : it)));
+    expect(place).toHaveBeenCalledTimes(1);
+    same(start.filter((_, i) => i !== 2 && i !== 11)); // deleted
+    same([...start.slice(0, 4), item('new', -20, { mesh: cube(7) }), ...start.slice(4)]);
+    same([...start, ...start.map((it, i) => ({ ...it, id: `copy${i}`, world: at(0, i * 10) }))]);
+    same(start);
+  });
+
+  it('builds a batch again when its buffers are too small or much too large', () => {
     const { parent, batches } = setUp([item('a', 0), item('b', 10)]);
     const [first] = drawn(parent);
     const dispose = vi.spyOn(first!, 'dispose');
     const freeMaterial = vi.spyOn(first!.material, 'dispose');
-    batches.update([item('a', 0), item('b', 10, { mesh: cube(4) }), item('c', 30)]);
+    const many = Array.from({ length: 12 }, (_, i) =>
+      item(`${i}`, i * 3, { mesh: cube(1 + i / 4) }),
+    );
+    batches.update(many);
     expect(dispose).toHaveBeenCalledTimes(1);
     expect(freeMaterial).toHaveBeenCalledTimes(1);
-    expect(drawn(parent).map((b) => b.instanceCount)).toEqual([3]);
-    expect(boxOf(parent).max.x).toBe(31);
+    const [second] = drawn(parent);
+    expect(second!.instanceCount).toBe(12);
+    batches.update([item('a', 0)]); // another scene
+    expect(drawn(parent)).not.toContain(second);
+    expect(drawn(parent).map((b) => b.instanceCount)).toEqual([1]);
     batches.update([item('a', 0, { front: 'matte' })]);
     expect(drawn(parent).map((b) => b.instanceCount)).toEqual([1]);
     batches.update([]);

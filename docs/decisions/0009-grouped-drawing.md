@@ -23,9 +23,11 @@ objects is the limit, not that of triangles.
 - **Batches are plain three.js objects**, driven by one component. React no
   longer follows the tree of entities: `placement.ts` computes the world
   matrix of every object and anchor.
-- **When only positions change** (sun, translation, rotation), the matrices
-  are written and the buffers kept. Any other change to a batch's objects
-  builds that batch again.
+- **An edit changes only what is new**: the matrices of the objects that
+  moved, and the part of the buffers of the meshes that changed. A new mesh
+  takes the room of one no longer drawn, or the spare room (an eighth of the
+  buffers, at least the largest mesh again). A batch is built again when a
+  mesh does not fit, or when less than a quarter of its buffers is used.
 - **Transparent and wireframe objects stay alone**, one mesh per side: their
   drawing order matters.
 
