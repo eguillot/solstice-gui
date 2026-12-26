@@ -18,9 +18,11 @@ release (`scripts/release-notes.sh`, skill `release`).
 - Example: the 1 MW solar furnace of Odeillo (PROMES-CNRS), with its 63 heliostats
   and its concentrator, 20,666 mirrors in all, and the doors that set its power.
   The concentrator has a slope error of 2 mrad, fitted on the highest flux of the
-  real furnace, about 10 MW/m².
+  real furnace, about 10 MW/m². A transparent square of 1.5 m x 1.5 m at the focus
+  is the target for the flux.
 - Example: the Thémis solar tower, with the 107 heliostats used by PROMES-CNRS,
-  of 9 modules and 52 mirrors each.
+  of 9 modules and 52 mirrors each. Two transparent targets for the flux: the main
+  focal point (4 m x 4 m) and Mini-Pégase (1.5 m x 1.5 m).
 
 ### Fixed
 

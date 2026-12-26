@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   distanceToFocus,
   HELIOSTATS,
+  MINI_PEGASE,
   moduleFocal,
   modulePose,
   themisYaml,
@@ -47,6 +48,54 @@ describe('Thémis example', () => {
     const normal = [Math.sin(b), -Math.sin(a) * Math.cos(b), Math.cos(a) * Math.cos(b)];
     const centre = translation.map((t, i) => t + 2 * focal * (normal[i] ?? 0));
     [0, 0, 2 * focal].forEach((expected, i) => expect(centre[i]).toBeCloseTo(expected, 9));
+  });
+
+  it('has a target in each opening, 4 m x 4 m and 1.5 m x 1.5 m, clear of the cladding', () => {
+    const target = (name: string) =>
+      yaml.split(`name: ${name}\n`)[1]?.split('\n- ')[0]?.split('\n# ')[0] ?? '';
+    expect(target('receiver')).toContain('[[-2, -2], [-2, 2], [2, 2], [2, -2]]');
+    expect(target('mini_pegase')).toContain(
+      '[[-0.75, -0.75], [-0.75, 0.75], [0.75, 0.75], [0.75, -0.75]]',
+    );
+    expect(MINI_PEGASE[2]).toBe(81); // height of the note
+
+    const [cos, sin] = [Math.cos(Math.PI / 6), Math.sin(Math.PI / 6)];
+    const blocks = [
+      ...yaml.matchAll(
+        /\*cladding, cuboid: \{size: (\[.*?\])\}, transform: \{translation: (\[.*?\])(, rotation: \[-30, 0, 0\])?\}/g,
+      ),
+    ].map(([, size, centre, leaning]) => ({
+      size: JSON.parse(size ?? '') as number[],
+      centre: JSON.parse(centre ?? '') as number[],
+      leaning: leaning !== undefined,
+    }));
+    expect(blocks.length).toBe(20);
+    // Blocks holding a point of the front, `x` and `v` from the middle of an
+    // opening, in the middle of the thickness.
+    const covered = ([x0, y0, z0]: readonly number[], x: number, v: number) =>
+      blocks.some(({ size, centre, leaning }) => {
+        const d = [
+          (x0 ?? 0) + x - (centre[0] ?? 0),
+          (y0 ?? 0) + v * sin - 0.25 * cos - (centre[1] ?? 0),
+          (z0 ?? 0) + v * cos + 0.25 * sin - (centre[2] ?? 0),
+        ] as const;
+        const local = leaning ? [d[0], d[1] * cos - d[2] * sin, d[1] * sin + d[2] * cos] : d;
+        return local.every((c, i) => Math.abs(c) < (size[i] ?? 0) / 2);
+      });
+    for (const [centre, half] of [
+      [[0, 0, 86], 2],
+      [MINI_PEGASE, 0.75],
+    ] as const) {
+      for (const [x, v] of [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ] as const) {
+        expect(covered(centre, x * (half - 0.05), v * (half - 0.05))).toBe(false);
+        expect(covered(centre, x * (half + 0.05), v * (half + 0.05))).toBe(true);
+      }
+    }
   });
 
   it('gives a heliostat the nearest module focal length as built', () => {

@@ -95,6 +95,7 @@ observatory; since 2006 PROMES-CNRS runs the tower and part of the field for res
 | Mirrors of a module | six curved glass mirrors of 0.598 × 1.81 m, four of 0.414 × 1.28 m on the small module: [52 for each heliostat][g26], 5,564 for the 107 |
 | Focal lengths | As built, [36 values][h87-2] for the heliostats, each within 4 m of the distance to the receiver; 100, 140, 200 or 240 m for the modules. [Today][g26], each heliostat of PROMES-CNRS is adjusted by hand; 9 groups of modules, number to be confirmed |
 | Tower | [101.55 m][h87-2], focal point at 86 m, opening of 4 × 4 m tilted by 30° |
+| Second focal point | Mini-Pégase, [about 81 m high][g26]: opening of 1.5 × 1.5 m, up to 500 kW thermal, for two or three dozen heliostats at most |
 
 The reference is the technical note of PROMES-CNRS, [Guillot 2026][g26] (CC BY 4.0), written
 to simulate the field: coordinates of the heliostats, in a file, and dimensioned drawings
