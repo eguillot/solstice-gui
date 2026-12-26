@@ -78,4 +78,18 @@ describe('sun direction control', () => {
     await store.getState().openFiles([{ path: 's.yaml', blob: new Blob(['- sun: {dni: 1}\n']) }]);
     expect(store.getState().sun).toEqual({ azimuth: 180, elevation: 45 });
   });
+
+  it('turns the pivots on Enter, without waiting for a pause', async () => {
+    const store = setup();
+    const text =
+      '- sun: {dni: 1}\n- entity: {name: h, zx_pivot: {target: {direction: [0, 0, 1]}}}\n';
+    await store.getState().openFiles([{ path: 's.yaml', blob: new Blob([text]) }]);
+    store.getState().setFollowTyping('pause');
+    const turned = () => store.getState().file?.pivots.poses.size;
+    fireEvent.change(screen.getByLabelText('azimuth'), { target: { value: '0' } });
+    fireEvent.change(screen.getByLabelText('elevation'), { target: { value: '30' } });
+    expect(turned()).toBe(0);
+    fireEvent.keyDown(screen.getByLabelText('elevation'), { key: 'Enter' });
+    expect(turned()).toBe(1);
+  });
 });

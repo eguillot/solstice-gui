@@ -128,9 +128,12 @@ export function PropertiesPanel() {
   return (
     <div
       className="sg-props"
-      // Out of a field, or with a button, everything works on the value typed. The
+      // Out of a field, with Enter or with a button, everything works on the value typed. The
       // buttons that step a value go on typing it.
       onBlurCapture={() => store.getState().settle()}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') store.getState().settle();
+      }}
       onClickCapture={(e) => {
         if (!(e.target as Element).closest('.sg-steppers')) store.getState().settle();
       }}
