@@ -19,7 +19,7 @@ test('copies the heliostat template into H1, then edits H1 alone', async ({ page
   const pivots = labels.filter({ hasText: /^\W*pivot/ });
   await expect(pivots).toHaveCount(2); // H1's and H2's usages
   await expect(template.locator('.sg-tag')).toHaveText('×2');
-  await pivots.first().click();
+  await pivots.first().click({ position: { x: 25, y: 8 } }); // the name, not the tag
 
   // Shared: read-only until a choice is made.
   const z = page.getByRole('textbox', { name: 'translation z' });
