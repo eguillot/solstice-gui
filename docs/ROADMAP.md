@@ -229,6 +229,7 @@ A user's notes (the owner's), in
       and fine
 - [x] Find a node by name above the tree (#92)
 - [x] Draw only the lines of the tree in view (#92)
+- [x] Typing in a large scene waits for a pause, or for Enter in a field (#92)
 - [x] AUD-06 (#60): "Group by kind" option for the tree (default: YAML order)
 - [x] AUD-07 (#61): expand / collapse all, and the instances (collapsed
       by default)
