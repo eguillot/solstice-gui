@@ -167,3 +167,99 @@ test('edits a CRLF file where the cursor is, and keeps its line breaks', async (
   const marked = page.locator('.cm-line', { has: page.locator('.cm-lintRange-error') });
   await expect(marked.last()).toHaveText(/name: twice/);
 });
+
+test('typing in a large scene waits for a pause, and nothing typed is lost', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto('/');
+  await page.getByRole('combobox', { name: 'Load example' }).selectOption('odeillo');
+  const sun = page.locator('.sg-tree__label', { hasText: /^\W*sun/ });
+  await expect(sun).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('tab', { name: 'YAML' }).click();
+  const pane = page.locator('.cm-content');
+  await expect(pane).toContainText('sun');
+  const exported = async () => {
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Export' }).click();
+    const path = await (await download).path();
+    return readFileSync(path, 'utf8');
+  };
+  const before = await exported();
+
+  /** A first line: broken off before it is typed, as the editor indents what follows. */
+  const typeFirst = async (text: string) => {
+    await pane.click();
+    await page.keyboard.press('Control+Home');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Control+Home');
+    await page.keyboard.type(text);
+  };
+
+  // Exported at once after typing: the text is whole, and the scene read again.
+  const added = '- material: &typed {virtual: }';
+  await typeFirst(added);
+  expect(await exported()).toBe(`${added}\n${before}`);
+  await expect(page.locator('.sg-tree__label', { hasText: 'typed' })).toBeVisible();
+
+  // Left alone, it is read after a pause; the cursor stays where it was.
+  await typeFirst('- medium: &air {refractive_index: 1, extinction: 0}');
+  await expect(page.locator('.sg-tree__label--selected')).toHaveText(/air/);
+  await page.keyboard.type(' # after');
+  const first = page.locator('.cm-line').first();
+  await expect(first).toHaveText(/extinction: 0} # after$/);
+
+  // Undone at once, then left by a click on the tree: the node meant is selected.
+  await page.keyboard.press('Control+z');
+  await expect(first).not.toContainText('# after');
+  await typeFirst('- medium: &water {refractive_index: 1.3, extinction: 0}');
+  await sun.click();
+  await expect(page.locator('.sg-tree__label--selected')).toHaveText(/sun/);
+  await expect(page.locator('.sg-tree__label', { hasText: 'water' })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('typing in the forms of a large scene waits for a pause too', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto('/');
+  await page.getByRole('combobox', { name: 'Load example' }).selectOption('odeillo');
+  const label = (text: RegExp) => page.locator('.sg-tree__label', { hasText: text }).first();
+  await expect(label(/^\W*sun/)).toBeVisible({ timeout: 20_000 });
+  await label(/^\W*focus_building/).click();
+  const props = page.locator('.sg-panel--right');
+  const name = props.locator('input[aria-label="name"]').first();
+  await name.press('End');
+  await name.pressSequentially('_new');
+  await expect(name).toHaveValue('focus_building_new');
+  await expect(label(/focus_building_new/)).toBeVisible();
+
+  // Typed, then at once another field, a step of it, and an undo of that step alone.
+  await name.pressSequentially('er');
+  const z = props.locator('input[aria-label="translation z"]').first();
+  await z.focus();
+  await expect(label(/focus_building_newer/)).toBeVisible();
+  const start = await z.inputValue(); // unset
+  await z.press('ArrowUp');
+  await z.press('ArrowUp');
+  await expect(z).toHaveValue(String(Number(start) + 2));
+  await z.press('Control+z');
+  await expect(z).toHaveValue(start);
+  await expect(name).toHaveValue('focus_building_newer');
+
+  // Typed, then at once a node of the tree.
+  await z.fill('7');
+  await label(/^\W*concrete/).click();
+  await expect(page.locator('.sg-tree__label--selected')).toHaveText(/concrete/);
+  await label(/focus_building_newer/).click();
+  await expect(z).toHaveValue('7');
+  expect(errors).toEqual([]);
+});
+
+test('the pause in typing can be turned off, and the choice is kept', async ({ page }) => {
+  await page.goto('/');
+  const follow = page.getByRole('combobox', { name: 'Follow typing' });
+  await expect(follow).toHaveValue('auto');
+  await follow.selectOption('always');
+  await page.reload();
+  await expect(follow).toHaveValue('always');
+});

@@ -134,10 +134,11 @@ function extensions(store: AppStore, dark: boolean, onCursor: (pos: number) => v
     EditorView.updateListener.of((update) => {
       for (const tr of update.transactions) {
         if (!tr.docChanged || tr.annotation(fromStore)) continue;
-        const { file, edit } = store.getState();
-        if (!file) continue;
-        const patches = patchesOf(tr.changes, file.yaml.text);
-        edit(patches, { label: 'Typing', mergeKey: 'typing' });
+        const { currentText, edit } = store.getState();
+        const text = currentText();
+        if (text === null) continue;
+        const patches = patchesOf(tr.changes, text);
+        edit(patches, { label: 'Typing', mergeKey: 'typing', typing: true });
       }
       const user = update.transactions.some((tr) => tr.isUserEvent('select') || tr.docChanged);
       if (update.selectionSet && user && update.view.hasFocus) {
@@ -176,9 +177,13 @@ export function YamlEditor() {
      */
     let toReveal = false;
 
+    /** The cursor moved while the scene waits for a pause: its node is found then. */
+    let cursorMoved = false;
+
     const onCursor = (pos: number) => {
-      const file = store.getState().file;
-      if (!file) return;
+      const { file, waiting } = store.getState();
+      if (waiting) cursorMoved = true;
+      if (!file || waiting) return;
       const id = nodeAt(file.outline, paneText(file.yaml.text).toText(pos))?.id ?? null;
       if (id !== null && id !== store.getState().selection) store.getState().select(id);
       toReveal = false; // the cursor is already where the user put it
@@ -196,8 +201,9 @@ export function YamlEditor() {
     const flush = () => {
       scheduled = false;
       if (destroyed) return;
-      const { file, selection, hostDiagnostics } = store.getState();
-      if (!file) return;
+      const { file, selection, hostDiagnostics, waiting } = store.getState();
+      // Waiting, the pane is ahead of `file`; its marks move with the text.
+      if (!file || waiting) return;
       const pane = paneText(file.yaml.text);
       if (file.path !== path) {
         // Another scene: a fresh editor state (the store keeps its history).
@@ -220,6 +226,10 @@ export function YamlEditor() {
         shownDiagnostics = hostDiagnostics;
         const marks = lintOf(file, hostDiagnostics, pane);
         view.dispatch(setDiagnostics(view.state, marks));
+      }
+      if (cursorMoved) {
+        cursorMoved = false;
+        if (view.hasFocus && !toReveal) onCursor(view.state.selection.main.head);
       }
       if (toReveal) {
         toReveal = false;
@@ -255,7 +265,37 @@ export function YamlEditor() {
       }
       schedule();
     });
+    // Leaving the pane reads what was typed, but not while the mouse button is
+    // down: the tree would move under the pointer, and the click miss its line.
+    const page = parent.ownerDocument;
+    let pressed = false;
+    const settleOutside = (to: EventTarget | null) => {
+      if (!(to instanceof Node && parent.contains(to))) store.getState().settle();
+    };
+    const onPress = () => (pressed = true);
+    const onRelease = () => (pressed = false);
+    const onClick = (e: MouseEvent) => settleOutside(e.target);
+    // Outside the editor nothing moves: a host's button finds the text up to date.
+    const onHostClick = (e: MouseEvent) => {
+      const editor = parent.closest('.solstice-gui');
+      if (!(e.target instanceof Node && editor?.contains(e.target))) store.getState().settle();
+    };
+    const onFocusOut = (e: FocusEvent) => {
+      if (!pressed) settleOutside(e.relatedTarget);
+    };
+    parent.addEventListener('focusout', onFocusOut);
+    page.addEventListener('pointerdown', onPress, true);
+    page.addEventListener('pointerup', onRelease, true);
+    page.addEventListener('pointercancel', onRelease, true);
+    page.addEventListener('click', onHostClick, true);
+    page.addEventListener('click', onClick); // after the handlers of what is clicked
     return () => {
+      parent.removeEventListener('focusout', onFocusOut);
+      page.removeEventListener('pointerdown', onPress, true);
+      page.removeEventListener('pointerup', onRelease, true);
+      page.removeEventListener('pointercancel', onRelease, true);
+      page.removeEventListener('click', onHostClick, true);
+      page.removeEventListener('click', onClick);
       unsubscribe();
       destroyed = true;
       shown.current = null;

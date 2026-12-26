@@ -11,6 +11,7 @@ import {
   type Material,
   type Mesh,
 } from 'three';
+import { isFollowTyping } from '../app/follow';
 import { sunDirection } from '../geometry/sun';
 import { useAppStore } from '../app/storeContext';
 import { boxOf, boxToFrame, needsFraming, START } from '../scene/framing';
@@ -193,6 +194,8 @@ export function Viewport({
   const [showBack, setShowBack] = useState(false);
   const [showAnchors, setShowAnchors] = useState(true);
   const [showRays, setShowRays] = useState(true);
+  const followTyping = useAppStore((s) => s.followTyping);
+  const setFollowTyping = useAppStore((s) => s.setFollowTyping);
   const hasRays = useAppStore((s) => !!s.file?.pivots.aims.length);
   const movedRef = useRef(false);
   const content = useRef<Group>(null);
@@ -281,6 +284,22 @@ export function Viewport({
           </ul>
         )}
         <SunControl />
+        <label
+          className="sg-follow"
+          title="When the tree, the 3D view and the diagnostics follow what you type. Automatic: after a pause if this computer is too slow for the scene"
+        >
+          Follow typing{' '}
+          <select
+            value={followTyping}
+            onChange={(e) => {
+              if (isFollowTyping(e.target.value)) setFollowTyping(e.target.value);
+            }}
+          >
+            <option value="auto">Automatic</option>
+            <option value="always">At once</option>
+            <option value="pause">After a pause</option>
+          </select>
+        </label>
       </details>
     </div>
   );

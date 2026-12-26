@@ -1,4 +1,5 @@
 import { createStore, type StoreApi } from 'zustand/vanilla';
+import type { FollowTyping } from './follow';
 import type { ThemeChoice } from './theme';
 import type { Mesh } from '../geometry/mesh';
 import { readPpm } from '../geometry/ppm';
@@ -103,10 +104,14 @@ export interface AppState {
    * another scene is opened.
    */
   sun: SunAngles | null;
-  setSun: (sun: SunAngles | null) => void;
+  /** With `typing`, the pivots turn at the next pause if they are slow to (`followTyping`). */
+  setSun: (sun: SunAngles | null, options?: { typing?: boolean }) => void;
   /** Colours asked for (theme.ts gives the ones shown). */
   theme: ThemeChoice;
   setTheme: (theme: ThemeChoice) => void;
+  /** Whether typing waits for a pause; "slow" below supposes `auto`. */
+  followTyping: FollowTyping;
+  setFollowTyping: (follow: FollowTyping) => void;
   /**
    * Open a set of files; the YAML shown is `prefer` or the first one found.
    * The run folder is the host's (`createAppStore`), else the YAML's folder.
@@ -174,8 +179,28 @@ export interface AppState {
    * edits). Opening other files discards them: the UI asks first.
    */
   edited: ReadonlySet<string>;
-  /** Apply text patches to the open file as one undoable step (or merged into the last). */
-  edit: (patches: readonly Patch[], options: EditOptions) => void;
+  /**
+   * Apply text patches to the open file as one undoable step (or merged into
+   * the last). They start from `file`'s text, or, with `typing`, from
+   * `currentText()`.
+   */
+  edit: (patches: readonly Patch[], options: EditOptions & { typing?: boolean }) => void;
+  /**
+   * True while a scene slow to read waits for a pause in typing (ADR 0007):
+   * `history` and `edited` are up to date, `file` is still the scene before
+   * the typing. Whatever needs the text calls `currentText`, or `settle` first.
+   */
+  waiting: boolean;
+  /** The open file's text, what was just typed included. */
+  currentText: () => string | null;
+  /** Read what was typed now, not at the next pause. */
+  settle: () => void;
+  /**
+   * Run what writes the value typed in a field, which starts from `file`: now,
+   * or at the next pause in a scene slow to read. A later call with the same
+   * `key` replaces it. True when it waits.
+   */
+  writeTyped: (key: string, write: () => void) => boolean;
   /** Replace the whole text (host editor, paste): recorded as the minimal patch. */
   replaceText: (text: string, options: EditOptions) => void;
   undo: () => void;
@@ -195,16 +220,29 @@ const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 
 export type AppStore = StoreApi<AppState>;
 
+/** A scene that takes longer than this to read, or its pivots to turn, waits for a pause in typing… */
+const SLOW_MS = 50;
+/** …of this length. */
+export const TYPING_PAUSE_MS = 500;
+
 /**
  * A new, independent editor state. One per editor instance (ADR 0006): nothing
  * lives at module level, so several editors can share a page and an unmounted
  * one leaves nothing behind. Components reach it through `StoreProvider`.
  * `runDir`: the run folder a host states, kept whatever is opened and however.
+ * `slowMs`: from what time typing waits for a pause (for tests).
  */
 export function createAppStore({
   runDir,
   theme = 'dark',
-}: { runDir?: string | undefined; theme?: ThemeChoice | undefined } = {}): AppStore {
+  followTyping = 'auto',
+  slowMs = SLOW_MS,
+}: {
+  runDir?: string | undefined;
+  theme?: ThemeChoice | undefined;
+  followTyping?: FollowTyping | undefined;
+  slowMs?: number | undefined;
+} = {}): AppStore {
   return createStore<AppState>((set, get) => {
     /** Bumped when another file or run folder is shown: STL loads for the previous one are dropped. */
     let generation = 0;
@@ -220,6 +258,42 @@ export function createAppStore({
     let origins: Origin[] = [];
     /** Scenes read from bytes that are not UTF-8: writing their text would change other bytes. */
     const notUtf8 = new Set<string>();
+
+    /** Typed but not read yet: the text, and the patches from `file`'s text to it. */
+    let typed: { text: string; applied: Patch[]; timer: ReturnType<typeof setTimeout> } | null =
+      null;
+    /** The value typed in a field, not written yet. */
+    let field: { key: string; write: () => void; timer: ReturnType<typeof setTimeout> } | null =
+      null;
+    /** Other files are being opened: the open scene goes with its edits, whatever is typed in it. */
+    let leaving = false;
+    /** Set while the pivots wait to be turned to `sun`. */
+    let sunTimer: ReturnType<typeof setTimeout> | undefined;
+    /** Time the open scene last took to read. */
+    let readingMs = 0;
+    /** Time the pivots last took to turn, up to the 3D view: much less than reading. */
+    let turningMs = 0;
+    const waits = (ms: number) => {
+      const follow = get().followTyping;
+      return follow === 'auto' ? ms > slowMs : follow === 'pause';
+    };
+
+    const currentText = () => {
+      if (field) settle();
+      return typed?.text ?? get().file?.yaml.text ?? null;
+    };
+
+    function turnPivots(): void {
+      clearTimeout(sunTimer);
+      const { file, sun } = get();
+      if (!file) return;
+      const start = performance.now();
+      set({ file: { ...file, pivots: orientPivots(file.scene, sun) } });
+      // Timers run once the interface has followed.
+      setTimeout(() => {
+        turningMs = performance.now() - start;
+      });
+    }
 
     const placed = (folder: string, files: readonly InputFile[]): InputFile[] =>
       folder ? files.map((f) => ({ ...f, path: `${folder}/${f.path}` })) : [...files];
@@ -245,15 +319,26 @@ export function createAppStore({
     function setBaseline(path: string, text: string): void {
       originals.set(path, text);
       const file = get().file;
-      const now = file?.path === path ? file.yaml.text : sessions.get(path)?.text;
+      const now = file?.path === path ? currentText() : sessions.get(path)?.text;
       const edited = new Set(get().edited);
       if (now === undefined || now === text) edited.delete(path);
       else edited.add(path);
       set({ edited });
     }
 
+    /** Keep the text and history of the open file, and its edited mark. */
+    function keepSession(path: string, text: string, history: History): void {
+      if (leaving) return; // `path` may be one of the new files
+      sessions.set(path, { text, history });
+      const edited = new Set(get().edited);
+      if (text === originals.get(path)) edited.delete(path);
+      else edited.add(path);
+      if (edited.size !== get().edited.size) set({ edited });
+    }
+
     /** Replace the files other than the open YAML; settles once the references are read. */
     async function replaceAssets(files: readonly InputFile[]): Promise<void> {
+      settle();
       const file = get().file;
       if (!file) return;
       const assets = new Map(files.map((f) => [f.path, f.blob]));
@@ -287,8 +372,12 @@ export function createAppStore({
       runDir: string,
       previous?: OpenFile,
     ): { file: OpenFile; pending: Pending[] } {
+      clearTimeout(sunTimer); // the pivots are turned below
+      const start = performance.now();
       const yaml = loadYaml(text);
       const scene = buildSceneModel(yaml.doc);
+      const outline = buildOutline(yaml.doc);
+      readingMs = performance.now() - start;
       const pending: Pending[] = [];
       /** Entry of each path: kept when already read, looked up otherwise. */
       const resolve = <T>(
@@ -320,7 +409,7 @@ export function createAppStore({
         path,
         name: nameOf(path),
         yaml,
-        outline: buildOutline(yaml.doc),
+        outline,
         scene,
         pivots: orientPivots(scene, get().sun),
         assets,
@@ -363,8 +452,12 @@ export function createAppStore({
     async function show(path: string, assets: AssetFiles, runDir: string): Promise<void> {
       const blob = assets.get(path);
       if (!blob) return;
+      const read = sessions.get(path)?.text ?? (await readScene(path, await readNow(path, blob)));
+      // What was typed meanwhile is the open scene's, not this one's.
+      if (leaving) dropTyped();
+      else settle();
       const session = sessions.get(path);
-      const text = session?.text ?? (await readScene(path, await readNow(path, blob)));
+      const text = session?.text ?? read;
       if (!session) originals.set(path, text);
       const gen = ++generation;
       const { file, pending } = derive(path, text, assets, runDir);
@@ -376,13 +469,56 @@ export function createAppStore({
         history: session?.history ?? EMPTY_HISTORY,
         tree: { ...DEFAULT_TREE_VIEW, grouped: s.tree.grouped },
       }));
+      leaving = false; // not once its STL files are read
       await load(gen, assets, pending);
     }
 
-    /** Replace the open file's text after an edit, undo or redo. */
-    function update({ text, history, applied }: Applied): void {
+    /** Write and read what was typed since `file`, if anything waits. */
+    function settle(): void {
+      if (field) {
+        const { write, timer } = field;
+        clearTimeout(timer);
+        field = null;
+        write();
+        // Nothing written when the value is back to the one of the file.
+        const file = get().file;
+        if (file) keepSession(file.path, file.yaml.text, get().history);
+      }
+      if (typed) update({ text: typed.text, history: get().history, applied: [] });
+    }
+
+    /** Forget what waits. */
+    function dropTyped(): void {
+      if (field) clearTimeout(field.timer);
+      if (typed) clearTimeout(typed.timer);
+      field = typed = null;
+      set({ waiting: false });
+    }
+
+    /** Record what was typed; the scene is read again at the next pause. */
+    function wait({ text, history, applied }: Applied): void {
+      const file = get().file;
+      if (!file) return;
+      if (typed) clearTimeout(typed.timer);
+      typed = {
+        text,
+        applied: [...(typed?.applied ?? []), ...applied],
+        timer: setTimeout(settle, TYPING_PAUSE_MS),
+      };
+      set({ history, waiting: true });
+      keepSession(file.path, text, history);
+    }
+
+    /**
+     * Replace the open file's text after an edit, undo or redo: `applied` starts
+     * from `currentText()`, what was typed and not read yet goes with it.
+     */
+    function update({ text, history, applied: last }: Applied): void {
       const before = get().file;
       if (!before) return;
+      const applied = [...(typed?.applied ?? []), ...last];
+      if (typed) clearTimeout(typed.timer);
+      typed = null;
       const { file, pending } = derive(before.path, text, before.assets, before.runDir, before);
       const selection = get().selection;
       // Nodes opened or closed by hand are followed like the selection.
@@ -395,6 +531,7 @@ export function createAppStore({
         tree: { ...s.tree, overrides },
         file,
         history,
+        waiting: false,
         hostDiagnostics: [],
         editCount: s.editCount + 1,
         // Ids are usage paths: follow the selected node by its source text.
@@ -403,12 +540,21 @@ export function createAppStore({
             ? null
             : mapSelection(before.outline, file.outline, selection, applied),
       }));
-      sessions.set(file.path, { text, history });
-      const edited = new Set(get().edited);
-      if (text === originals.get(file.path)) edited.delete(file.path);
-      else edited.add(file.path);
-      if (edited.size !== get().edited.size) set({ edited });
+      keepSession(file.path, text, history);
       void load(generation, file.assets, pending);
+    }
+
+    /** Read what was typed, and the id that `id`, of the scene shown until then, has now. */
+    function settledId(id: string | null): string | null {
+      if (field) settle(); // a value: no id changes
+      const before = get().file;
+      if (!typed || !before) return id;
+      const { applied } = typed;
+      settle();
+      const after = get().file;
+      return id === null || !after
+        ? null
+        : mapSelection(before.outline, after.outline, id, applied);
     }
 
     /** State change selecting `id`: the tree opens down to it. */
@@ -427,10 +573,17 @@ export function createAppStore({
       setHostDiagnostics: (hostDiagnostics) => set({ hostDiagnostics }),
       theme,
       setTheme: (theme) => set({ theme }),
+      followTyping,
+      setFollowTyping: (followTyping) => {
+        settle();
+        set({ followTyping });
+      },
       sun: null,
-      setSun: (sun) => {
-        const file = get().file;
-        set({ sun, file: file && { ...file, pivots: orientPivots(file.scene, sun) } });
+      setSun: (sun, { typing = false } = {}) => {
+        set({ sun });
+        clearTimeout(sunTimer);
+        if (typing && waits(turningMs)) sunTimer = setTimeout(turnPivots, TYPING_PAUSE_MS);
+        else turnPivots();
       },
       revealTick: 0,
       history: EMPTY_HISTORY,
@@ -439,7 +592,25 @@ export function createAppStore({
       edited: new Set(),
       writable: new Set(),
       canReload: false,
+      waiting: false,
+      currentText,
+      settle,
+      writeTyped: (key, write) => {
+        const file = get().file;
+        if (!waits(readingMs) || !file) {
+          write();
+          return false;
+        }
+        if (field && field.key !== key) settle();
+        if (field) clearTimeout(field.timer);
+        field = { key, write, timer: setTimeout(settle, TYPING_PAUSE_MS) };
+        // Unsaved already, for Save and for who closes the page.
+        if (!leaving && !get().edited.has(file.path))
+          set({ edited: new Set(get().edited).add(file.path) });
+        return true;
+      },
       openFiles: async (files, prefer, read) => {
+        settle();
         const assets = new Map(files.map((f) => [f.path, f.blob]));
         origins = [{ folder: '', files, read }];
         setHandles(files);
@@ -451,9 +622,16 @@ export function createAppStore({
         const path = prefer && assets.has(prefer) ? prefer : candidates[0];
         const runDirPinned = runDir !== undefined && 'host';
         set({ candidates, folders: folders(assets.keys()), runDirPinned });
-        if (path) await show(path, assets, runDir ?? defaultRunDir(path));
+        if (!path) return;
+        leaving = true;
+        try {
+          await show(path, assets, runDir ?? defaultRunDir(path));
+        } finally {
+          leaving = false;
+        }
       },
       switchTo: async (path) => {
+        settle();
         const file = get().file;
         if (!file) return;
         await show(path, file.assets, get().runDirPinned ? file.runDir : defaultRunDir(path));
@@ -469,6 +647,7 @@ export function createAppStore({
         await replaceAssets(origins.flatMap((o) => placed(o.folder, o.files)));
       },
       save: async (overwrite = false) => {
+        settle();
         const file = get().file;
         const handle = file && handles.get(file.path);
         if (!file || !handle) throw new Error('the file was not opened from a folder');
@@ -503,6 +682,7 @@ export function createAppStore({
             if (f.path === opened) throw e; // another scene: read again when it is shown
           }
         }
+        settle();
         const file = get().file;
         if (origins !== given || !file) return 'done'; // other files were opened meanwhile
         origins = read;
@@ -527,6 +707,7 @@ export function createAppStore({
         return conflict ? 'changed' : 'done';
       },
       setRunDir: async (dir) => {
+        settle();
         const file = get().file;
         if (!file) return;
         set({ runDirPinned: 'user' });
@@ -535,17 +716,35 @@ export function createAppStore({
         set({ file: next });
         await load(gen, file.assets, pending);
       },
-      select: (id) => set((s) => selecting(s, id)),
+      select: (id) => {
+        const now = settledId(id);
+        set((s) => selecting(s, now));
+      },
       tree: DEFAULT_TREE_VIEW,
       setTree: (tree) => set({ tree }),
-      reveal: (id) => set((s) => ({ ...selecting(s, id), revealTick: s.revealTick + 1 })),
-      edit: (patches, options) => {
-        const file = get().file;
-        if (!file) return;
-        const r = record(get().history, file.yaml.text, patches, options);
-        if (r.text !== file.yaml.text) update(r);
+      reveal: (id) => {
+        const now = settledId(id);
+        set((s) => ({ ...selecting(s, now), revealTick: s.revealTick + 1 }));
+      },
+      edit: (patches, { typing = false, ...options }) => {
+        const waited = field !== null || (typed !== null && !typing);
+        const before = currentText();
+        if (before === null) return;
+        if (waited) {
+          // The patches start from the scene shown, older than the text: applied to
+          // it, they would write in the wrong place. Not reached from the interface:
+          // forms hide the YAML pane; leaving it, or a field, settles (YamlEditor,
+          // PropertiesPanel); the menus that add an item settle first.
+          settle();
+          return;
+        }
+        const r = record(get().history, before, patches, options);
+        if (r.text === before) return;
+        if (typing && waits(readingMs)) wait(r);
+        else update(r);
       },
       replaceText: (text, options) => {
+        settle();
         const file = get().file;
         if (!file) return;
         const patch = diffPatch(file.yaml.text, text);
@@ -553,17 +752,17 @@ export function createAppStore({
       },
       markSaved: () => {
         const file = get().file;
-        if (!file) return;
-        setBaseline(file.path, file.yaml.text);
+        const text = currentText();
+        if (file && text !== null) setBaseline(file.path, text);
       },
       undo: () => {
-        const file = get().file;
-        const r = file && undoStep(get().history, file.yaml.text);
+        const text = currentText();
+        const r = text === null ? null : undoStep(get().history, text);
         if (r) update(r);
       },
       redo: () => {
-        const file = get().file;
-        const r = file && redoStep(get().history, file.yaml.text);
+        const text = currentText();
+        const r = text === null ? null : redoStep(get().history, text);
         if (r) update(r);
       },
       reportMeshDiagnostics: (objectId, diagnostics) => {

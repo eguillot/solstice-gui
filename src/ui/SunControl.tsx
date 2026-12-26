@@ -29,14 +29,14 @@ export function SunControl() {
     const next = { azimuth: shown('azimuth'), elevation: shown('elevation'), [k]: text };
     setDrafts(next);
     if (next.azimuth.trim() === '' && next.elevation.trim() === '') {
-      setSun(null);
+      setSun(null, { typing: true });
       return;
     }
     const azimuth = parseDecimal(next.azimuth);
     const elevation = parseDecimal(next.elevation);
     if (azimuth === undefined || elevation === undefined) return;
     if (azimuthError(azimuth) || elevationError(elevation)) return;
-    setSun({ azimuth, elevation });
+    setSun({ azimuth, elevation }, { typing: true });
   };
 
   const blank = FIELDS.filter((f) => shown(f.key).trim() === '').length;

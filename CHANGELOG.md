@@ -34,6 +34,13 @@ release (`scripts/release-notes.sh`, skill `release`).
 
 ### Changed
 
+- Large scenes: typing no longer waits for the scene, in the YAML pane, the forms and
+  the sun direction. The tree, the 3D view and the diagnostics follow after a pause of
+  half a second; undo, save and export always have what was typed. Embedded, `onChange`
+  reports that typing once, after the pause, and `getText()` gives it at once.
+  _Follow typing_, in the options of the 3D view, turns the pause off or always on;
+  _Automatic_ waits only when the computer is too slow for the scene
+  (`followTyping` and `onFollowTypingChange` for a host).
 - Large scenes: the scene tree draws only the lines in view. Loading, selecting and
   editing are faster and take less memory. Each line of the tree is on one row, long
   details cut with "…", their text in the tooltip.

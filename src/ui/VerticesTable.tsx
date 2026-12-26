@@ -57,16 +57,21 @@ export function VerticesTable({
   ) as VertexRow[];
 
   const run = (label: string, make: (text: string) => Patch[], mergeKey?: string) => {
-    const current = store.getState().file;
-    if (!current) return;
-    try {
-      const patches = make(current.yaml.text);
-      if (patches.length > 0)
-        store.getState().edit(patches, { label, ...(mergeKey ? { mergeKey } : {}) });
-      setFailure(null);
-    } catch (e) {
-      setFailure(`${e instanceof Error ? e.message : String(e)}: edit it in the YAML tab`);
-    }
+    const apply = () => {
+      const current = store.getState().file;
+      if (!current) return;
+      try {
+        const patches = make(current.yaml.text);
+        if (patches.length > 0)
+          store.getState().edit(patches, { label, ...(mergeKey ? { mergeKey } : {}) });
+        setFailure(null);
+      } catch (e) {
+        setFailure(`${e instanceof Error ? e.message : String(e)}: edit it in the YAML tab`);
+      }
+    };
+    // A cell being typed waits for a pause in a large scene.
+    if (mergeKey) store.getState().writeTyped(mergeKey, apply);
+    else apply();
   };
 
   const editCell = (i: number, c: 0 | 1, value: string) => {

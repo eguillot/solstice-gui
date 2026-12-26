@@ -285,6 +285,26 @@ async function measure(browser, url, file, dir) {
       if (times) parts.set(name, times);
     }
   };
+  /** How long a character takes to show, at the worst, while typing `text`. */
+  const typing = async (name, text) => {
+    await page.evaluate(() => {
+      window.bench.keys = [];
+      window.bench.listening ??=
+        document.addEventListener(
+          'keydown',
+          () => {
+            const start = performance.now();
+            requestAnimationFrame(() =>
+              setTimeout(() => window.bench.keys.push(performance.now() - start)),
+            );
+          },
+          true,
+        ) ?? true;
+    });
+    await page.keyboard.type(text, { delay: 100 });
+    await page.waitForTimeout(3000);
+    out[name] = Math.max(...(await page.evaluate(() => window.bench.keys)));
+  };
   await step(async () => {
     await timed('load (ms)', 3000, () =>
       page.locator('input[type=file]').first().setInputFiles(file),
@@ -321,6 +341,15 @@ async function measure(browser, url, file, dir) {
     const name = page.locator('.sg-panel--right').getByRole('textbox', { name: 'name' }).first();
     const renamed = `${await name.inputValue()}_2`;
     await timed('rename (ms)', 1500, () => name.fill(renamed));
+    await name.press('End');
+    await typing('character in a form (ms)', 'abcdef');
+  });
+  await step(async () => {
+    await page.locator('#sg-sun-azimuth').fill('200');
+    await page.locator('#sg-sun-elevation').fill('4');
+    await page.waitForTimeout(3000);
+    await page.locator('#sg-sun-elevation').press('End');
+    await typing('digit of the sun (ms)', '5.12');
   });
   await step(async () => {
     // A mirror: the first object with a focal length.
@@ -353,7 +382,9 @@ async function measure(browser, url, file, dir) {
     // A comment at the end of the file: the scene stays the same.
     await page.keyboard.press('Control+End');
     await page.waitForTimeout(1500);
-    await timed('type (ms)', 1500, () => page.keyboard.type('#'));
+    await typing('character in YAML (ms)', '# one two three');
+    // From a character to the last image that follows, the pause included.
+    await timed('type, then pause (ms)', 1500, () => page.keyboard.type('#'));
   });
   // Last: the camera glides on after the mouse, for a long time when images are slow.
   await step(async () => {
@@ -417,10 +448,10 @@ if (values.write) {
       const row = { 'YAML, Node (ms)': yaml, 'model, Node (ms)': model };
       const { out, parts } = await measure(browser, server.resolvedUrls.local[0], file, outDir);
       for (const [name, value] of Object.entries({ ...row, ...out })) {
-        console.log(`  ${name.padEnd(24)}${value < 10 ? value.toFixed(1) : Math.round(value)}`);
+        console.log(`  ${name.padEnd(28)}${value < 10 ? value.toFixed(1) : Math.round(value)}`);
         const times = [...(parts.get(name) ?? [])].sort((a, b) => b[1] - a[1]);
         for (const [part, ms] of times)
-          if (ms >= 5) console.log(`    ${part.padEnd(22)}${Math.round(ms)}`);
+          if (ms >= 5) console.log(`    ${part.padEnd(26)}${Math.round(ms)}`);
       }
     }
   } finally {

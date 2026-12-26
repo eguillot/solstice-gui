@@ -348,20 +348,27 @@ function Field({ owner, section, name, spec, locked, policy, onSpectrum }: Field
     write(next);
   };
 
-  /** Patch the YAML with `next` if it is valid; false when nothing could be written. */
-  const write = (next: string[]): boolean => {
+  /**
+   * Patch the YAML with `next` if it is valid; false when nothing could be
+   * written. `written` runs once it is, after a pause in a large scene.
+   */
+  const write = (next: string[], written?: () => void): boolean => {
     if (blank(next)) return false;
     const texts = fill(next);
     if (check(texts).some((e) => e !== undefined)) return false;
-    const { file } = store.getState();
-    if (!file) return false;
-    const patches = setField(file.yaml.text, section.base, path, spec, texts, policy.shared);
-    if (patches.length > 0) {
-      store.getState().edit(patches, {
-        label: policy.shared ? `Set ${name} (all usages)` : `Set ${name}`,
-        mergeKey: `form:${owner}:${path.join('.')}`,
-      });
-    }
+    const mergeKey = `form:${owner}:${path.join('.')}`;
+    store.getState().writeTyped(mergeKey, () => {
+      const { file } = store.getState();
+      if (!file) return;
+      const patches = setField(file.yaml.text, section.base, path, spec, texts, policy.shared);
+      if (patches.length > 0) {
+        store.getState().edit(patches, {
+          label: policy.shared ? `Set ${name} (all usages)` : `Set ${name}`,
+          mergeKey,
+        });
+      }
+      written?.();
+    });
     return true;
   };
 
@@ -374,8 +381,10 @@ function Field({ owner, section, name, spec, locked, policy, onSpectrum }: Field
     if (value === undefined) return;
     const next = shown.slice();
     next[c] = value;
-    // Written: the field shows the file again. Else (another component is missing) a draft.
-    setDrafts(write(next) ? null : next);
+    // A draft until it is written (another component may be missing), then the field
+    // shows the file again.
+    setDrafts(next);
+    write(next, () => setDrafts(null));
   };
 
   // The wheel steps the focused input only: scrolling the panel changes nothing.
