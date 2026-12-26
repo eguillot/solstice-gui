@@ -120,3 +120,44 @@ for (const [kind, text] of [
     await expect(selected).toHaveCount(1);
   });
 }
+
+// The buffers already on the graphics card are changed in part: only the pixels tell.
+test('an edit of one object shows, and its undo', async ({ page }) => {
+  const box = (name: string, size: string, x: number, y: number) =>
+    `- entity: {name: ${name}, primary: 0, transform: {translation: [${x}, ${y}, 2]}, ` +
+    `geometry: [{material: *dark, cuboid: {size: ${size}}}]}\n`;
+  const text =
+    square(180) + // its mirror side up; larger than the others, it sets the framing
+    '- material: &dark {matte: {reflectivity: 0}}\n' +
+    box('first', '[1, 1, 1]', -8, 8) +
+    box('middle', '[0.1, 0.1, 0.1]', 8, -8) +
+    box('last', '[1, 1, 1]', 8, 8);
+  const draws = await countDraws(page);
+  await page.goto('/');
+  await open(page, text);
+  await settled(page, draws);
+  const before = await centre(page);
+
+  const label = (name: string) => page.locator('.sg-tree__label', { hasText: name });
+  await label('middle').click();
+  // On the name: the middle of the line may be the tag of the alias.
+  await label('cuboid')
+    .nth(1)
+    .click({ position: { x: 25, y: 8 } });
+  const field = (name: string) => page.locator('.sg-panel--right').getByRole('textbox', { name });
+  for (const axis of ['x', 'y']) await field(`size ${axis}`).fill('5');
+  await label('middle').click();
+  await settled(page, draws);
+  expect(distance(before, await centre(page))).toBeLessThan(2); // not there yet
+
+  await field('translation x').fill('0');
+  await field('translation y').fill('0');
+  await label('first').click();
+  await settled(page, draws);
+  expect(distance(before, await centre(page))).toBeGreaterThan(20);
+
+  const undo = page.getByRole('button', { name: 'Undo' });
+  while (await undo.isEnabled()) await undo.click();
+  await settled(page, draws);
+  expect(distance(before, await centre(page))).toBeLessThan(2);
+});

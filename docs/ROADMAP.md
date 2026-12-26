@@ -162,8 +162,10 @@ Tick a box in the same PR that delivers it.
   - [x] Faster loading: one cut sheet for the mirrors that differ only by
         their focal length, anchors looked up by name
   - [x] Grouped drawing: opaque objects in a few draw calls (ADR 0009)
-  - [ ] Heliostat states (standby, stow, missing), anchor markers, edits,
-        tree, and a mode for very large fields
+  - [x] Faster edits: a pause in typing, only the changed objects drawn again,
+        only the visible lines of the tree
+  - [ ] Heliostat states (standby, stow, missing), anchor markers, and a mode
+        for very large fields
 
 ## Phones and tablets (cross-cutting)
 The UI must work on a smartphone (reference: iPhone 16 Pro) and a tablet, not

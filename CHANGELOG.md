@@ -41,6 +41,7 @@ release (`scripts/release-notes.sh`, skill `release`).
   _Follow typing_, in the options of the 3D view, turns the pause off or always on;
   _Automatic_ waits only when the computer is too slow for the scene
   (`followTyping` and `onFollowTypingChange` for a host).
+- Large scenes: an edit sends only the objects it changes to the graphics card.
 - Large scenes: the scene tree draws only the lines in view. Loading, selecting and
   editing are faster and take less memory. Each line of the tree is on one row, long
   details cut with "…", their text in the tooltip.
