@@ -7,6 +7,11 @@ release (`scripts/release-notes.sh`, skill `release`).
 
 ## [Unreleased]
 
+### Changed
+
+- Large scenes: the 3D view asks far less of the graphics card, which matters most
+  on a phone. The Odeillo example takes 6 draws per image instead of 20,679.
+
 ## [0.5.0] — 2026-12-26
 
 Large scenes open and are edited much faster, the app has a day and a night

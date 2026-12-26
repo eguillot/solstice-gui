@@ -103,7 +103,9 @@ Meshes come from the pure meshers (`geometry/shapes/*`, `geometry/stl.ts`),
 converted to flat-shaded `BufferGeometry`.
 
 `SceneContent.tsx` then draws the opaque objects together: one three.js
-`BatchedMesh` per pair of front and back materials (`batches.ts`, ADR 0009).
+`BatchedMesh` per pair of front and back materials (`batches.ts`, ADR 0009),
+where each object has its own copy of its mesh, so that all are one draw for
+the GPU. A heavy mesh repeated many times is an `InstancedMesh` instead.
 Its material draws both sides at once and picks the back's look from
 `gl_FrontFacing`, inverted because Solstice's front side is three.js's
 `BackSide` ([format: front side](solstice-format.md#front-side-and-winding-for-the-viewer)).

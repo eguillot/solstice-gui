@@ -66,7 +66,7 @@ function Batches({ items, showBack }: { items: readonly BatchItem[]; showBack: b
     <group
       ref={group}
       onClick={(e: ThreeEvent<MouseEvent>) => {
-        const id = batches.current?.idAt(e.object, e.batchId);
+        const id = batches.current?.idAt(e.object, e.batchId ?? e.instanceId);
         if (id === undefined || endsDrag(e)) return;
         e.stopPropagation();
         select(clickTarget(e.intersections, id));

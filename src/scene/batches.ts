@@ -1,9 +1,12 @@
 import {
   BatchedMesh,
+  BufferAttribute,
   Color,
   DoubleSide,
+  InstancedMesh,
   Matrix4,
   MeshStandardMaterial,
+  type BufferGeometry,
   type Object3D,
 } from 'three';
 import type { Mesh } from '../geometry/mesh';
@@ -36,35 +39,81 @@ export function isSelected(id: string, selection: string | null): boolean {
 /** Vertices of a batch, unless one mesh alone has more: keeps its buffers at a size any GPU takes. */
 export const MAX_BATCH_VERTICES = 5_000_000;
 
+/** Vertices that merging may add, for all the repeats of the same meshes: 28 bytes each. */
+export const MAX_REPEATED_VERTICES = 1_000_000;
+
 /** Vertices of the flat-shaded geometry: three per triangle. */
 const flatVertices = (mesh: Mesh) => mesh.indices.length;
 
+/** Objects drawn in one call: all of the same mesh when `repeated`, else each with its own copy. */
+export interface BatchGroup {
+  repeated: boolean;
+  items: BatchItem[];
+}
+
+/** A number for each mesh, to name its group. */
+const meshNumbers = new WeakMap<Mesh, number>();
+let lastMeshNumber = 0;
+function meshNumber(mesh: Mesh): number {
+  let number = meshNumbers.get(mesh);
+  if (number === undefined) meshNumbers.set(mesh, (number = ++lastMeshNumber));
+  return number;
+}
+
+/** The meshes too costly to copy for each object: the costliest, until the others fit `limit`. */
+function heavyMeshes(items: readonly BatchItem[], limit: number): Set<string> {
+  const added = new Map<string, number>();
+  const seen = new Set<string>();
+  let total = 0;
+  for (const item of items) {
+    const key = groupKey(item);
+    if (seen.has(key)) {
+      added.set(key, (added.get(key) ?? 0) + flatVertices(item.mesh));
+      total += flatVertices(item.mesh);
+    } else seen.add(key);
+  }
+  const heavy = new Set<string>();
+  if (total <= limit) return heavy;
+  for (const [key, vertices] of [...added].sort(([, a], [, b]) => b - a)) {
+    if (total <= limit) break;
+    heavy.add(key);
+    total -= vertices;
+  }
+  return heavy;
+}
+const lookOf = ({ front, back }: BatchItem) => `${front}|${back}`;
+const groupKey = (item: BatchItem) => `${lookOf(item)}|mesh ${meshNumber(item.mesh)}`;
+
 /**
  * The items in the groups drawn together: same front and back materials, and
- * at most `maxVertices` counting each mesh once. Keeps their order.
+ * at most `maxVertices`. A mesh repeated so much that its copies would take too
+ * much memory has a group of its own. Keeps their order.
  */
 export function groupItems(
   items: readonly BatchItem[],
   maxVertices = MAX_BATCH_VERTICES,
-): Map<string, BatchItem[]> {
-  const groups = new Map<string, BatchItem[]>();
-  const open = new Map<string, { part: number; vertices: number; meshes: Set<Mesh> }>();
+  maxRepeated = MAX_REPEATED_VERTICES,
+): Map<string, BatchGroup> {
+  const groups = new Map<string, BatchGroup>();
+  const open = new Map<string, { part: number; vertices: number }>();
+  const heavy = heavyMeshes(items, maxRepeated);
   for (const item of items) {
-    const look = `${item.front}|${item.back}`;
-    let state = open.get(look);
-    const added = state?.meshes.has(item.mesh) ? 0 : flatVertices(item.mesh);
-    if (!state || (added > 0 && state.vertices > 0 && state.vertices + added > maxVertices)) {
-      state = { part: (state?.part ?? -1) + 1, vertices: 0, meshes: new Set() };
-      open.set(look, state);
+    let key = groupKey(item);
+    const repeated = heavy.has(key);
+    if (!repeated) {
+      const look = lookOf(item);
+      const added = flatVertices(item.mesh);
+      let state = open.get(look);
+      if (!state || (state.vertices > 0 && state.vertices + added > maxVertices)) {
+        state = { part: (state?.part ?? -1) + 1, vertices: 0 };
+        open.set(look, state);
+      }
+      state.vertices += added;
+      key = `${look}|${state.part}`;
     }
-    if (!state.meshes.has(item.mesh)) {
-      state.meshes.add(item.mesh);
-      state.vertices += flatVertices(item.mesh);
-    }
-    const key = `${look}|${state.part}`;
     const group = groups.get(key);
-    if (group) group.push(item);
-    else groups.set(key, [item]);
+    if (group) group.items.push(item);
+    else groups.set(key, { repeated, items: [item] });
   }
   return groups;
 }
@@ -75,6 +124,8 @@ export function groupItems(
  * parameters are the front's, and `gl_FrontFacing` picks the back's.
  * spec: solstice-format.md#front-side-and-winding-for-the-viewer
  * The colour of an instance is its selection: white, or black when selected.
+ * In a `MergedBatch` each vertex tells its object (`objectIndex`), where
+ * three.js counts the draws of a call: hence one draw for all of them.
  */
 function twoSidedMaterial(front: MaterialKind, back: MaterialKind) {
   const uniforms = {
@@ -87,6 +138,14 @@ function twoSidedMaterial(front: MaterialKind, back: MaterialKind) {
   const material = new MeshStandardMaterial({ side: DoubleSide });
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <batching_pars_vertex>',
+      `#include <batching_pars_vertex>
+      #ifdef USE_BATCHING
+        attribute float objectIndex;
+        #define getIndirectIndex( draw ) objectIndex
+      #endif`,
+    );
     const after = (chunk: string, code: string) => {
       shader.fragmentShader = shader.fragmentShader.replace(chunk, `${chunk}\n${code}`);
     };
@@ -131,38 +190,88 @@ const IDLE = new Color(1, 1, 1);
 const PICKED = new Color(0, 0, 0);
 const matrix = new Matrix4();
 
-/** Room for a mesh in the buffers of a batch: `vertices` is what it can hold. */
-interface Slot {
-  geometry: number;
-  vertices: number;
+/** Objects of the same front and back materials, drawn in one call. */
+interface Batch {
+  readonly object: MergedMesh | InstancedMesh;
+  readonly paint: (colors: SceneColors, tintBack: boolean) => void;
+  /**
+   * Draws `items` by changing only what is new. False, with nothing changed,
+   * when they do not fit, or fill little of the buffers (another scene): the
+   * batch is then to be built again.
+   */
+  update(items: readonly BatchItem[]): boolean;
+  select(selection: string | null): void;
+  /** The object of an instance of three.js. */
+  idAt(instance: number): string | undefined;
+  dispose(): void;
 }
 
-/** Objects of the same front and back materials, drawn in one call. */
-class Batch {
-  readonly object: BatchedMesh;
-  readonly paint: (colors: SceneColors, tintBack: boolean) => void;
-  /** Object, mesh, place and mark of each instance, whose id is its rank in the file. */
-  private items: readonly BatchItem[] = [];
-  private readonly picked: boolean[] = [];
-  /** Where each mesh is. One no longer drawn stays until its room is needed. */
-  private readonly slots = new Map<Mesh, Slot>();
+const sameWorld = (a: Mat34, b: Mat34) => a === b || a.every((v, k) => v === b[k]);
+
+/** What three.js reads to draw a `BatchedMesh` (r187). Private: see ADR 0009. */
+interface DrawList {
+  _multiDrawStarts: Int32Array;
+  _multiDrawCounts: Int32Array;
+  _multiDrawCount: number;
+}
+
+/**
+ * A `BatchedMesh` that draws ranges of its buffers holding many objects each,
+ * instead of one range per object. Some GPUs, those of phones first, take one
+ * draw for each range.
+ */
+export class MergedMesh extends BatchedMesh {
+  drawRanges(ranges: readonly (readonly [start: number, count: number])[]): void {
+    const list = this as unknown as DrawList;
+    list._multiDrawStarts = Int32Array.from(ranges, ([start]) => start);
+    list._multiDrawCounts = Int32Array.from(ranges, ([, count]) => count);
+    list._multiDrawCount = ranges.length;
+  }
+  /** three.js would list one range per object here. */
+  override onBeforeRender(): void {}
+}
+
+/** Room in the buffers of a `MergedBatch`, for the mesh of one object. */
+interface Slot {
+  geometry: number;
+  start: number;
+  /** What it can hold. */
+  vertices: number;
+}
+/** An object in its slot. */
+interface Placed {
+  slot: Slot;
+  instance: number;
+  item: BatchItem;
+  picked: boolean;
+}
+
+/** Each object has its own copy of its mesh, side by side in the buffers. */
+class MergedBatch implements Batch {
+  readonly object: MergedMesh;
+  readonly paint: Batch['paint'];
+  /** In the order of the file. */
+  private placed: readonly Placed[] = [];
+  /** Slots of objects no longer drawn. */
+  private unused: readonly Slot[] = [];
+  private readonly byInstance = new Map<number, Placed>();
   private freeVertices: number;
   private readonly capacity: number;
 
   constructor(items: readonly BatchItem[]) {
     const [first] = items;
     if (!first) throw new Error('empty batch');
-    const sizes = [...new Set(items.map((i) => i.mesh))].map(flatVertices);
     // Spare room, for objects changed or added later: a few, or the largest one again.
-    const used = sizes.reduce((sum, n) => sum + n, 0);
-    const largest = sizes.reduce((max, n) => Math.max(max, n), 0);
+    let [used, largest] = [0, 0];
+    for (const { mesh } of items) {
+      used += flatVertices(mesh);
+      largest = Math.max(largest, flatVertices(mesh));
+    }
     this.capacity = used + Math.max(largest, Math.ceil(used / 8));
     this.freeVertices = this.capacity;
     const { material, paint } = twoSidedMaterial(first.front, first.back);
     this.paint = paint;
-    this.object = new BatchedMesh(items.length, this.capacity, 0, material);
-    // The file's order, as when each object was drawn alone.
-    this.object.sortObjects = false;
+    this.object = new MergedMesh(items.length, this.capacity, 0, material);
     this.update(items);
     // three.js sends new buffers whole, but keeps the ranges noted so far: the
     // first edit would send everything again.
@@ -170,32 +279,71 @@ class Batch {
       if ('clearUpdateRanges' in attribute) attribute.clearUpdateRanges();
   }
 
-  /**
-   * Draws `items` by changing only the buffers of the meshes that are new and
-   * the matrices of the objects that moved. False, with nothing changed, when
-   * the new meshes do not fit, or fill little of the buffers (another scene):
-   * the batch is then to be built again.
-   */
   update(items: readonly BatchItem[]): boolean {
-    const meshes = new Set(items.map((i) => i.mesh));
     let vertices = 0;
-    for (const mesh of meshes) vertices += flatVertices(mesh);
-    if (vertices * 4 < this.capacity || !this.store(meshes)) return false;
-    this.resize(items.length);
-    let changed = items.length !== this.items.length;
-    items.forEach(({ mesh, world }, i) => {
-      const before = this.items[i];
-      if (mesh !== before?.mesh) {
-        this.object.setGeometryIdAt(i, this.slots.get(mesh)?.geometry ?? 0);
-        changed = true;
-      }
-      if (!before || world.some((v, k) => v !== before.world[k])) {
-        this.object.setMatrixAt(i, matrix.fromArray(toMatrix4Array(world)));
-        changed = true;
-      }
+    for (const { mesh } of items) vertices += flatVertices(mesh);
+    if (vertices * 4 < this.capacity) return false;
+
+    // An object keeps the slot of its rank, or takes one with the same mesh.
+    const next = items.map((item, i) => {
+      const before = this.placed[i];
+      return before?.item.mesh === item.mesh ? before : undefined;
     });
-    this.items = items;
-    if (changed) {
+    const kept = new Set(next);
+    const left = new Map<Mesh, Placed[]>();
+    for (const before of this.placed) {
+      if (kept.has(before)) continue;
+      const same = left.get(before.item.mesh);
+      if (same) same.push(before);
+      else left.set(before.item.mesh, [before]);
+    }
+    items.forEach((item, i) => (next[i] ??= left.get(item.mesh)?.pop()));
+    const gone = [...left.values()].flat();
+
+    // The others: a slot no longer used and large enough, else free room.
+    const unused = [...this.unused, ...gone.map((p) => p.slot)].sort(
+      (a, b) => a.vertices - b.vertices,
+    );
+    const added = items.flatMap((item, i) => (next[i] ? [] : [{ item, i }]));
+    if (unused.length > 0)
+      added.sort((a, b) => flatVertices(b.item.mesh) - flatVertices(a.item.mesh));
+    let free = this.freeVertices;
+    const plan = added.map(({ item, i }) => {
+      const size = flatVertices(item.mesh);
+      const k = unused.findIndex((slot) => slot.vertices >= size);
+      if (k < 0) free -= size;
+      return { item, i, reused: k < 0 ? undefined : unused.splice(k, 1)[0] };
+    });
+    if (free < 0) return false;
+
+    for (const { instance } of gone) {
+      this.object.deleteInstance(instance);
+      this.byInstance.delete(instance);
+    }
+    if (items.length > this.object.maxInstanceCount)
+      this.object.setInstanceCount(Math.ceil(items.length * 1.25));
+    this.unused = unused;
+    const geometries = new Map<Mesh, BufferGeometry>();
+    for (const { item, i, reused } of plan) {
+      const placed = this.write(item, reused, geometries);
+      next[i] = placed;
+      this.byInstance.set(placed.instance, placed);
+    }
+    for (const geometry of geometries.values()) geometry.dispose();
+
+    let moved = plan.length > 0 || gone.length > 0;
+    this.placed = next.flatMap((placed, i) => {
+      const item = items[i];
+      if (!placed || !item) return [];
+      if (!sameWorld(placed.item.world, item.world)) {
+        this.move(placed.instance, item.world);
+        moved = true;
+      }
+      placed.item = item;
+      return [placed];
+    });
+    if (plan.length > 0 || gone.length > 0) this.object.drawRanges(this.ranges());
+    if (moved) {
       // Measured again when needed: three.js keeps the ones of the first positions.
       this.object.boundingBox = null;
       this.object.boundingSphere = null;
@@ -203,60 +351,111 @@ class Batch {
     return true;
   }
 
-  /** Give a slot to each of `meshes`: one no longer used and large enough, else free room. */
-  private store(meshes: ReadonlySet<Mesh>): boolean {
-    const added = [...meshes]
-      .filter((mesh) => !this.slots.has(mesh))
-      .sort((a, b) => flatVertices(b) - flatVertices(a));
-    if (added.length === 0) return true;
-    const unused = [...this.slots]
-      .filter(([mesh]) => !meshes.has(mesh))
-      .sort(([, a], [, b]) => a.vertices - b.vertices);
-    let free = this.freeVertices;
-    const plan = added.map((mesh) => {
-      const size = flatVertices(mesh);
-      const i = unused.findIndex(([, slot]) => slot.vertices >= size);
-      if (i < 0) free -= size;
-      return { mesh, reused: i < 0 ? undefined : unused.splice(i, 1)[0] };
-    });
-    if (free < 0) return false;
-    this.freeVertices = free;
-    for (const { mesh, reused } of plan) {
-      const geometry = toBufferGeometry(mesh);
-      if (reused) {
-        const [old, slot] = reused;
-        this.object.setGeometryAt(slot.geometry, geometry); // copies it
-        this.slots.delete(old);
-        this.slots.set(mesh, slot);
-      } else {
-        const id = this.object.addGeometry(geometry);
-        this.slots.set(mesh, { geometry: id, vertices: flatVertices(mesh) });
-      }
-      geometry.dispose();
-    }
-    return true;
+  private move(instance: number, world: Mat34): void {
+    this.object.setMatrixAt(instance, matrix.fromArray(toMatrix4Array(world)));
   }
 
-  /** As many instances as objects. three.js gives the ids in order, the last ones freed first. */
-  private resize(count: number): void {
-    while (this.picked.length > count) {
-      this.picked.pop();
-      this.object.deleteInstance(this.picked.length);
+  /** Copies the mesh of `item` to a slot, each vertex with the number of its object. */
+  private write(
+    item: BatchItem,
+    reused: Slot | undefined,
+    geometries: Map<Mesh, BufferGeometry>,
+  ): Placed {
+    const { mesh, world } = item;
+    const size = flatVertices(mesh);
+    let geometry = geometries.get(mesh);
+    if (!geometry) {
+      geometry = toBufferGeometry(mesh);
+      geometry.setAttribute('objectIndex', new BufferAttribute(new Float32Array(size), 1));
+      geometries.set(mesh, geometry);
     }
-    if (count > this.object.maxInstanceCount) this.object.setInstanceCount(Math.ceil(count * 1.25));
-    while (this.picked.length < count) {
-      this.object.setColorAt(this.object.addInstance(0), IDLE);
-      this.picked.push(false);
+    // The vertices need the number of the instance, so it comes first; it gets
+    // its geometry below.
+    const instance = this.object.addInstance(0);
+    (geometry.getAttribute('objectIndex').array as Float32Array).fill(instance);
+    let slot = reused;
+    if (slot) {
+      this.object.setGeometryAt(slot.geometry, geometry); // copies it
+    } else {
+      const start = this.capacity - this.freeVertices;
+      slot = { geometry: this.object.addGeometry(geometry), start, vertices: size };
+      this.freeVertices -= size;
     }
+    this.object.setGeometryIdAt(instance, slot.geometry);
+    this.object.setColorAt(instance, IDLE);
+    this.move(instance, world);
+    return { slot, instance, item, picked: false };
+  }
+
+  /** The parts of the buffers to draw: all, but the slots no longer used. */
+  private ranges(): [number, number][] {
+    const slots = this.placed.map((p) => p.slot).sort((a, b) => a.start - b.start);
+    const ranges: [number, number][] = [];
+    for (const { start, vertices } of slots) {
+      const last = ranges.at(-1);
+      // What a smaller mesh leaves of its slot is filled with empty triangles.
+      if (last && last[0] + last[1] === start) last[1] += vertices;
+      else ranges.push([start, vertices]);
+    }
+    return ranges;
   }
 
   select(selection: string | null): void {
-    this.items.forEach(({ id }, i) => {
-      const picked = isSelected(id, selection);
-      if (picked === this.picked[i]) return;
-      this.picked[i] = picked;
-      this.object.setColorAt(i, picked ? PICKED : IDLE);
+    for (const placed of this.placed) {
+      const picked = isSelected(placed.item.id, selection);
+      if (picked === placed.picked) continue;
+      placed.picked = picked;
+      this.object.setColorAt(placed.instance, picked ? PICKED : IDLE);
+    }
+  }
+
+  idAt(instance: number): string | undefined {
+    return this.byInstance.get(instance)?.item.id;
+  }
+
+  dispose(): void {
+    this.object.removeFromParent();
+    this.object.dispose();
+    this.object.material.dispose();
+  }
+}
+
+/** Many objects of the same mesh, stored once. */
+class RepeatedBatch implements Batch {
+  readonly object: InstancedMesh<BufferGeometry, MeshStandardMaterial>;
+  readonly paint: Batch['paint'];
+  private items: readonly BatchItem[] = [];
+  private readonly capacity: number;
+
+  constructor(items: readonly BatchItem[]) {
+    const [first] = items;
+    if (!first) throw new Error('empty batch');
+    this.capacity = Math.ceil(items.length * 1.25);
+    const { material, paint } = twoSidedMaterial(first.front, first.back);
+    this.paint = paint;
+    this.object = new InstancedMesh(toBufferGeometry(first.mesh), material, this.capacity);
+    this.update(items);
+    this.select(null);
+  }
+
+  update(items: readonly BatchItem[]): boolean {
+    if (items.length > this.capacity) return false;
+    items.forEach(({ world }, i) => {
+      this.object.setMatrixAt(i, matrix.fromArray(toMatrix4Array(world)));
     });
+    this.items = items;
+    this.object.count = items.length;
+    this.object.instanceMatrix.needsUpdate = true;
+    this.object.boundingBox = null;
+    this.object.boundingSphere = null;
+    return true;
+  }
+
+  select(selection: string | null): void {
+    this.items.forEach(({ id }, i) =>
+      this.object.setColorAt(i, isSelected(id, selection) ? PICKED : IDLE),
+    );
+    if (this.object.instanceColor) this.object.instanceColor.needsUpdate = true;
   }
 
   idAt(instance: number): string | undefined {
@@ -266,6 +465,7 @@ class Batch {
   dispose(): void {
     this.object.removeFromParent();
     this.object.dispose();
+    this.object.geometry.dispose();
     this.object.material.dispose();
   }
 }
@@ -292,9 +492,9 @@ export class ObjectBatches {
     }
     for (const [key, group] of groups) {
       let batch = this.batches.get(key);
-      if (!batch?.update(group)) {
+      if (!batch?.update(group.items)) {
         batch?.dispose();
-        batch = new Batch(group);
+        batch = group.repeated ? new RepeatedBatch(group.items) : new MergedBatch(group.items);
         batch.paint(this.colors, this.tint);
         this.parent.add(batch.object);
         this.batches.set(key, batch);
@@ -315,7 +515,7 @@ export class ObjectBatches {
     for (const batch of this.batches.values()) batch.paint(colors, tintBack);
   }
 
-  /** The id of a clicked instance: `object` and `batchId` of a three.js intersection. */
+  /** The id of a clicked instance: `object`, and `batchId` or `instanceId`, of a three.js intersection. */
   idAt(object: Object3D, instance: number | undefined): string | undefined {
     if (instance === undefined) return undefined;
     for (const batch of this.batches.values())

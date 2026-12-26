@@ -2,16 +2,16 @@ import { expect, type Page } from '@playwright/test';
 
 interface Counts {
   draws: number;
-  /** Draw calls since the view was last cleared: those of the last image. */
+  /** Draws since the view was last cleared: those of the last image. */
   image: number;
 }
 const counts = (page: Page) =>
   page.evaluate(() => (window as unknown as { counts: Counts }).counts);
 
 /**
- * Counts the WebGL draw calls of the page. A call that draws several objects
- * (WEBGL_multi_draw) counts once; `multiDraw: false` hides that extension, as
- * in a browser without it.
+ * Counts the WebGL draws of the page. A call for several ranges
+ * (WEBGL_multi_draw) counts as many, as on the GPUs that take them one by one;
+ * `multiDraw: false` hides that extension, as in a browser without it.
  */
 export async function countDraws(
   page: Page,
@@ -21,18 +21,19 @@ export async function countDraws(
     const count: Counts = { draws: 0, image: 0 };
     (window as unknown as { counts: Counts }).counts = count;
     type Calls = Record<string, (...args: unknown[]) => unknown>;
-    const before = (target: object, name: string, note: () => void) => {
+    const before = (target: object, name: string, note: (args: unknown[]) => void) => {
       const call = (target as Calls)[name];
       if (!call) throw new Error(`no ${name}`);
       (target as Calls)[name] = function (this: unknown, ...args: unknown[]) {
-        note();
+        note(args);
         return call.apply(this, args);
       };
     };
-    const drawn = () => {
-      count.draws++;
-      count.image++;
+    const add = (draws: number) => {
+      count.draws += draws;
+      count.image += draws;
     };
+    const drawn = () => add(1);
     const gl = WebGL2RenderingContext.prototype;
     before(gl, 'drawArrays', drawn);
     before(gl, 'drawElements', drawn);
@@ -49,8 +50,8 @@ export async function countDraws(
       const extension = multiDraw ? get.call(this, name) : null;
       if (extension && !extensions.has(extension)) {
         extensions.add(extension);
-        before(extension, 'multiDrawArraysWEBGL', drawn);
-        before(extension, 'multiDrawElementsWEBGL', drawn);
+        before(extension, 'multiDrawArraysWEBGL', (args) => add(args[5] as number));
+        before(extension, 'multiDrawElementsWEBGL', (args) => add(args[6] as number));
       }
       return extension;
     };
@@ -58,10 +59,10 @@ export async function countDraws(
   return async () => (await counts(page)).draws;
 }
 
-/** Draw calls of the last image (after `countDraws`). */
+/** Draws of the last image (after `countDraws`). */
 export const drawsPerImage = async (page: Page) => (await counts(page)).image;
 
-/** Waits until the view stops drawing; returns the number of draw calls. */
+/** Waits until the view stops drawing; returns the number of draws. */
 export async function settled(page: Page, draws: () => Promise<number>): Promise<number> {
   let before = -1;
   await expect

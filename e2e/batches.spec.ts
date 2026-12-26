@@ -38,14 +38,23 @@ const open = async (page: Page, text: string) => {
   await page.locator('.sg-tree__label', { hasText: 'sheet' }).waitFor();
 };
 
-test('draws a field of heliostats in a few calls', async ({ page }) => {
-  const draws = await countDraws(page);
-  await page.goto('/');
-  await page.getByRole('combobox', { name: 'Load example' }).selectOption('solar-tower');
-  await settled(page, draws);
-  // One call per object and side was 1 580. Grid, axes, arrow and rays included.
-  expect(await drawsPerImage(page)).toBeLessThan(30);
-});
+for (const [example, multiDraw] of [
+  ['solar-tower', true],
+  ['solar-tower', false],
+  ['odeillo', true],
+] as const) {
+  test(`draws ${example} in a few draws ${multiDraw ? 'with' : 'without'} multi-draw`, async ({
+    page,
+  }) => {
+    const draws = await countDraws(page, { multiDraw });
+    await page.goto('/');
+    await page.getByRole('combobox', { name: 'Load example' }).selectOption(example);
+    await expect(page.locator('.sg-tree__label').first()).toBeVisible({ timeout: 20_000 });
+    await settled(page, draws);
+    // One draw per object was 393 and 20 680. Grid, axes, arrow and rays included.
+    expect(await drawsPerImage(page)).toBeLessThan(30);
+  });
+}
 
 for (const multiDraw of [true, false]) {
   test(`shows the sides and the selection ${multiDraw ? 'with' : 'without'} multi-draw`, async ({
