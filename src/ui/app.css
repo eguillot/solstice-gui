@@ -253,23 +253,41 @@
   color: var(--sg-muted);
 }
 
-.sg-tree,
-.sg-tree ul {
+/*
+ * Only the lines in view are in the page (OutlineTree.tsx): each is put at its
+ * place in a list as high as all of them, so they must have the same height.
+ */
+.sg-tree {
+  --sg-tree-line: 1.25rem;
+  position: relative;
+  height: calc(var(--sg-rows) * var(--sg-tree-line));
   list-style: none;
   margin: 0;
-  padding-left: 0.9rem;
+  padding: 0;
 }
 
-.sg-tree {
-  padding-left: 0;
+.sg-tree > li {
+  position: absolute;
+  top: calc(var(--sg-row) * var(--sg-tree-line));
+  left: 0;
+  right: 0;
+  height: var(--sg-tree-line);
+  line-height: var(--sg-tree-line);
+  padding-left: calc(var(--sg-level) * 0.9rem);
+  white-space: nowrap;
+}
+
+.sg-tree details,
+.sg-tree summary {
+  height: 100%;
 }
 
 .sg-tree summary {
   cursor: pointer;
 }
 
-.sg-tree__leaf {
-  padding-left: 1rem;
+.sg-tree > .sg-tree__leaf {
+  padding-left: calc(var(--sg-level) * 0.9rem + 1rem);
 }
 
 /* Stays at the top of the panel: the next match is one press away. */
@@ -329,6 +347,16 @@
 }
 
 .sg-tree__label {
+  /*
+   * On one line, the marker on its left. Too long, the details are cut with
+   * "…" first, then the tags; the name comes last.
+   */
+  display: inline-flex;
+  align-items: center;
+  max-width: calc(100% - 1.1rem);
+  height: 100%;
+  overflow: hidden;
+  vertical-align: top;
   cursor: pointer;
   /* Scrolled to, a line stops below the search field. */
   scroll-margin-top: 4rem;
@@ -343,12 +371,15 @@
 }
 
 .sg-tree__icon {
-  display: inline-block;
+  flex: none;
   width: 1.2em;
   color: var(--sg-accent);
 }
 
 .sg-tree__detail {
+  flex: 0 1000 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--sg-muted);
   margin-left: 0.5em;
   font-size: 0.85em;
@@ -371,6 +402,19 @@
   font-size: 0.75em;
   background: var(--sg-tag-alias);
   color: var(--sg-info);
+}
+
+/* Not the height of the line, which the controls inherit. */
+.solstice-gui .sg-tree .sg-tag {
+  flex: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.2;
+}
+
+.solstice-gui .sg-tree .sg-tag--alias {
+  flex: 0 1 auto;
+  min-width: 2.5em;
 }
 
 .solstice-gui button.sg-tag:hover {
@@ -696,15 +740,14 @@
     touch-action: manipulation;
   }
 
-  /* In a tree line: as high as its label. */
+  .sg-tree {
+    --sg-tree-line: 2.6rem;
+  }
+
+  /* In a tree line: nearly as high as it. */
   .solstice-gui button.sg-tag {
     min-height: 0;
     padding: 0.5rem;
-  }
-
-  .sg-tree__label {
-    display: inline-block;
-    padding: 0.4rem 0.25rem;
   }
 
   .sg-viewport__overlay label {

@@ -1,7 +1,18 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  memo,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent,
+} from 'react';
+import { flushSync } from 'react-dom';
 import { useAppStore, useAppStoreApi } from '../app/storeContext';
 import { AddEntityMenu, AddSharedMenu } from './AddMenu';
 import type { OutlineKind, OutlineNode } from '../model/outline';
+import { rowsToDraw, treeRows, type TreeRow } from '../model/treeRows';
 import { searchTree } from '../model/treeSearch';
 import {
   groupByKind,
@@ -10,6 +21,7 @@ import {
   setAllOpen,
   setInstancesOpen,
   setOpen,
+  type TreeView,
 } from '../model/treeView';
 
 const ICONS: Record<OutlineKind, string> = {
@@ -49,12 +61,21 @@ function AliasTag({ alias, definition }: { alias: string; definition?: string })
   );
 }
 
-function Item({ node }: { node: OutlineNode }) {
+/** Over a line cut short, the tooltip gives its whole text. */
+function showWhole(e: PointerEvent<HTMLElement>, hint: string) {
+  const el = e.currentTarget;
+  const cut = [el, ...el.children].some((c) => c.scrollWidth > c.clientWidth);
+  const text = [...el.childNodes].slice(1).map((c) => c.textContent); // after the icon
+  el.title = [cut && text.join(' '), hint].filter(Boolean).join('\n');
+}
+
+/** The line `index` of a list; `Rows` says which ones are drawn. */
+const Item = memo(function Item({ row, index }: { row: TreeRow; index: number }) {
+  const { node, level, open } = row;
   const selected = useAppStore((s) => s.selection === node.id);
   // Revealed again while selected, it may have been scrolled away.
   const revealTick = useAppStore((s) => (s.selection === node.id ? s.revealTick : 0));
   const reveal = useAppStore((s) => s.reveal);
-  const open = useAppStore((s) => isOpen(s.tree, node));
   const store = useAppStoreApi();
   const ref = useRef<HTMLSpanElement>(null);
   useEffect(() => {
@@ -70,7 +91,9 @@ function Item({ node }: { node: OutlineNode }) {
         reveal(node.id);
       }}
       onDoubleClick={definition === undefined ? undefined : () => reveal(definition)}
-      title={definition === undefined ? undefined : 'Double-click: go to the definition'}
+      onPointerEnter={(e) =>
+        showWhole(e, definition === undefined ? '' : 'Double-click: go to the definition')
+      }
       data-kind={node.kind}
     >
       <span className="sg-tree__icon" aria-hidden>
@@ -91,29 +114,105 @@ function Item({ node }: { node: OutlineNode }) {
     </span>
   );
 
-  if (node.children.length === 0) return <li className="sg-tree__leaf">{label}</li>;
   return (
-    <li>
-      <details open={open}>
-        <summary
-          onClick={(e) => {
-            // The label selects (default prevented); the rest of the line toggles.
-            if (e.defaultPrevented) return;
-            e.preventDefault();
-            store.getState().setTree(setOpen(store.getState().tree, node.id, !open));
-          }}
-        >
-          {label}
-        </summary>
-        {open && (
-          <ul>
-            {node.children.map((c) => (
-              <Item key={c.id} node={c} />
-            ))}
-          </ul>
-        )}
-      </details>
+    <li
+      className={open === undefined ? 'sg-tree__leaf' : undefined}
+      style={{ '--sg-row': index, '--sg-level': level - 1 } as CSSProperties}
+      data-id={node.id}
+      aria-level={level}
+      aria-posinset={row.rank}
+      aria-setsize={row.siblings}
+    >
+      {open === undefined ? (
+        label
+      ) : (
+        // Its content is the lines below, in the same list.
+        <details open={open}>
+          <summary
+            onClick={(e) => {
+              // The label selects (default prevented); the rest of the line toggles.
+              if (e.defaultPrevented) return;
+              e.preventDefault();
+              store.getState().setTree(setOpen(store.getState().tree, node.id, !open));
+            }}
+          >
+            {label}
+          </summary>
+        </details>
+      )}
     </li>
+  );
+});
+
+/** Lines drawn above and below those in view, and before the panel is measured. */
+const MARGIN = 20;
+const UNMEASURED = { first: 0, end: 60 };
+
+/** The lines of `list` in view in the panel that scrolls, with a margin. */
+function linesInView(list: HTMLElement, panel: HTMLElement, count: number) {
+  const { top, height } = list.getBoundingClientRect();
+  if (height === 0) return UNMEASURED; // hidden
+  const line = height / count;
+  const above = (panel.getBoundingClientRect().top - top) / line;
+  // By steps, not to draw again at each line.
+  const step = (n: number) => Math.floor(n / 10) * 10;
+  return {
+    first: step(above - MARGIN),
+    end: step(above + panel.clientHeight / line + MARGIN) + 10,
+  };
+}
+
+/**
+ * A list of lines, of which only those in view are in the page: a large field
+ * has tens of thousands. All have the same height, set in app.css.
+ */
+function Rows({ nodes, view }: { nodes: readonly OutlineNode[]; view: TreeView }) {
+  const rows = useMemo(() => treeRows(nodes, view), [nodes, view]);
+  const places = useMemo(() => new Map(rows.map((r, i) => [r.node.id, i])), [rows]);
+  const selection = useAppStore((s) => s.selection);
+  const [focused, setFocused] = useState<string | null>(null);
+  const [range, setRange] = useState(UNMEASURED);
+  const ref = useRef<HTMLUListElement>(null);
+
+  const measure = useRef(() => {});
+  useLayoutEffect(() => {
+    measure.current = () => {
+      const panel = ref.current?.closest<HTMLElement>('.sg-panel');
+      if (!ref.current || !panel) return;
+      const next = linesInView(ref.current, panel, rows.length);
+      setRange((r) => (r.first === next.first && r.end === next.end ? r : next));
+    };
+    // Lines opened or closed, here or in a list above.
+    measure.current();
+  });
+  useEffect(() => {
+    const panel = ref.current?.closest('.sg-panel');
+    if (!panel) return;
+    // Before the scrolled panel is painted, or it would show a blank.
+    const onScroll = () => flushSync(() => measure.current());
+    panel.addEventListener('scroll', onScroll, { passive: true });
+    const observer = new ResizeObserver(() => measure.current());
+    observer.observe(panel);
+    return () => {
+      panel.removeEventListener('scroll', onScroll);
+      observer.disconnect();
+    };
+  }, []);
+
+  const keep = [selection, focused].flatMap((id) => places.get(id ?? '') ?? []);
+  return (
+    <ul
+      ref={ref}
+      className="sg-tree"
+      style={{ '--sg-rows': rows.length } as CSSProperties}
+      onFocus={(e) => setFocused(e.target.closest('li')?.dataset.id ?? null)}
+      onBlur={() => setFocused(null)}
+    >
+      {rowsToDraw(rows, range, keep).map((i) => {
+        const row = rows[i];
+        return row && <Item key={row.node.id} row={row} index={i} />;
+      })}
+    </ul>
   );
 }
 
@@ -167,15 +266,13 @@ function FindInTree({ nodes }: { nodes: readonly OutlineNode[] }) {
   );
 }
 
-const items = (nodes: readonly OutlineNode[]) => nodes.map((n) => <Item key={n.id} node={n} />);
-
 /** The scene's items, in the file's order or by kind, with what opens and closes them. */
 export function OutlineTree({ nodes }: { nodes: readonly OutlineNode[] }) {
   const tree = useAppStore((s) => s.tree);
   const setTree = useAppStore((s) => s.setTree);
   const syntaxErrors = useAppStore((s) => (s.file?.yaml.doc.errors.length ?? 0) > 0);
   const locked = syntaxErrors ? 'Fix the YAML syntax errors first' : undefined;
-  const instances = instancesOf(nodes);
+  const instances = useMemo(() => instancesOf(nodes), [nodes]);
   const closed = instances.some((n) => !isOpen(tree, n));
   const groups = useMemo(() => (tree.grouped ? groupByKind(nodes) : null), [tree.grouped, nodes]);
   const shown = useMemo(() => groups?.flatMap((g) => g.nodes) ?? nodes, [groups, nodes]);
@@ -213,11 +310,11 @@ export function OutlineTree({ nodes }: { nodes: readonly OutlineNode[] }) {
         groups.map((g) => (
           <section key={g.title} className="sg-tree-group" aria-label={g.title}>
             <h3>{g.title}</h3>
-            <ul className="sg-tree">{items(g.nodes)}</ul>
+            <Rows nodes={g.nodes} view={tree} />
           </section>
         ))
       ) : (
-        <ul className="sg-tree">{items(nodes)}</ul>
+        <Rows nodes={nodes} view={tree} />
       )}
     </>
   );

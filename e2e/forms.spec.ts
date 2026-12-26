@@ -199,7 +199,7 @@ test("edits the facet's polyclips from the form", async ({ page }) => {
   await page
     .locator('.sg-tree__label', { hasText: /^\W*plane/ })
     .first()
-    .click();
+    .click({ position: { x: 25, y: 8 } }); // the name, not the tag
   await expect(page.getByRole('textbox', { name: 'vertex 1 x' })).toHaveValue('-2');
   await page.getByRole('textbox', { name: 'vertex 1 x' }).fill('-2.5');
   await page.getByRole('button', { name: 'Add SUB' }).click();

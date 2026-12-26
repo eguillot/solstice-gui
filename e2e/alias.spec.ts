@@ -19,7 +19,7 @@ test('copies the heliostat template into H1, then edits H1 alone', async ({ page
   const pivots = labels.filter({ hasText: /^\W*pivot/ });
   await expect(pivots).toHaveCount(2); // H1's and H2's usages
   await expect(template.locator('.sg-tag')).toHaveText('×2');
-  await pivots.first().click();
+  await pivots.first().click({ position: { x: 25, y: 8 } }); // the name, not the tag
 
   // Shared: read-only until a choice is made.
   const z = page.getByRole('textbox', { name: 'translation z' });
@@ -62,7 +62,7 @@ test('copies the heliostat template into H1, then edits H1 alone', async ({ page
 
   // The facet inside the copy is still shared: edit it for all usages.
   const facets = tree.locator('.sg-tree__label').filter({ hasText: /^\W*plane\s*\*mirror/ });
-  await facets.nth(1).click();
+  await facets.nth(1).click({ position: { x: 25, y: 8 } }); // the name, not the tag
   await page.getByRole('button', { name: 'Edit all usages' }).click();
   await expect(page.getByRole('group', { name: 'Shared node' })).toContainText('&facet');
   expect(errors).toEqual([]);

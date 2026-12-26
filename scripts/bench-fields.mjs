@@ -292,17 +292,31 @@ async function measure(browser, url, file, dir) {
     // Not by its role: Playwright would look at every element of the page.
     if (values.collapse)
       await page.locator('.sg-tree-tools button', { hasText: 'Collapse all' }).click();
-    out['rows of the tree'] = await page.locator('.sg-tree__label').count();
+    out['rows of the tree'] = await page
+      .locator('.sg-tree')
+      .evaluate((list) => Number(list.style.getPropertyValue('--sg-rows')));
+    out['rows drawn'] = await page.locator('.sg-tree__label').count();
     out['page elements'] = await page.evaluate(() => document.querySelectorAll('*').length);
   });
   await step(async () => {
     // A heliostat, going by the names: renaming the tower would break the target of
     // every pivot that aims at one of its anchors.
-    const top = '.sg-tree > li'; // entities of the file, not those of templates
-    const entity = '.sg-tree__label[data-kind="entity"]';
-    const entities = page.locator(`${top} > ${entity}, ${top} > details > summary > ${entity}`);
+    const entities = page // of the file, not those of templates
+      .locator('.sg-tree > li[aria-level="1"]')
+      .locator('.sg-tree__label[data-kind="entity"]');
     const others = entities.filter({ hasNotText: /tower|receiver|target/i });
+    // Only the rows in view are in the page: scroll down to one.
+    const panel = page.locator('.sg-panel--left');
+    const scroll = () =>
+      panel.evaluate((e) => {
+        const before = e.scrollTop;
+        e.scrollTop += e.clientHeight;
+        return new Promise((r) => setTimeout(() => r(e.scrollTop > before), 50));
+      });
+    while ((await others.count()) === 0 && (await scroll()));
     const row = ((await others.count()) > 0 ? others : entities).first();
+    await row.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(500);
     await timed('select (ms)', 1000, () => row.click());
     const name = page.locator('.sg-panel--right').getByRole('textbox', { name: 'name' }).first();
     const renamed = `${await name.inputValue()}_2`;
@@ -310,18 +324,22 @@ async function measure(browser, url, file, dir) {
   });
   await step(async () => {
     // A mirror: the first object with a focal length.
-    const objects = page.locator('.sg-tree__label[data-kind="object"]');
-    const mirror = objects.filter({ hasText: /parabol/ }).first();
-    if ((await mirror.count()) === 0) {
-      // Under a closed row: open the shared geometries, one after the other.
-      const closed = page.locator('.sg-tree details:not([open]) > summary', {
-        has: page.locator('[data-kind="geometry"]'),
-      });
-      for (let n = 0; n < 5 && (await mirror.count()) === 0; n++)
-        await closed.first().click({ position: { x: 4, y: 6 } });
-    }
-    await mirror.click();
+    // The search starts from the row selected: the first one, as definitions come first.
+    await page.locator('.sg-panel--left').evaluate((e) => (e.scrollTop = 0));
+    await page
+      .locator('.sg-tree > li[aria-posinset="1"][aria-level="1"] .sg-tree__label')
+      .click({ position: { x: 5, y: 8 } });
+    const find = page.locator('.sg-tree-find input');
+    await find.fill('parabol');
+    if ((await page.locator('.sg-tree-find__count').textContent()) === 'Not found')
+      throw new Error('no mirror with a focal length');
+    // Reached through an alias, a mirror is read-only: go on to where it is defined.
     const focal = page.locator('.sg-panel--right').getByRole('textbox', { name: 'focal' }).first();
+    for (let n = 0; n < 50; n++) {
+      await find.press('Enter');
+      await page.waitForTimeout(100);
+      if ((await focal.count()) > 0 && (await focal.isEditable())) break;
+    }
     const longer = String(Number(await focal.inputValue()) + 1);
     await page.waitForTimeout(1000);
     await timed('shape (ms)', 1500, async () => {

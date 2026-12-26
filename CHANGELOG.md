@@ -34,6 +34,9 @@ release (`scripts/release-notes.sh`, skill `release`).
 
 ### Changed
 
+- Large scenes: the scene tree draws only the lines in view. Loading, selecting and
+  editing are faster and take less memory. Each line of the tree is on one row, long
+  details cut with "…", their text in the tooltip.
 - Heliostat fields load faster (#92): mirrors that differ only by their focal
   length are cut once, and an anchor aimed at by a whole field is found at once.
 - The 3D view of a large field moves smoothly (#92): opaque objects are drawn
