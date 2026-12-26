@@ -68,17 +68,22 @@ export function SpectrumEditor({ owner, section, name, spec, state, locked, poli
     make: (text: string) => ReturnType<typeof writeSpectrum>,
     mergeKey?: string,
   ) => {
-    const current = store.getState().file;
-    if (!current) return;
-    try {
-      const patches = make(current.yaml.text);
-      if (patches.length > 0) {
-        store.getState().edit(patches, { label, ...(mergeKey ? { mergeKey } : {}) });
+    const apply = () => {
+      const current = store.getState().file;
+      if (!current) return;
+      try {
+        const patches = make(current.yaml.text);
+        if (patches.length > 0) {
+          store.getState().edit(patches, { label, ...(mergeKey ? { mergeKey } : {}) });
+        }
+        setFailure(null);
+      } catch (e) {
+        setFailure(`${e instanceof Error ? e.message : String(e)}: edit it in the YAML tab`);
       }
-      setFailure(null);
-    } catch (e) {
-      setFailure(`${e instanceof Error ? e.message : String(e)}: edit it in the YAML tab`);
-    }
+    };
+    // A cell being typed waits for a pause in a large scene.
+    if (mergeKey) store.getState().writeTyped(mergeKey, apply);
+    else apply();
   };
 
   const write = (next: readonly SpectrumRow[], label: string) =>

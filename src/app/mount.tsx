@@ -242,13 +242,14 @@ export function mount(element: HTMLElement, options: MountOptions = {}): EditorH
       assets = inputFiles(next);
       await store.getState().setAssets(assets);
     },
-    getText: () => store.getState().file?.yaml.text ?? null,
+    getText: () => store.getState().currentText(),
     select: (id) => {
       if (!mounted) return;
       if (id === null) store.getState().select(null);
       else store.getState().reveal(id);
     },
     selectAt: (line, column) => {
+      if (mounted) store.getState().settle();
       const { file, reveal } = store.getState();
       if (!mounted || !file) return null;
       const offset = offsetAt(file.yaml.text, line, column);
@@ -258,6 +259,7 @@ export function mount(element: HTMLElement, options: MountOptions = {}): EditorH
       return node.id;
     },
     setDiagnostics: (list) => {
+      if (mounted) store.getState().settle();
       const { file, setHostDiagnostics } = store.getState();
       if (!mounted || !file) return;
       setHostDiagnostics(list.map((d) => hostDiagnostic(file.yaml.text, d)));
@@ -276,6 +278,7 @@ export function mount(element: HTMLElement, options: MountOptions = {}): EditorH
     },
     unmount: () => {
       if (!mounted) return;
+      store.getState().settle(); // the last change is reported
       mounted = false;
       unsubscribe();
       root.unmount();

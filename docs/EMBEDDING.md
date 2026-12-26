@@ -75,9 +75,11 @@ the library does not hold the standalone app's demo scenes. ✅
 `patches` holds one patch, `{ start, end, insert }` over the smallest span
 that differs from the previous text (UTF-16 offsets). Options are read once,
 at `mount`. `onChange` follows the store's `editCount`, bumped by edits,
-undo and redo only, so an edit made while STL files are still loading is
-reported too. After `unmount()` the handle does nothing, but `ready` and a
-pending `setYaml` or `setAssets` still settle. The standalone app is
+undo and redo only. In a scene slow to read (more than 50 ms), what is typed
+in the YAML pane or in a field is reported once, after a pause of 0.5 s or when
+it is left, and at `unmount()`; `getText()` always gives the text as typed. An
+edit made while STL files are still loading is reported too. After `unmount()`
+the handle does nothing, but `ready` and a pending `setYaml` or `setAssets` still settle. The standalone app is
 `mount(document.getElementById('root'), { toolbar: ALL_BUTTONS, examples: EXAMPLES })`
 plus `theme` and `onThemeChange` to remember the theme (`src/main.tsx`).
 
@@ -87,7 +89,8 @@ line, `solstice -D azimuth,elevation` (degrees; spec: _Sun_). The editor
 orients the pivots for it (spec: _Pivots_, "Solving") and draws it as an
 arrow; until it is set, pivots are drawn at rest. A host that runs Solstice
 (solstice-web) passes the direction it will run with as `sun`, sets it with
-`setSun` when its own field changes, and follows the editor's sun control
+`setSun` when its own field changes (it turns the pivots at once: for a large
+field, wait for a pause in typing), and follows the editor's sun control
 with `onSunChange`, which also reports `setSun` calls. Angles are checked as
 `solstice_args.c` checks `-D`: azimuth in [0, 360[, elevation in [0, 90];
 `sun` and `setSun` throw a `RangeError` otherwise. The direction is kept

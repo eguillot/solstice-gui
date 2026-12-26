@@ -27,6 +27,7 @@ function AddMenu({ title, options, group, locked, add }: MenuProps) {
   const store = useAppStoreApi();
   const [error, setError] = useState<string | null>(null);
   const choose = (value: string, label: string) => {
+    store.getState().settle(); // just typed in the YAML pane
     const current = store.getState().file?.yaml;
     if (!current) return;
     try {

@@ -1,7 +1,7 @@
 import { useRef, useState, type ChangeEvent } from 'react';
 import type { InputFile } from '../app/store';
 import { useEditorOptions } from '../app/options';
-import { useAppStore } from '../app/storeContext';
+import { useAppStore, useAppStoreApi } from '../app/storeContext';
 import { isThemeChoice } from '../app/theme';
 import { downloadText } from '../io/files';
 import { canPickFolder, pickFolder } from '../io/project';
@@ -48,6 +48,7 @@ export function Toolbar({ focus, onFocus, compact, project }: ToolbarProps) {
   const filesRef = useRef<HTMLInputElement>(null);
   const folderRef = useRef<HTMLInputElement>(null);
   const file = useAppStore((s) => s.file);
+  const store = useAppStoreApi();
   const candidates = useAppStore((s) => s.candidates);
   const openFiles = useAppStore((s) => s.openFiles);
   const switchTo = useAppStore((s) => s.switchTo);
@@ -211,6 +212,8 @@ export function Toolbar({ focus, onFocus, compact, project }: ToolbarProps) {
           type="button"
           disabled={!file}
           onClick={() => {
+            store.getState().settle();
+            const { file } = store.getState();
             if (!file) return;
             downloadText(file.name, exportYaml(file.yaml));
             // An export is the save of a browser app: the text becomes the baseline.

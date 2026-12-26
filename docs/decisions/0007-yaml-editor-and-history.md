@@ -76,6 +76,17 @@ dedupes the packages.
     field derives in about 100 ms, a typical scene in a few ms. This is fast
     enough to run on every keystroke for usual scenes; large fields may need
     a debounce in the pane, to be measured with the pane.
+  - **Typing in a scene slow to read** (more than 50 ms the last time) waits
+    for a pause of 0.5 s (#92; on Odeillo, 1.6 MB, a character took over a
+    second to show). The text typed is in the history, in `currentText()` and
+    in the unsaved mark at once; `file` (text, Document, model, outline) stays
+    the scene before the typing, consistent with itself. Whatever needs the
+    text reads it first (`settle`): save, export, another scene, a selection,
+    leaving the pane. Undo and redo apply to the text as typed. `onChange`
+    reports the typing once, when it is read.
+    A value typed in a form waits the same way (`writeTyped`), kept by its field
+    until it is written, as its patches start from `file`; so do the pivots
+    while the sun direction is typed or slid. A host's `setSun` turns them at once.
 - Text and history are kept **per file** while the files stay open, so
   switching scenes and back restores both. Opening files starts afresh.
 
