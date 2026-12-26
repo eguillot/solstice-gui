@@ -50,6 +50,9 @@ export function SunControl() {
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDrafts(null);
       }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') setSun(sun); // turns the pivots now, not at the pause
+      }}
     >
       <legend>Sun direction</legend>
       {FIELDS.map(({ key, max }) => (

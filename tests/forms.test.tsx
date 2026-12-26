@@ -148,6 +148,24 @@ function panel(store: AppStore) {
 }
 
 describe('properties form', () => {
+  // ADR 0007: a value typed waits for a pause; Enter applies it at once.
+  it('applies the value typed on Enter, without waiting for a pause', async () => {
+    const store = await open(SCENE);
+    act(() => {
+      store.getState().setFollowTyping('pause');
+      store.getState().select('2/entity/geometry/0');
+    });
+    panel(store);
+    const before = store.getState().file?.yaml.text;
+    const height = screen.getByLabelText('height');
+    fireEvent.change(height, { target: { value: '7.5' } });
+    expect(store.getState().file?.yaml.text).toBe(before);
+    fireEvent.keyDown(height, { key: 'Enter' });
+    expect(store.getState().file?.yaml.text).toContain('height: 7.5');
+    expect((height as HTMLInputElement).value).toBe('7.5');
+    expect(store.getState().history.undo).toHaveLength(1);
+  });
+
   it('patches the YAML as the user types, one undo step per field', async () => {
     const store = await open(SCENE);
     act(() => store.getState().select('2/entity/geometry/0'));

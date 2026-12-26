@@ -82,7 +82,7 @@ dedupes the packages.
     in the unsaved mark at once; `file` (text, Document, model, outline) stays
     the scene before the typing, consistent with itself. Whatever needs the
     text reads it first (`settle`): save, export, another scene, a selection,
-    leaving the pane. Undo and redo apply to the text as typed. `onChange`
+    leaving the pane, Enter in a field. Undo and redo apply to the text as typed. `onChange`
     reports the typing once, when it is read.
     A value typed in a form waits the same way (`writeTyped`), kept by its field
     until it is written, as its patches start from `file`; so do the pivots
