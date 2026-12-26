@@ -279,7 +279,7 @@ const HEADER = `# ==============================================================
 #   docs/OPEN_QUESTIONS.md).
 # - Mini-Pégase: size and height (about 81 m) are those of the note. Its place in
 #   the front is read on the section drawn there, within 20 cm. It is assumed to
-#   lean by 30 degrees, as the front around it.
+#   be in the middle of the width, and to lean by 30 degrees as the front does.
 # - No pedestals, no terraces, no other buildings, and none of the 94
 #   heliostats that PROMES-CNRS does not use.
 # =============================================================================
