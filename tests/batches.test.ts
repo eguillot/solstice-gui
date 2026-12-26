@@ -5,6 +5,7 @@ import {
   Matrix4,
   Raycaster,
   Vector3,
+  type BufferAttribute,
   type MeshStandardMaterial,
 } from 'three';
 import { describe, expect, it, vi } from 'vitest';
@@ -145,7 +146,11 @@ describe('ObjectBatches', () => {
     const changed = start.map((it, i) => (i === 5 ? { ...it, mesh: cube(9) } : it));
     const place = vi.spyOn(batch!, 'setMatrixAt');
     const shape = vi.spyOn(batch!, 'setGeometryAt');
+    const ranges = () =>
+      Object.values(batch!.geometry.attributes).map((a) => (a as BufferAttribute).updateRanges);
+    expect(ranges()).toEqual([[], []]); // new buffers are sent whole
     same(changed);
+    expect(ranges().map((r) => r.map(({ count }) => count))).toEqual([[108], [108]]); // one cube
     expect(place).not.toHaveBeenCalled();
     expect(shape).toHaveBeenCalledTimes(1);
     same(start); // undone

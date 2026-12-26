@@ -164,6 +164,10 @@ class Batch {
     // The file's order, as when each object was drawn alone.
     this.object.sortObjects = false;
     this.update(items);
+    // three.js sends new buffers whole, but keeps the ranges noted so far: the
+    // first edit would send everything again.
+    for (const attribute of Object.values(this.object.geometry.attributes))
+      if ('clearUpdateRanges' in attribute) attribute.clearUpdateRanges();
   }
 
   /**
