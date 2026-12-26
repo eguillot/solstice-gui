@@ -81,7 +81,9 @@ undo and redo only. `followTyping` says when the scene follows what is typed:
 `always`, after a `pause`, or `auto`, after a pause only in a scene this
 computer is slow to read (more than 50 ms). Then, what is typed
 in the YAML pane or in a field is reported once, after a pause of 0.5 s or when
-it is left, and at `unmount()`; `getText()` always gives the text as typed. An
+it is left, and at `unmount()`; `getText()` always gives the text as typed. A
+click on a host's button reports it first, but a keyboard shortcut does not:
+call `getText()` before you run or save. An
 edit made while STL files are still loading is reported too. After `unmount()`
 the handle does nothing, but `ready` and a pending `setYaml` or `setAssets` still settle. The standalone app is
 `mount(document.getElementById('root'), { toolbar: ALL_BUTTONS, examples: EXAMPLES })`

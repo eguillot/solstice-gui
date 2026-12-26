@@ -151,6 +151,61 @@ describe('a value typed in a field of a scene slow to read', () => {
 
 const PIVOT = '- sun: {dni: 1}\n- entity: {name: h, zx_pivot: {target: {direction: [0, 0, 1]}}}\n';
 
+describe('typing while another scene is being read', () => {
+  /** A scene whose reading ends when `done` is called. */
+  function slowFile(path: string, text: string) {
+    const blob = new Blob([text]);
+    let done = () => {};
+    const ready = new Promise<void>((resolve) => (done = resolve));
+    const bytes = blob.arrayBuffer.bind(blob);
+    const read = blob.text.bind(blob);
+    blob.arrayBuffer = () => ready.then(bytes);
+    blob.text = () => ready.then(read);
+    return { file: { path, blob }, done };
+  }
+  const B = '- sun: {dni: 1}\n';
+  const inField = () =>
+    s().writeTyped('r', () => s().edit([{ start: 0, end: 0, insert: '#' }], { label: 'Set' }));
+
+  for (const follow of ['pause', 'always'] as const) {
+    for (const [where, typeOne] of [
+      ['the pane', () => type(0, '#')],
+      ['a field', inField],
+    ] as const) {
+      it(`keeps it in its own scene (${where}, ${follow})`, async () => {
+        vi.useRealTimers();
+        const b = slowFile('b.yaml', B);
+        await s().openFiles([{ path: PATH, blob: new Blob([TEXT]) }, b.file], PATH);
+        s().setFollowTyping(follow);
+        const switching = s().switchTo('b.yaml');
+        typeOne();
+        b.done();
+        await switching;
+        expect(shown()).toBe(B);
+        expect(s().currentText()).toBe(B);
+        expect([...s().edited]).toEqual([PATH]);
+        await s().switchTo(PATH);
+        expect(shown()).toBe('#' + TEXT);
+      });
+
+      it(`drops it with the scene when files are opened (${where}, ${follow})`, async () => {
+        vi.useRealTimers();
+        s().setFollowTyping(follow);
+        const next = slowFile(PATH, B); // the same name, in another folder
+        const opening = s().openFiles([next.file]);
+        typeOne();
+        next.done();
+        await opening;
+        expect(s().currentText()).toBe(B);
+        expect(s().waiting).toBe(false);
+        expect(s().edited.size).toBe(0);
+        type(0, '#');
+        expect([...s().edited]).toEqual([PATH]);
+      });
+    }
+  }
+});
+
 describe('the choice to wait or not', () => {
   it('follows at once in a slow scene, reading what waited', () => {
     typeLine();

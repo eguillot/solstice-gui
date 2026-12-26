@@ -265,6 +265,8 @@ export function createAppStore({
     /** The value typed in a field, not written yet. */
     let field: { key: string; write: () => void; timer: ReturnType<typeof setTimeout> } | null =
       null;
+    /** Other files are being opened: the open scene goes with its edits, whatever is typed in it. */
+    let leaving = false;
     /** Set while the pivots wait to be turned to `sun`. */
     let sunTimer: ReturnType<typeof setTimeout> | undefined;
     /** Time the open scene last took to read. */
@@ -326,6 +328,7 @@ export function createAppStore({
 
     /** Keep the text and history of the open file, and its edited mark. */
     function keepSession(path: string, text: string, history: History): void {
+      if (leaving) return; // `path` may be one of the new files
       sessions.set(path, { text, history });
       const edited = new Set(get().edited);
       if (text === originals.get(path)) edited.delete(path);
@@ -449,8 +452,12 @@ export function createAppStore({
     async function show(path: string, assets: AssetFiles, runDir: string): Promise<void> {
       const blob = assets.get(path);
       if (!blob) return;
+      const read = sessions.get(path)?.text ?? (await readScene(path, await readNow(path, blob)));
+      // What was typed meanwhile is the open scene's, not this one's.
+      if (leaving) dropTyped();
+      else settle();
       const session = sessions.get(path);
-      const text = session?.text ?? (await readScene(path, await readNow(path, blob)));
+      const text = session?.text ?? read;
       if (!session) originals.set(path, text);
       const gen = ++generation;
       const { file, pending } = derive(path, text, assets, runDir);
@@ -462,6 +469,7 @@ export function createAppStore({
         history: session?.history ?? EMPTY_HISTORY,
         tree: { ...DEFAULT_TREE_VIEW, grouped: s.tree.grouped },
       }));
+      leaving = false; // not once its STL files are read
       await load(gen, assets, pending);
     }
 
@@ -477,6 +485,14 @@ export function createAppStore({
         if (file) keepSession(file.path, file.yaml.text, get().history);
       }
       if (typed) update({ text: typed.text, history: get().history, applied: [] });
+    }
+
+    /** Forget what waits. */
+    function dropTyped(): void {
+      if (field) clearTimeout(field.timer);
+      if (typed) clearTimeout(typed.timer);
+      field = typed = null;
+      set({ waiting: false });
     }
 
     /** Record what was typed; the scene is read again at the next pause. */
@@ -589,7 +605,8 @@ export function createAppStore({
         if (field) clearTimeout(field.timer);
         field = { key, write, timer: setTimeout(settle, TYPING_PAUSE_MS) };
         // Unsaved already, for Save and for who closes the page.
-        if (!get().edited.has(file.path)) set({ edited: new Set(get().edited).add(file.path) });
+        if (!leaving && !get().edited.has(file.path))
+          set({ edited: new Set(get().edited).add(file.path) });
         return true;
       },
       openFiles: async (files, prefer, read) => {
@@ -605,7 +622,13 @@ export function createAppStore({
         const path = prefer && assets.has(prefer) ? prefer : candidates[0];
         const runDirPinned = runDir !== undefined && 'host';
         set({ candidates, folders: folders(assets.keys()), runDirPinned });
-        if (path) await show(path, assets, runDir ?? defaultRunDir(path));
+        if (!path) return;
+        leaving = true;
+        try {
+          await show(path, assets, runDir ?? defaultRunDir(path));
+        } finally {
+          leaving = false;
+        }
       },
       switchTo: async (path) => {
         settle();

@@ -227,3 +227,38 @@ test('two editors in a foreign host page, from the library build', async ({ page
   expect(errors).toEqual([]);
   expect(failed).toEqual([]);
 });
+
+test('a button of the host finds the text just typed', async ({ page }) => {
+  await serveHost(page, []);
+  await page.goto(BASE);
+  await page.waitForFunction(() => (window as unknown as HostWindow).solsticeGui !== undefined);
+  await page.evaluate(async (yaml) => {
+    const w = window as unknown as HostWindow & { ran: string };
+    let text = yaml;
+    const run = document.createElement('button');
+    run.textContent = 'Run';
+    run.addEventListener('click', () => (w.ran = text));
+    document.body.prepend(run);
+    const editor = w.solsticeGui?.mount(document.getElementById('a') as HTMLElement, {
+      yaml: { path: 'a.yaml', text: yaml },
+      followTyping: 'pause',
+      onChange: (change: { text: string }) => (text = change.text),
+    });
+    await editor?.ready;
+  }, '- sun: {dni: 1}\n');
+  await page
+    .getByRole('button', { name: 'YAML' })
+    .or(page.getByRole('tab', { name: 'YAML' }))
+    .click();
+  const content = page.locator('.cm-content');
+  await content.click();
+  await page.keyboard.press('Control+Home');
+  await page.keyboard.type('# typed');
+  // At once, before the pause ends.
+  await page.evaluate(() =>
+    [...document.querySelectorAll('button')].find((b) => b.textContent === 'Run')?.click(),
+  );
+  expect(await page.evaluate(() => (window as unknown as { ran: string }).ran)).toBe(
+    '# typed- sun: {dni: 1}\n',
+  );
+});

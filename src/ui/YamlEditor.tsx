@@ -275,6 +275,11 @@ export function YamlEditor() {
     const onPress = () => (pressed = true);
     const onRelease = () => (pressed = false);
     const onClick = (e: MouseEvent) => settleOutside(e.target);
+    // Outside the editor nothing moves: a host's button finds the text up to date.
+    const onHostClick = (e: MouseEvent) => {
+      const editor = parent.closest('.solstice-gui');
+      if (!(e.target instanceof Node && editor?.contains(e.target))) store.getState().settle();
+    };
     const onFocusOut = (e: FocusEvent) => {
       if (!pressed) settleOutside(e.relatedTarget);
     };
@@ -282,12 +287,14 @@ export function YamlEditor() {
     page.addEventListener('pointerdown', onPress, true);
     page.addEventListener('pointerup', onRelease, true);
     page.addEventListener('pointercancel', onRelease, true);
+    page.addEventListener('click', onHostClick, true);
     page.addEventListener('click', onClick); // after the handlers of what is clicked
     return () => {
       parent.removeEventListener('focusout', onFocusOut);
       page.removeEventListener('pointerdown', onPress, true);
       page.removeEventListener('pointerup', onRelease, true);
       page.removeEventListener('pointercancel', onRelease, true);
+      page.removeEventListener('click', onHostClick, true);
       page.removeEventListener('click', onClick);
       unsubscribe();
       destroyed = true;
