@@ -21,7 +21,7 @@ test('opens instances, goes to definitions and groups by kind', async ({ page })
 
   // The marker of a line toggles it; its label selects, twice goes to the definition.
   const instance = labels.filter({ hasText: /^\W*pivot/ }).first();
-  await instance.dblclick();
+  await instance.dblclick({ position: { x: 25, y: 8 } }); // the name, not the tag
   await expect(selected).toContainText('heliostat');
   await expect(page.locator('.sg-props')).toContainText('5/template');
   await page

@@ -62,7 +62,7 @@ test('copies the heliostat template into H1, then edits H1 alone', async ({ page
 
   // The facet inside the copy is still shared: edit it for all usages.
   const facets = tree.locator('.sg-tree__label').filter({ hasText: /^\W*plane\s*\*mirror/ });
-  await facets.nth(1).click();
+  await facets.nth(1).click({ position: { x: 25, y: 8 } }); // the name, not the tag
   await page.getByRole('button', { name: 'Edit all usages' }).click();
   await expect(page.getByRole('group', { name: 'Shared node' })).toContainText('&facet');
   expect(errors).toEqual([]);
