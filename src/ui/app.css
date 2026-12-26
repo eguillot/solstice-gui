@@ -272,6 +272,40 @@
   padding-left: 1rem;
 }
 
+/* Stays at the top of the panel: the next match is one press away. */
+.sg-tree-find {
+  position: sticky;
+  top: -0.5rem; /* over the padding of the panel */
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  /* Wider on the left than the lines, whose markers stick out. */
+  margin: 0 0 0.2rem -0.3rem;
+  padding: 0.3rem 0 0.3rem 0.3rem;
+  background: var(--sg-panel);
+}
+
+.solstice-gui .sg-tree-find input {
+  flex: 1;
+  min-width: 4rem;
+  background: var(--sg-control);
+  color: var(--sg-text);
+  border: 1px solid var(--sg-border);
+  border-radius: 4px;
+  padding: 0.2rem 0.4rem;
+}
+
+.solstice-gui .sg-tree-find button {
+  padding: 0.2rem 0.5rem;
+}
+
+.sg-tree-find__count {
+  color: var(--sg-muted);
+  font-size: 0.85em;
+  white-space: nowrap;
+}
+
 .sg-tree-tools {
   display: flex;
   flex-wrap: wrap;
@@ -296,6 +330,8 @@
 
 .sg-tree__label {
   cursor: pointer;
+  /* Scrolled to, a line stops below the search field. */
+  scroll-margin-top: 4rem;
   /* A double-click goes to the definition: it must not select the text. */
   user-select: none;
   border-radius: 3px;
@@ -620,7 +656,8 @@
   }
 
   /* 44 px tall, and 16 px text at the standalone 14 px root: iOS zooms in on smaller fields. */
-  .sg-input {
+  .solstice-gui .sg-input,
+  .solstice-gui .sg-tree-find input {
     min-height: 44px;
     font-size: 1.1429rem;
   }

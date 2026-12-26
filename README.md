@@ -37,7 +37,8 @@ editor is meant to join.
 **See**
 
 - Scene tree: sun, atmosphere, entities, templates and instances, geometries,
-  materials, media, spectra, pivots and anchors, with the aliases flagged.
+  materials, media, spectra, pivots and anchors, with the aliases flagged. Find
+  a node by its name or anchor.
 - 3D view of every Solstice shape: cuboid, cylinder, sphere, STL, and the
   clipped plane, parabol, parabolic-cylinder, hyperbol and hemisphere, meshed
   as Solstice does. Colours by material, front and back sides, anchors.

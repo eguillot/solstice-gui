@@ -13,6 +13,8 @@ release (`scripts/release-notes.sh`, skill `release`).
   follows the system; a menu of the toolbar sets one, kept for the next visit.
   Embedded, the host decides (`theme`, `setTheme`, `onThemeChange`,
   `toolbar.theme`): the editor stays dark unless told otherwise.
+- Find a node by name or anchor above the scene tree, closed lines included:
+  Enter and Shift+Enter go to the next and previous one.
 - Example: the 1 MW solar furnace of Odeillo (PROMES-CNRS), with its 63 heliostats
   and its concentrator, 20,666 mirrors in all, and the doors that set its power.
   The concentrator has a slope error of 2 mrad, fitted on the highest flux of the
@@ -22,6 +24,8 @@ release (`scripts/release-notes.sh`, skill `release`).
 
 ### Fixed
 
+- Touch screens: the text of the form fields is 16 px as meant, so that iOS does
+  not zoom in on them.
 - Holes that Solstice does not cut (D10), on a surface drawn with fewer slices
   than Solstice uses: the warning was missing for a hole touching the side of a
   grid triangle (#12) and for a contour crossing itself (#13).

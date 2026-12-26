@@ -225,6 +225,7 @@ A user's notes (the owner's), in
       renamed "per wavelength"
 - [x] AUD-04 (#59): stepping numeric fields (keys, wheel, touch), coarse
       and fine
+- [x] Find a node by name above the tree (#92, before drawing only its visible rows)
 - [x] AUD-06 (#60): "Group by kind" option for the tree (default: YAML order)
 - [x] AUD-07 (#61): expand / collapse all, and the instances (collapsed
       by default)
