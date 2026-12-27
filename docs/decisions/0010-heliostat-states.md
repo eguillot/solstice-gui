@@ -82,10 +82,11 @@ file was saved and opened again.
   file is sent to someone or opened elsewhere.
 - **Keep the whole item in comments**: simpler, but the file doubles, and what
   was edited meanwhile, such as a focal length, would be lost.
-- **`primary: 0`**: see above. No ray would start from these mirrors either, so what they heat in standby would not show.
+- **`primary: 0`**: see above. No ray would start from these mirrors either, so
+  what they heat in standby would not show.
 
 ## Checked
-Three files with the three states, with LF and CRLF line ends: Odeillo (shared
+Three files, each with two or three of the states, with LF and CRLF line ends: Odeillo (shared
 template, one line per heliostat), Thémis (pivot by alias) and a field as
 solsticepy writes it (one template per heliostat). Solstice runs them, with one
 heliostat less in the two that have a missing one; the app opens them with
