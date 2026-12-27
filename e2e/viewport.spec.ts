@@ -11,7 +11,7 @@ test('draws only when something changes, and keeps the camera of the user', asyn
 
   // The user zooms in.
   await canvas.hover();
-  for (let i = 0; i < 4; i++) await page.mouse.wheel(0, -240);
+  for (let i = 0; i < 2; i++) await page.mouse.wheel(0, -240);
   expect(await settled(page, draws)).toBeGreaterThan(idle);
   const zoomed = await viewOf(page);
 

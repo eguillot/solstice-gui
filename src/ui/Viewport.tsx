@@ -1,6 +1,6 @@
-import { Bounds, Grid, OrbitControls, useBounds } from '@react-three/drei';
+import { Bounds, Grid, useBounds } from '@react-three/drei';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import {
   DoubleSide,
   Vector3,
@@ -15,6 +15,7 @@ import { isFollowTyping } from '../app/follow';
 import { sunDirection } from '../geometry/sun';
 import { useAppStore } from '../app/storeContext';
 import { boxOf, boxToFrame, needsFraming, START } from '../scene/framing';
+import { Navigation, type NavigationMode } from '../scene/Navigation';
 import { PivotRays } from '../scene/PivotRays';
 import { useSceneColors, type SceneColors } from '../scene/colors';
 import { RAY_LABELS } from '../scene/rays';
@@ -25,13 +26,16 @@ import { SunControl } from './SunControl';
  * Frames the camera on a scene when it is loaded. Later, when an edit or an
  * STL that arrives changes its extent, unless the user has moved the camera
  * since: an edit never takes their view away. Always from the same direction,
- * whatever the camera was left on by the previous scene.
+ * whatever the camera was left on by the previous scene. `homeCount` goes up
+ * when the user asks for this first view again.
  */
 function AutoFit({
   movedRef,
+  homeCount,
   content,
 }: {
   movedRef: RefObject<boolean>;
+  homeCount: number;
   content: RefObject<Group | null>;
 }) {
   const bounds = useBounds();
@@ -40,13 +44,14 @@ function AutoFit({
   const yaml = useAppStore((s) => s.file?.yaml);
   const stl = useAppStore((s) => s.file?.stl);
   const loadCount = useAppStore((s) => s.loadCount);
-  const loaded = useRef<number | null>(null);
+  const start = useRef<string | null>(null);
   const framed = useRef<Box3 | null>(null);
 
   useEffect(() => {
-    // Another file is shown: not an edit, nor files read again.
-    if (loaded.current !== loadCount) {
-      loaded.current = loadCount;
+    // Another file is shown (not an edit, nor files read again), or home.
+    const now = `${loadCount} ${homeCount}`;
+    if (start.current !== now) {
+      start.current = now;
       movedRef.current = false;
       framed.current = null;
     }
@@ -68,26 +73,20 @@ function AutoFit({
       invalidate(); // the framing is animated from the next frame on
     });
     return () => cancelAnimationFrame(id);
-  }, [bounds, camera, invalidate, movedRef, content, yaml, stl, loadCount]);
+  }, [bounds, camera, invalidate, movedRef, content, yaml, stl, loadCount, homeCount]);
   return null;
 }
 
-/** Centre and diagonal of the drawn scene, measured when it is loaded or an STL arrives. */
-function useSceneFrame(content: RefObject<Group | null>) {
+/** Box of the drawn scene, measured when it is loaded, edited or an STL arrives. */
+function useSceneBox(content: RefObject<Group | null>) {
   const yaml = useAppStore((s) => s.file?.yaml);
   const stl = useAppStore((s) => s.file?.stl);
-  const [frame, setFrame] = useState<{ centre: Vector3; diagonal: number } | null>(null);
+  const [box, setBox] = useState<Box3 | null>(null);
   useEffect(() => {
-    const id = requestAnimationFrame(() => {
-      const box = boxOf(content.current);
-      setFrame({
-        centre: box.isEmpty() ? new Vector3() : box.getCenter(new Vector3()),
-        diagonal: box.getSize(new Vector3()).length(), // 0 when empty
-      });
-    });
+    const id = requestAnimationFrame(() => setBox(boxOf(content.current)));
     return () => cancelAnimationFrame(id);
   }, [content, yaml, stl]);
-  return frame;
+  return box;
 }
 
 /**
@@ -96,19 +95,13 @@ function useSceneFrame(content: RefObject<Group | null>) {
  * the scene's diagonal (at least 10, the axes' length). Outside the
  * camera framing, like the axes, and so are the pivots' rays.
  */
-function SunDrawing({
-  content,
-  showRays,
-}: {
-  content: RefObject<Group | null>;
-  showRays: boolean;
-}) {
+function SunDrawing({ box, showRays }: { box: Box3 | null; showRays: boolean }) {
   const sun = useAppStore((s) => s.sun);
-  const frame = useSceneFrame(content);
   const { rays } = useSceneColors();
-  if (!sun || !frame) return null;
+  if (!sun || !box) return null;
   const d = new Vector3(...sunDirection(sun));
-  const { centre, diagonal } = frame;
+  const centre = box.isEmpty() ? new Vector3() : box.getCenter(new Vector3());
+  const diagonal = box.getSize(new Vector3()).length(); // 0 when empty
   const length = Math.max(10, diagonal / 2);
   const origin = centre.clone().addScaledVector(d, -length);
   return (
@@ -121,6 +114,37 @@ function SunDrawing({
     </>
   );
 }
+
+/** What depends on the scene's extent, measured once for both: the sun and the controls. */
+function SunAndNavigation({
+  content,
+  showRays,
+  mode,
+  onMove,
+}: {
+  content: RefObject<Group | null>;
+  showRays: boolean;
+  mode: NavigationMode;
+  onMove: () => void;
+}) {
+  const box = useSceneBox(content);
+  return (
+    <>
+      <SunDrawing box={box} showRays={showRays} />
+      <Navigation mode={mode} content={content} box={box} onMove={onMove} />
+    </>
+  );
+}
+
+const NAVIGATION_HINTS: Record<NavigationMode, string> = {
+  fly:
+    'Fly: move through the scene. Drag: look around; wheel: forward, back; right drag: slide. ' +
+    'After a click in the view, W A S D or arrows: move; E / Q: up, down; Shift: faster ' +
+    '(on an AZERTY keyboard: Z Q S D, E / A). Touch: one finger looks around, two slide, a pinch moves forward or back',
+  orbit:
+    'Orbit: turn around a point. Drag: turn; wheel: closer, farther; right drag: slide. ' +
+    'Touch: one finger turns, two slide, a pinch goes closer or farther',
+};
 
 /**
  * Light from the camera's side: whatever a surface faces, it stands out from
@@ -197,7 +221,12 @@ export function Viewport({
   const followTyping = useAppStore((s) => s.followTyping);
   const setFollowTyping = useAppStore((s) => s.setFollowTyping);
   const hasRays = useAppStore((s) => !!s.file?.pivots.aims.length);
+  const [navigation, setNavigation] = useState<NavigationMode>('fly');
+  const [homeCount, setHomeCount] = useState(0);
   const movedRef = useRef(false);
+  const onMove = useCallback(() => {
+    movedRef.current = true;
+  }, []);
   const content = useRef<Group>(null);
   return (
     <div className="sg-viewport__inner">
@@ -207,6 +236,7 @@ export function Viewport({
         camera={{ position: START.toArray(), up: [0, 0, 1], fov: 45, near: 0.1, far: 50000 }}
         gl={{ preserveDrawingBuffer: true }}
         onPointerMissed={() => select(null)}
+        onCreated={({ gl }) => gl.domElement.setAttribute('aria-label', '3D view')}
       >
         <color attach="background" args={[colors.background]} />
         <hemisphereLight
@@ -231,20 +261,41 @@ export function Viewport({
           side={DoubleSide}
         />
         <Axes colors={colors.axes} />
-        <SunDrawing content={content} showRays={showRays} />
         <Bounds margin={1.3}>
           <group ref={content}>
             <SceneContent showBack={showBack} showAnchors={showAnchors} />
           </group>
-          <AutoFit movedRef={movedRef} content={content} />
+          <AutoFit movedRef={movedRef} homeCount={homeCount} content={content} />
         </Bounds>
-        <OrbitControls
-          makeDefault
-          onStart={() => {
-            movedRef.current = true;
-          }}
-        />
+        <SunAndNavigation content={content} showRays={showRays} mode={navigation} onMove={onMove} />
       </Canvas>
+      <div className="sg-viewport__nav">
+        <button
+          aria-label="Home view"
+          title="Home view: the whole scene, as at first"
+          onClick={() => setHomeCount((n) => n + 1)}
+        >
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden>
+            <path
+              d="M1.5 8 8 2l6.5 6M3.5 6.5V14h3.3v-4h2.4v4h3.3V6.5"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinejoin="round"
+              strokeLinecap="round"
+            />
+          </svg>
+        </button>
+        <select
+          aria-label="Navigation"
+          title={NAVIGATION_HINTS[navigation]}
+          value={navigation}
+          onChange={(e) => setNavigation(e.target.value === 'orbit' ? 'orbit' : 'fly')}
+        >
+          <option value="fly">Fly</option>
+          <option value="orbit">Orbit</option>
+        </select>
+      </div>
       {/* Collapsed to a button on a compact layout, so it does not cover the scene. */}
       <details className="sg-viewport__overlay" open={!compact} key={String(compact)}>
         <summary aria-label="View options" title="View options">

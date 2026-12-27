@@ -7,7 +7,18 @@ release (`scripts/release-notes.sh`, skill `release`).
 
 ## [Unreleased]
 
+### Added
+
+- 3D view: a **Fly** mode to move through the scene, beside **Orbit**, which turns
+  around a point. Drag or one finger looks around, the wheel or a pinch moves
+  forward and back, a right drag or two fingers slide; after a click in the view,
+  the keys W A S D or the arrows move, E and Q go up and down, Shift goes faster.
+- 3D view: a _Home view_ button, back to the whole scene as at first.
+
 ### Changed
+
+- 3D view: Fly is the mode by default; choose _Orbit_ in the menu of the view to
+  turn around the scene as before.
 
 - _Load example_: all the names follow the same order (kind of plant, name, size,
   number of mirrors), with the solar towers together.

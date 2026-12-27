@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { change, countDraws, settled, viewOf } from './view';
 
 // Phones and tablets (docs/ROADMAP.md): focus modes, nothing covering the 3D view.
 
@@ -89,4 +90,52 @@ test('controls are large enough for fingers', async ({ page }) => {
     const size = await field.evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
     expect(size).toBeGreaterThanOrEqual(16);
   }
+});
+
+test('one finger looks around, two fingers move', async ({ page }) => {
+  const draws = await countDraws(page);
+  await page.goto('/');
+  await page.getByRole('combobox', { name: 'Load example' }).selectOption('heliostat-field');
+  await settled(page, draws);
+  const area = await box(page.locator('canvas'));
+  const [x, y] = [area.x + area.width / 2, area.y + area.height * 0.6];
+  const touch = await page.context().newCDPSession(page);
+  /** Fingers that go in steps from a place to another. */
+  const drag = async (...fingers: { from: [number, number]; to: [number, number] }[]) => {
+    const at = (share: number) =>
+      fingers.map(({ from, to }, id) => ({
+        id,
+        x: from[0] + share * (to[0] - from[0]),
+        y: from[1] + share * (to[1] - from[1]),
+      }));
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(0) });
+    for (const share of [0.25, 0.5, 0.75, 1])
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(share) });
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await settled(page, draws);
+  };
+
+  const first = await viewOf(page);
+  await drag({ from: [x, y], to: [x + 80, y] });
+  const looked = await viewOf(page);
+  expect(change(first, looked)).toBeGreaterThan(30);
+  await drag({ from: [x - 20, y], to: [x - 80, y] }, { from: [x + 20, y], to: [x + 80, y] });
+  expect(change(looked, await viewOf(page))).toBeGreaterThan(30);
+  // The page itself has neither scrolled nor zoomed.
+  expect(await page.evaluate('[scrollX, scrollY, visualViewport.scale]')).toEqual([0, 0, 1]);
+
+  const home = page.getByRole('button', { name: 'Home view' });
+  for (const control of [home, page.getByRole('combobox', { name: 'Navigation' })]) {
+    const { width, height } = await box(control);
+    expect(Math.min(width, height)).toBeGreaterThanOrEqual(44);
+  }
+  await home.tap();
+  await settled(page, draws);
+  expect(change(first, await viewOf(page))).toBeLessThan(10);
+
+  // The view options do not cover them.
+  if (isPhone(page)) await page.getByLabel('View options').tap();
+  const options = await box(page.locator('.sg-viewport__overlay'));
+  const mode = await box(page.getByRole('combobox', { name: 'Navigation' }));
+  expect(options.x).toBeGreaterThanOrEqual(mode.x + mode.width);
 });

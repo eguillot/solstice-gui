@@ -652,6 +652,26 @@
   height: 100%;
 }
 
+/* The fly mode's keys: shown when reached with Tab, inside the view. */
+.sg-viewport__inner canvas:focus-visible {
+  outline: 2px solid var(--sg-accent);
+  outline-offset: -2px;
+}
+
+.sg-viewport__nav {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.75rem;
+  display: flex;
+  gap: 0.3rem;
+}
+
+.sg-viewport__nav button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .sg-viewport__overlay {
   position: absolute;
   top: 0.5rem;
@@ -685,7 +705,12 @@
   display: none;
 }
 
+.sg-app--compact .sg-viewport__overlay > label {
+  display: inline-block;
+}
+
 .sg-app--compact .sg-viewport__overlay[open] {
+  max-width: calc(100% - 132px); /* beside the home button and the mode */
   flex-direction: column;
   gap: 0.25rem;
 }
