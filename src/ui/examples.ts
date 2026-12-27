@@ -16,11 +16,14 @@ const files = async (raw: Record<string, Raw>): Promise<InputFile[]> =>
  * local files. Each is a chunk of its own, loaded when chosen: the CAD parts
  * of the real installations weigh more than the editor's own code. Imported by
  * the standalone app only (`main.tsx`), so that the library does not hold them.
+ *
+ * Titles: the kind of plant, its name or what it is, its size, its mirrors (the
+ * objects with a mirror side); the same kinds together. Origin and authors are in the header of each file.
  */
 export const EXAMPLES: readonly Example[] = [
   {
     id: 'heliostat-field',
-    title: 'Two heliostats and a tower',
+    title: 'Solar tower: small demo, 2 heliostats, 2 mirrors',
     load: () =>
       files({
         'heliostat-field.yaml': import('../../examples/heliostat-field.yaml?raw'),
@@ -29,8 +32,26 @@ export const EXAMPLES: readonly Example[] = [
   },
   // By PROMES-CNRS, GPL v3 or later: sources and authors in each file's header.
   {
+    id: 'solar-tower',
+    title: 'Solar tower: phyllotaxis field, 393 heliostats, 393 mirrors',
+    load: () => files({ 'solar-tower.yaml': import('../../examples/solar-tower.yaml?raw') }),
+  },
+  // Written by scripts/themis.ts from a published note.
+  {
+    id: 'themis',
+    title: 'Solar tower: Thémis, 107 heliostats, 5,564 mirrors',
+    load: () => files({ 'themis.yaml': import('../../examples/themis.yaml?raw') }),
+  },
+  // Written by scripts/odeillo.ts from published plans.
+  {
+    id: 'odeillo',
+    title: 'Solar furnace: Odeillo, 63 heliostats, 20,666 mirrors',
+    load: () => files({ 'odeillo.yaml': import('../../examples/odeillo.yaml?raw') }),
+  },
+  // By PROMES-CNRS, GPL v3 or later: sources and authors in each file's header.
+  {
     id: 'microsolr',
-    title: 'MICROSOL-R parabolic troughs (PROMES-CNRS)',
+    title: 'Parabolic troughs: MICROSOL-R, 3 modules, 3 mirrors',
     load: () =>
       files({
         'microsolr.yaml': import('../../examples/microsolr.yaml?raw'),
@@ -41,29 +62,12 @@ export const EXAMPLES: readonly Example[] = [
   },
   {
     id: 'linear-fresnel',
-    title: 'Linear Fresnel (PROMES-CNRS)',
+    title: 'Linear Fresnel: one line, 4 modules, 408 mirrors',
     load: () =>
       files({
         'linear-fresnel.yaml': import('../../examples/linear-fresnel.yaml?raw'),
         'assets/linear-fresnel/dampers.stl':
           import('../../examples/assets/linear-fresnel/dampers.stl?raw'),
       }),
-  },
-  {
-    id: 'solar-tower',
-    title: 'Solar tower, 393 heliostats (PROMES-CNRS)',
-    load: () => files({ 'solar-tower.yaml': import('../../examples/solar-tower.yaml?raw') }),
-  },
-  // Written by scripts/odeillo.ts from published plans.
-  {
-    id: 'odeillo',
-    title: 'Odeillo solar furnace, 20,666 mirrors',
-    load: () => files({ 'odeillo.yaml': import('../../examples/odeillo.yaml?raw') }),
-  },
-  // Written by scripts/themis.ts from a published note.
-  {
-    id: 'themis',
-    title: 'Thémis solar tower, 107 heliostats',
-    load: () => files({ 'themis.yaml': import('../../examples/themis.yaml?raw') }),
   },
 ];

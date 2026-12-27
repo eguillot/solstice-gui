@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { allDiagnostics, createAppStore } from '../src/app/store';
+import { objectsOf } from '../src/scene/placement';
 import { EXAMPLES } from '../src/ui/examples';
 import { EXAMPLES as DIR } from './helpers';
 
@@ -23,5 +24,13 @@ describe('Load example', { timeout: 20_000 }, () => {
     const { file } = store.getState();
     expect(file?.name).toContain(`${id}.yaml`);
     expect(file && allDiagnostics(file)).toEqual([]);
+    // The number of mirrors in its name: the objects with a mirror side.
+    const objects = objectsOf(file?.scene.roots ?? []);
+    const mirrors = objects.filter((o) => [o.front, o.back].includes('mirror')).length;
+    expect(example.title).toContain(`, ${mirrors.toLocaleString('en')} mirrors`);
+  });
+  it('names them all the same way: kind of plant, name, size, mirrors', () => {
+    for (const { title } of EXAMPLES)
+      expect(title).toMatch(/^[A-Z][^:]+: .+, [\d,]+ (heliostats|modules), [\d,]+ mirrors$/);
   });
 });
