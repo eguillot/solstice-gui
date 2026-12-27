@@ -37,7 +37,8 @@ archive's commit and SHA-256 to the notes and publishes the release once
 both files are attached, which creates the tag. If a run fails, the
 workflow header says what to clean up.
 
-Then check the release: download both files with the snippet of
+Then check the release: its page opens with the CHANGELOG section, then
+_Library build_; download both files with the snippet of
 `docs/EMBEDDING.md` ("Releases") and run `sha256sum -c`; rebuilding from
 the tagged commit (`npm ci && npm run build:lib && scripts/pack-lib.sh
 X.Y.Z`) gives the same SHA-256. Tell solstice-web's integration issue or PR
