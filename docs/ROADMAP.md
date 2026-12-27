@@ -164,7 +164,7 @@ Tick a box in the same PR that delivers it.
   - [x] Grouped drawing: opaque objects in a few draw calls (ADR 0009)
   - [x] Faster edits: a pause in typing, only the changed objects drawn again,
         only the visible lines of the tree
-  - [ ] Heliostat states (standby, stow, missing), anchor markers, and a mode
+  - [ ] Heliostat states (standby, disabled: ADR 0010), anchor markers, and a mode
         for very large fields
 
 ## Phones and tablets (cross-cutting)
