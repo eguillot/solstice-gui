@@ -65,9 +65,8 @@ jobs:
           package="$(node -p "require('./package.json').version")"
           [ "$package" = "$VERSION" ] \
             || { echo "::error::package.json says $package, not $VERSION"; exit 1; }
-          mkdir -p dist/release
-          scripts/release-notes.sh "$VERSION" > dist/release/notes.md
-          cat dist/release/notes.md
+          # Only a check: the builds below empty dist/.
+          scripts/release-notes.sh "$VERSION"
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
@@ -84,13 +83,15 @@ jobs:
           sum="$(cut -d ' ' -f 1 "dist/release/$name.sha256")"
           commit="$(git rev-parse HEAD)"
           {
+            scripts/release-notes.sh "$VERSION"
             echo
             echo '### Library build'
             echo
             echo "\`$name\`, built from \`$commit\`. SHA-256:"
             echo "\`$sum\` (also in \`$name.sha256\`). To fetch and check it,"
             echo "see [\`docs/EMBEDDING.md\`, \"Releases\"](https://github.com/$GITHUB_REPOSITORY/blob/v$VERSION/docs/EMBEDDING.md#releases)."
-          } >> dist/release/notes.md
+          } > dist/release/notes.md
+          cat dist/release/notes.md
           # The date of the CHANGELOG heading, else of the commit.
           date="$(awk -v h="## [$VERSION] — " 'index($0, h) == 1 { print substr($0, length(h) + 1); exit }' CHANGELOG.md)"
           [ -n "$date" ] || date="$(git log -1 --format=%cs)"
