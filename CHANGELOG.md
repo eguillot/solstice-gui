@@ -7,6 +7,12 @@ release (`scripts/release-notes.sh`, skill `release`).
 
 ## [Unreleased]
 
+## [0.5.1] — 2026-12-27
+
+Large scenes turn smoothly on a phone.
+
+**Host pages**: nothing to change but the version and its checksum.
+
 ### Changed
 
 - Large scenes: the 3D view asks far less of the graphics card, which matters most
@@ -307,7 +313,8 @@ First release of the library build for host pages, such as solstice-web
   architecture, ADRs, open questions, roadmap, embedding guide, agent guide
   and skills.
 
-[Unreleased]: https://github.com/eguillot/solstice-gui/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/eguillot/solstice-gui/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/eguillot/solstice-gui/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/eguillot/solstice-gui/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/eguillot/solstice-gui/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/eguillot/solstice-gui/compare/v0.2.0...v0.3.0
