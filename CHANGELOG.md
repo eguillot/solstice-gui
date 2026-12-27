@@ -7,6 +7,11 @@ release (`scripts/release-notes.sh`, skill `release`).
 
 ## [Unreleased]
 
+### Changed
+
+- _Load example_: all the names follow the same order (kind of plant, name, size),
+  with the solar towers together.
+
 ## [0.5.1] — 2026-12-27
 
 Large scenes turn smoothly on a phone.

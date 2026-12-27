@@ -24,4 +24,8 @@ describe('Load example', { timeout: 20_000 }, () => {
     expect(file?.name).toContain(`${id}.yaml`);
     expect(file && allDiagnostics(file)).toEqual([]);
   });
+  it('names them all the same way: kind of plant, name, size', () => {
+    for (const { title } of EXAMPLES)
+      expect(title).toMatch(/^[A-Z][^:]+: .+, \d+ (heliostats|modules)$/);
+  });
 });
