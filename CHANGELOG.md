@@ -9,8 +9,8 @@ release (`scripts/release-notes.sh`, skill `release`).
 
 ### Changed
 
-- _Load example_: all the names follow the same order (kind of plant, name, size),
-  with the solar towers together.
+- _Load example_: all the names follow the same order (kind of plant, name, size,
+  number of mirrors), with the solar towers together.
 
 ## [0.5.1] — 2026-12-27
 
