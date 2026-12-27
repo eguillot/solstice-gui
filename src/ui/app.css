@@ -652,10 +652,10 @@
   height: 100%;
 }
 
-/* The fly mode's keys: shown when reached with Tab, inside the view. */
+/* The view has the focus, so the fly mode's keys: any key shows it, hence faint. */
 .sg-viewport__inner canvas:focus-visible {
-  outline: 2px solid var(--sg-accent);
-  outline-offset: -2px;
+  outline: 1px solid color-mix(in srgb, var(--sg-accent) 60%, transparent);
+  outline-offset: -1px;
 }
 
 .sg-viewport__nav {

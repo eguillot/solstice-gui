@@ -9,7 +9,7 @@ import {
   Vector3,
 } from 'three';
 import { FlyControls } from '../src/scene/flyControls';
-import { distanceAround, distanceAt, pointInSight } from '../src/scene/sight';
+import { distanceAt, pointInSight } from '../src/scene/sight';
 
 let page: EventTarget;
 beforeEach(() => {
@@ -30,8 +30,8 @@ function cameraAtOrigin() {
   return camera;
 }
 
-/** Controls on a view of 100 × 100 px, at the origin, looking along +Y. */
-function setup(distance = 10) {
+/** Controls on a view of 100 × 100 px, at the origin, looking along +Y, in a scene of 300 m. */
+function setup(size = 300) {
   const camera = cameraAtOrigin();
   const element = Object.assign(new EventTarget(), {
     clientHeight: 100,
@@ -42,7 +42,7 @@ function setup(distance = 10) {
     setPointerCapture() {},
     removeAttribute() {},
   });
-  const controls = new FlyControls(camera, element as unknown as HTMLElement, () => distance);
+  const controls = new FlyControls(camera, element as unknown as HTMLElement, () => size);
   const seen = { start: 0, change: 0 };
   controls.addEventListener('start', () => seen.start++);
   controls.addEventListener('change', () => seen.change++);
@@ -82,11 +82,11 @@ describe('FlyControls', () => {
     near(heading(), before);
   });
 
-  it('goes towards the pointer with the wheel, by a share of the distance', () => {
+  it('goes towards the pointer with the wheel, by 1/100 of the scene per notch', () => {
     const { camera, send, heading } = setup();
     const wheel = send('wheel', { deltaY: -100, clientX: 50, clientY: 50 });
     expect(wheel.defaultPrevented).toBe(true);
-    near(camera.position, [0, 10 * (1 - 0.95 ** 2), 0]);
+    near(camera.position, [0, 3, 0]);
     near(heading(), [0, 1, 0]);
     camera.position.set(0, 0, 0);
     camera.updateMatrixWorld();
@@ -102,19 +102,19 @@ describe('FlyControls', () => {
     pointer('pointermove', 1, 30, 50);
     pointer('pointermove', 2, 70, 50); // spread twice as wide, same middle
     expect(Math.abs(camera.position.x)).toBeLessThan(0.5);
-    expect(camera.position.y).toBeGreaterThan(4);
+    expect(camera.position.y).toBeCloseTo(3, 1); // 20 px at 1/2000 of the scene
     const { y } = camera.position;
     pointer('pointermove', 1, 30, 60);
     pointer('pointermove', 2, 70, 60); // down: the view goes up
-    expect(camera.position.z).toBeGreaterThan(1.5);
+    expect(camera.position.z).toBeCloseTo(0.6, 1); // 10 px at 1/5000 of the scene
     expect(Math.abs(camera.position.y - y)).toBeLessThan(0.5);
   });
 
-  it('slides the point under the right button with the pointer', () => {
+  it('slides with the right button, against the pointer', () => {
     const { camera, pointer } = setup();
     pointer('pointerdown', 1, 50, 50, 2);
-    pointer('pointermove', 1, 60, 50); // 10 px of 100, 20 m seen at 10 m
-    near(camera.position, [-2, 0, 0]);
+    pointer('pointermove', 1, 60, 50); // 10 px at 1/5000 of the scene
+    near(camera.position, [-0.6, 0, 0]);
   });
 
   it('moves while keys are held, faster with Shift, and stops for a shortcut', () => {
@@ -122,14 +122,14 @@ describe('FlyControls', () => {
     vi.advanceTimersByTime(5000); // a long time without an image is not a jump
     send('keydown', { code: 'KeyW' });
     image(100);
-    near(camera.position, [0, 0.8, 0]);
+    near(camera.position, [0, 1, 0]);
     send('keydown', { code: 'KeyE' });
     send('keydown', { code: 'ShiftLeft', shiftKey: true });
     image(100);
-    near(camera.position, [0, 3.8, 3]);
+    near(camera.position, [0, 6, 5]);
     expect(send('keydown', { code: 'KeyS', ctrlKey: true }).defaultPrevented).toBe(false);
     expect(image(100)).toBe(false);
-    near(camera.position, [0, 3.8, 3]);
+    near(camera.position, [0, 6, 5]);
   });
 
   it('asks for images only while something moves', () => {
@@ -153,10 +153,24 @@ describe('FlyControls', () => {
     expect(image(16)).toBe(false);
   });
 
-  it('goes through an obstacle, however close', () => {
-    const { camera, send } = setup(0.001);
-    send('wheel', { deltaY: -100, clientX: 50, clientY: 50 });
-    expect(camera.position.y).toBeGreaterThan(0.04); // a share of 1/200 of the scene
+  it('moves by the same length wherever the camera is', () => {
+    const { camera, send, image } = setup();
+    for (const place of [new Vector3(0, 9.99, 0), new Vector3(5000, -8000, 700)]) {
+      const from = (move: () => void) => {
+        camera.position.copy(place);
+        camera.updateMatrixWorld();
+        move();
+        return camera.position.distanceTo(place);
+      };
+      const held = from(() => {
+        send('keydown', { code: 'KeyW' });
+        for (let i = 0; i < 10; i++) image(50);
+        send('keyup', { code: 'KeyW' }, page);
+      });
+      expect(held).toBeCloseTo(5, 6); // 1/30 of 300 m per second, half a second
+      const notch = from(() => send('wheel', { deltaY: -100, clientX: 50, clientY: 50 }));
+      expect(notch).toBeCloseTo(3, 6);
+    }
   });
 
   it('leaves the page alone once disposed', () => {
@@ -196,12 +210,9 @@ describe('what is in sight', () => {
     box.max.x = 30;
     near(pointInSight(camera, content, box), [0, 10, 0]);
   });
-  it('is the nearest object around, else the centre of the scene', () => {
-    expect(distanceAround(camera, content, place(5.5, 11, 5.5))).toBeGreaterThan(10);
-    expect(distanceAround(camera, content, place(0, -20, 0))).toBeCloseTo(20); // behind
-    expect(distanceAround(camera, new Group(), new Box3())).toBeNull();
+  it('is at a third of the size of the scene when there is nothing', () => {
     place(0, -20, 0);
     const box = new Box3(new Vector3(-10, -21, 0), new Vector3(-10, -21, 15));
-    near(pointInSight(camera, content, box), [0, 5, 0]); // a third of its size
+    near(pointInSight(camera, content, box), [0, 5, 0]);
   });
 });

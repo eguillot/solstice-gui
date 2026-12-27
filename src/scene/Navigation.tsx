@@ -3,7 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import type { Box3, Group, PerspectiveCamera } from 'three';
 import { FlyControls } from './flyControls';
-import { distanceAround, distanceAt, pointInSight } from './sight';
+import { pointInSight } from './sight';
 
 /** Two ways to move in the 3D view: through the scene, or around a point. */
 export type NavigationMode = 'fly' | 'orbit';
@@ -12,31 +12,26 @@ interface Props {
   content: RefObject<Group | null>;
   /** The scene's box; empty when nothing is drawn. */
   box: Box3 | null;
+  /** The diagonal of the scene as last framed. */
+  size: RefObject<number>;
   /** The user moves the camera. */
   onMove: () => void;
 }
 
-function Fly({ content, box, onMove }: Props) {
+function Fly({ size, onMove }: Pick<Props, 'size' | 'onMove'>) {
   const camera = useThree((s) => s.camera) as PerspectiveCamera; // the Canvas's default one
   const element = useThree((s) => s.gl.domElement);
   const invalidate = useThree((s) => s.invalidate);
   const set = useThree((s) => s.set);
   const controls = useRef<FlyControls>(null);
-  const latest = useRef({ box, onMove });
+  const latest = useRef(onMove);
   useEffect(() => {
-    latest.current = { box, onMove };
+    latest.current = onMove;
   });
 
   useEffect(() => {
-    const fly = new FlyControls(camera, element, (x, y) => {
-      if (!content.current) return null;
-      const { box } = latest.current;
-      return (
-        distanceAt(camera, content.current, x, y) ??
-        (box && distanceAround(camera, content.current, box))
-      );
-    });
-    fly.addEventListener('start', () => latest.current.onMove());
+    const fly = new FlyControls(camera, element, () => size.current);
+    fly.addEventListener('start', () => latest.current());
     fly.addEventListener('change', () => invalidate());
     controls.current = fly;
     set({ controls: fly }); // so that Bounds lets the user interrupt a framing
@@ -45,11 +40,7 @@ function Fly({ content, box, onMove }: Props) {
       controls.current = null;
       set({ controls: null });
     };
-  }, [camera, element, content, invalidate, set]);
-
-  useEffect(() => {
-    if (controls.current && box) controls.current.size = diagonal(box);
-  }, [box]);
+  }, [camera, element, size, invalidate, set]);
 
   // Before anything that reads the camera in the same image, as OrbitControls.
   useFrame(() => {
@@ -58,15 +49,12 @@ function Fly({ content, box, onMove }: Props) {
   return null;
 }
 
-function Orbit({ content, box, onMove }: Props) {
+function Orbit({ content, box, onMove }: Omit<Props, 'size'>) {
   const camera = useThree((s) => s.camera);
   // Around what the camera looks at: the view does not move when the mode changes.
   const [target] = useState(() => pointInSight(camera, content.current, box));
   return <OrbitControls makeDefault target={target} onStart={onMove} />;
 }
-
-/** The diagonal of a box, or the size of the view of an empty scene. */
-const diagonal = (box: Box3) => (box.isEmpty() ? 100 : box.min.distanceTo(box.max));
 
 export function Navigation({ mode, ...props }: Props & { mode: NavigationMode }) {
   return mode === 'fly' ? <Fly {...props} /> : <Orbit {...props} />;

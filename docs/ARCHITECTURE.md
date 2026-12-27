@@ -120,9 +120,9 @@ surroundings to reflect. None of this depends on the sun direction.
 The camera has two modes (`Navigation.tsx`): Fly, by default (`flyControls.ts`,
 ported from solstice-web for the same gestures), and Orbit (OrbitControls).
 Both announce a move by the user, which ends the automatic framing. Fly asks
-for an image at each gesture, and at each image while a key is held. Its speed
-follows the distance to what is in sight (`sight.ts`), found by looking at every
-object: at most a tenth of the time goes to it. Its keys act only when the view
+for an image at each gesture, and at each image while a key is held. Its speeds
+are the same everywhere in the scene, in shares of its diagonal when it was last
+framed (a load, the home button), with constants at the top of the file. Its keys act only when the view
 has the focus, so a host page keeps its own.
 
 All the colours are in `colors.ts`, one set for the night and one for the day.

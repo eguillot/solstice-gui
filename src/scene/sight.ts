@@ -9,20 +9,6 @@ export function distanceAt(camera: Camera, content: Object3D, x: number, y: numb
 }
 
 /**
- * Distance to the nearest object seen around the middle of the view; if there
- * is none, to the centre of the scene's box.
- */
-export function distanceAround(camera: Camera, content: Object3D, box: Box3): number | null {
-  // Few rays: each one looks at every object (4 ms for Odeillo's 20,666 mirrors).
-  const seen = [-0.5, 0.5].flatMap((x) =>
-    [-0.5, 0.5].map((y) => distanceAt(camera, content, x, y) ?? Infinity),
-  );
-  const nearest = Math.min(...seen);
-  if (Number.isFinite(nearest)) return nearest;
-  return box.isEmpty() ? null : camera.position.distanceTo(box.getCenter(new Vector3()));
-}
-
-/**
  * The point the camera looks at, always on its line of sight: level with the
  * scene's centre when it looks there, as in the home view, else on `content`.
  */
