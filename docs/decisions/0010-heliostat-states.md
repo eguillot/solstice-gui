@@ -1,19 +1,21 @@
 # ADR 0010 — Heliostat states
 
-**Status:** proposed (2026-12)
+**Status:** accepted (2026-12)
 
 ## Context
 To simulate a field with some heliostats off, the user has to edit the pivot
 of each by hand, and to remember what was there. Solstice has no "disabled"
-field, but its format can write every case
-([#92](https://github.com/eguillot/solstice-gui/issues/92)). What "off" means
-depends on the plant:
+field, but its format can write both ways of being off
+([#92](https://github.com/eguillot/solstice-gui/issues/92)). They depend on the
+plant:
 
 | | Solar furnace (Odeillo) | Tower |
 |---|---|---|
-| **Standby**: follows the sun, aims elsewhere | about 7° below the axis, to aim under the concentrator | another point, e.g. 50 m east of the receiver |
-| **Stow**: at rest | vertical, facing south | flat, facing the sky or the ground |
-| **Missing**: not there | | |
+| **Standby**: follows the sun, aims elsewhere | about 8° below the axis, to aim under the concentrator | another point, e.g. 50 m east of the receiver |
+| **Disabled**: turned off, at rest | vertical, facing south | flat, facing the sky or the ground |
+
+A disabled heliostat is still there: it shades and blocks its neighbours. To
+have the field without it, delete it, as today.
 
 The original text has to come back byte for byte (ADR 0002), also after the
 file was saved and opened again.
@@ -28,18 +30,17 @@ file was saved and opened again.
   | State | Change |
   |---|---|
   | Standby at a point | the pivot's `target` becomes a `position` |
-  | Standby with an offset | the `direction` of the `target` is turned by the angle |
-  | Stow | the `zx_pivot` becomes a fixed `transform`, computed so that the pivot's local +Y, the normal Solstice aims, takes the chosen direction in the world; `spacing` and a `transform` already there are included |
-  | Missing | the entity is commented out |
+  | Standby with an offset | the `direction` of the `target` is turned by the angle, up or down in the vertical plane that holds it, or to the side around the vertical |
+  | Disabled | the `zx_pivot` becomes a fixed `transform`, computed so that the pivot's local +Y, the normal Solstice aims, takes the rest direction in the world; `spacing` and a `transform` already there are included |
 
   An offset only applies to a `direction`: with an anchor or a position, each
   heliostat has its own direction, and standby takes a point.
 - **The user gives the values**, once for the group: the point or the angle, and
-  the direction of the stow. The app proposes, and never guesses the plant.
+  the rest direction. The app proposes, and never guesses the plant.
 - **The original stays in the file, in comments**, around the lines that change:
 
   ```yaml
-  # solstice-gui: stow, up. Original:
+  # solstice-gui: disabled, up. Original:
   #|      zx_pivot: *aim
         transform: {rotation: [90, 0, 0]}
   # solstice-gui: end
@@ -60,8 +61,6 @@ file was saved and opened again.
 - **A group changes in one undo step**, as text patches like any other edit.
 
 ## Refused, with the reason shown
-- Removing an entity whose YAML anchor is used elsewhere, or that holds the
-  anchor another pivot aims at.
 - Turning on a heliostat whose lines were edited inside a block: the app would
   write other lines from the original. It shows them, and asks before dropping
   the edit. What is outside the block, e.g. its position, is kept in any case.
@@ -73,7 +72,6 @@ file was saved and opened again.
 - A tool that rewrites the YAML without its comments loses the way back; the
   heliostats then stay in their state, as ordinary text.
 - Duplicating or deleting an entity has to take its blocks along.
-- A missing heliostat is not in the model: the list reads it from its block.
 - Turning off a whole field writes a block per heliostat. For very large
   fields (step 6 of #92), one block on a shared pivot could do.
 
@@ -86,9 +84,13 @@ file was saved and opened again.
   what they heat in standby would not show.
 
 ## Checked
-Three files, each with two or three of the states, with LF and CRLF line ends: Odeillo (shared
-template, one line per heliostat), Thémis (pivot by alias) and a field as
-solsticepy writes it (one template per heliostat). Solstice runs them, with one
-heliostat less in the two that have a missing one; the app opens them with
-nothing to report; the original comes back byte for byte. With every heliostat
-in the state, nothing measurable reaches the focus (figures in #92).
+Three files with heliostats in both states, with LF and CRLF line ends: Odeillo
+(shared template, one line per heliostat), Thémis (pivot by alias) and a field
+as solsticepy writes it (one template per heliostat). Solstice runs them, the
+app opens them with nothing to report, and the original comes back byte for
+byte. With every heliostat in the same state, nothing measurable reaches the
+focus (figures in #92).
+
+At Odeillo, 8° is the angle from which the beams of all 63 heliostats of the
+example pass under the concentrator (7.99° by geometry, for any sun above 5°).
+At 7°, some still touch its bottom.
