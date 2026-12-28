@@ -92,6 +92,25 @@ test('controls are large enough for fingers', async ({ page }) => {
   }
 });
 
+test('on its side, the view options leave the joystick free and scroll', async ({ page }) => {
+  test.skip(!isPhone(page), 'a phone on its side');
+  await page.setViewportSize({ width: 750, height: 330 });
+  await page.goto('/');
+  const gear = page.getByLabel('View options');
+  await gear.tap();
+  const options = await box(page.locator('.sg-viewport__overlay'));
+  const view = await box(page.locator('.sg-viewport'));
+  expect(options.y + options.height).toBeLessThanOrEqual(view.y + view.height);
+
+  for (const name of ['Up', 'Down'])
+    await page.getByRole('button', { name, exact: true }).tap({ trial: true });
+  await page.locator('.sg-fly-pad__stick').tap({ trial: true });
+
+  await page.getByLabel('Follow typing').tap({ trial: true }); // the last one: scrolled to
+  await gear.tap(); // still there to close them
+  await expect(page.getByLabel('Tint back faces')).toBeHidden();
+});
+
 test('one finger looks around, two fingers move, and so does the joystick', async ({ page }) => {
   const draws = await countDraws(page);
   await page.goto('/');
