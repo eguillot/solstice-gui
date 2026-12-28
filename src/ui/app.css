@@ -697,6 +697,7 @@
 }
 
 .sg-viewport__inner {
+  container-type: size;
   position: relative;
   width: 100%;
   height: 100%;
@@ -779,6 +780,22 @@
   background: color-mix(in srgb, var(--sg-bg) 85%, transparent);
   padding: 0.2rem 0.5rem;
   border-radius: 4px;
+  /* Never out of the view: what does not fit scrolls. */
+  max-height: calc(100% - 1rem);
+  overflow: auto;
+}
+
+/* Never over the joystick either: above it… */
+.sg-fly-pad ~ .sg-viewport__overlay {
+  max-height: calc(100% - 1rem - 126px);
+}
+
+/* …or, in a low view (a phone on its side), between the stick and the buttons. */
+@container (max-height: 460px) and (min-width: 500px) {
+  .sg-fly-pad ~ .sg-viewport__overlay {
+    right: 78px;
+    max-height: calc(100% - 1rem);
+  }
 }
 
 .sg-viewport__overlay[open] {
@@ -808,6 +825,11 @@
 }
 
 .sg-app--compact .sg-viewport__overlay > summary {
+  position: sticky; /* to close the options, however far they are scrolled */
+  top: -0.2rem; /* over the padding too, or a sliver of what scrolls shows above */
+  margin-top: -0.2rem;
+  padding-top: 0.2rem;
+  background: var(--sg-bg);
   justify-content: flex-end;
 }
 

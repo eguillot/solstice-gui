@@ -27,6 +27,11 @@ release (`scripts/release-notes.sh`, skill `release`).
 - _Load example_: all the names follow the same order (kind of plant, name, size,
   number of mirrors), with the solar towers together.
 
+### Fixed
+
+- Phone on its side: the options of the 3D view (⚙) no longer go out of the view;
+  they scroll, so _Follow typing_ can be reached.
+
 ## [0.5.1] — 2026-12-27
 
 Large scenes turn smoothly on a phone.
