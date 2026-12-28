@@ -16,10 +16,12 @@ import { sunDirection } from '../geometry/sun';
 import { useAppStore } from '../app/storeContext';
 import { boxOf, boxToFrame, needsFraming, START } from '../scene/framing';
 import { Navigation, type NavigationMode } from '../scene/Navigation';
+import type { Move } from '../scene/flyControls';
 import { PivotRays } from '../scene/PivotRays';
 import { useSceneColors, type SceneColors } from '../scene/colors';
 import { RAY_LABELS } from '../scene/rays';
 import { SceneContent } from '../scene/SceneContent';
+import { FlyPad } from './FlyPad';
 import { SunControl } from './SunControl';
 
 /**
@@ -120,27 +122,42 @@ function SunAndNavigation({
   content,
   showRays,
   mode,
+  pushRef,
   onMove,
 }: {
   content: RefObject<Group | null>;
   showRays: boolean;
   mode: NavigationMode;
+  pushRef: RefObject<((move: Move) => void) | null>;
   onMove: () => void;
 }) {
   const box = useSceneBox(content);
   return (
     <>
       <SunDrawing box={box} showRays={showRays} />
-      <Navigation mode={mode} content={content} box={box} onMove={onMove} />
+      <Navigation mode={mode} content={content} box={box} pushRef={pushRef} onMove={onMove} />
     </>
   );
 }
 
-const NAVIGATION_HINTS: Record<NavigationMode, string> = {
+/** The choices of the menu: the joystick is on top of the fly mode. */
+type NavigationChoice = NavigationMode | 'joystick';
+
+const NAVIGATION_NAMES: Record<NavigationChoice, string> = {
+  fly: 'Fly',
+  joystick: 'Fly + joystick',
+  orbit: 'Orbit',
+};
+const isNavigationChoice = (value: string): value is NavigationChoice => value in NAVIGATION_NAMES;
+
+const NAVIGATION_HINTS: Record<NavigationChoice, string> = {
   fly:
     'Fly: move through the scene. Drag: look around; wheel: forward, back; right drag: slide. ' +
     'After a click in the view, W A S D or arrows: move; E / Q: up, down; Shift: faster ' +
     '(on an AZERTY keyboard: Z Q S D, E / A). Touch: one finger looks around, two slide, a pinch moves forward or back',
+  joystick:
+    'Fly with the joystick on the view: it moves forward, back and sideways, its buttons up and down. ' +
+    'Drag beside it to look around. The keys, the wheel and the other gestures of Fly work too',
   orbit:
     'Orbit: turn around a point. Drag: turn; wheel: closer, farther; right drag: slide. ' +
     'Touch: one finger turns, two slide, a pinch goes closer or farther',
@@ -221,7 +238,11 @@ export function Viewport({
   const followTyping = useAppStore((s) => s.followTyping);
   const setFollowTyping = useAppStore((s) => s.setFollowTyping);
   const hasRays = useAppStore((s) => !!s.file?.pivots.aims.length);
-  const [navigation, setNavigation] = useState<NavigationMode>('fly');
+  const [navigation, setNavigation] = useState<NavigationChoice>(() =>
+    // No keys on a touch screen.
+    window.matchMedia('(pointer: coarse)').matches ? 'joystick' : 'fly',
+  );
+  const pushRef = useRef<((move: Move) => void) | null>(null);
   const [homeCount, setHomeCount] = useState(0);
   const movedRef = useRef(false);
   const onMove = useCallback(() => {
@@ -267,8 +288,15 @@ export function Viewport({
           </group>
           <AutoFit movedRef={movedRef} homeCount={homeCount} content={content} />
         </Bounds>
-        <SunAndNavigation content={content} showRays={showRays} mode={navigation} onMove={onMove} />
+        <SunAndNavigation
+          content={content}
+          showRays={showRays}
+          mode={navigation === 'orbit' ? 'orbit' : 'fly'}
+          pushRef={pushRef}
+          onMove={onMove}
+        />
       </Canvas>
+      {navigation === 'joystick' && <FlyPad onPush={(move) => pushRef.current?.(move)} />}
       <div className="sg-viewport__nav">
         <button
           aria-label="Home view"
@@ -290,10 +318,15 @@ export function Viewport({
           aria-label="Navigation"
           title={NAVIGATION_HINTS[navigation]}
           value={navigation}
-          onChange={(e) => setNavigation(e.target.value === 'orbit' ? 'orbit' : 'fly')}
+          onChange={(e) => {
+            if (isNavigationChoice(e.target.value)) setNavigation(e.target.value);
+          }}
         >
-          <option value="fly">Fly</option>
-          <option value="orbit">Orbit</option>
+          {Object.entries(NAVIGATION_NAMES).map(([value, name]) => (
+            <option key={value} value={value}>
+              {name}
+            </option>
+          ))}
         </select>
       </div>
       {/* Collapsed to a button on a compact layout, so it does not cover the scene. */}

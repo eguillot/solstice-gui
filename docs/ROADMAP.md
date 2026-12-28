@@ -152,9 +152,8 @@ Tick a box in the same PR that delivers it.
 - [x] Rename an anchor (`&name`) with all its aliases
 - [x] Day and night themes, following the system or chosen; set by the host when
       embedded
-- [x] Fly mode in the 3D view, by default, beside Orbit, with a home button
+- [x] Fly mode in the 3D view, by default, beside Orbit, with a joystick on the view and a home button
       ([#117](https://github.com/eguillot/solstice-gui/issues/117))
-- [ ] Fly mode: a pad on touch screens, as in solstice-web (#117)
 - [ ] Distance measurement, screenshots
 - [ ] Report the upstream findings to Méso-Star (D10, D11, hemisphere disc
       return code — see OPEN_QUESTIONS)

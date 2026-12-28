@@ -92,7 +92,7 @@ test('controls are large enough for fingers', async ({ page }) => {
   }
 });
 
-test('one finger looks around, two fingers move', async ({ page }) => {
+test('one finger looks around, two fingers move, and so does the joystick', async ({ page }) => {
   const draws = await countDraws(page);
   await page.goto('/');
   await page.getByRole('combobox', { name: 'Load example' }).selectOption('heliostat-field');
@@ -135,7 +135,29 @@ test('one finger looks around, two fingers move', async ({ page }) => {
 
   // The view options do not cover them.
   if (isPhone(page)) await page.getByLabel('View options').tap();
-  const options = await box(page.locator('.sg-viewport__overlay'));
-  const mode = await box(page.getByRole('combobox', { name: 'Navigation' }));
-  expect(options.x).toBeGreaterThanOrEqual(mode.x + mode.width);
+  await expect(page.getByLabel('Tint back faces')).toBeVisible();
+  await page.getByRole('combobox', { name: 'Navigation' }).tap({ trial: true });
+  await home.tap({ trial: true });
+  if (isPhone(page)) await page.getByLabel('View options').tap();
+
+  // The joystick is there on a touch screen: a thumb moves while a finger looks around.
+  const stick = await box(page.locator('.sg-fly-pad__stick'));
+  const middle = { x: stick.x + stick.width / 2, y: stick.y + stick.height / 2 };
+  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...points: [number, number][]) =>
+    touch.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: points.map(([x, y], id) => ({ id, x, y })),
+    });
+  await send('touchStart', [middle.x, middle.y]);
+  await send('touchMove', [middle.x, middle.y - 50]);
+  const flying = await draws();
+  await expect.poll(draws).toBeGreaterThan(flying);
+  await send('touchStart', [middle.x, middle.y - 50], [x, y]);
+  await send('touchMove', [middle.x, middle.y - 50], [x + 40, y]);
+  await send('touchEnd');
+  await settled(page, draws); // it stops once released
+  expect(change(first, await viewOf(page))).toBeGreaterThan(30);
+
+  await page.getByRole('combobox', { name: 'Navigation' }).selectOption('orbit');
+  await expect(page.locator('.sg-fly-pad')).toHaveCount(0);
 });

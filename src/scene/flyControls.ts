@@ -8,6 +8,7 @@ import { EventDispatcher, MathUtils, Vector3, type PerspectiveCamera } from 'thr
  *   drag, one finger          look around (the scene follows the pointer)
  *   wheel, pinch              forward and back, towards the pointer
  *   right drag, two fingers   slide sideways, up and down
+ *   the joystick (`FlyPad`)   move, up / down, while a finger looks around
  *   W A S D or arrows, E / Q  move, up / down, with the focus; Shift: faster
  *
  * Speeds follow the distance to what is in sight: fast from afar, slow close to
@@ -17,7 +18,8 @@ import { EventDispatcher, MathUtils, Vector3, type PerspectiveCamera } from 'thr
 
 const PITCH_MAX = MathUtils.degToRad(89);
 
-type Move = readonly [right: number, up: number, forward: number];
+/** Moves along the axes of the view, each in -1..1. */
+export type Move = readonly [right: number, up: number, forward: number];
 
 /** Keys by place on the keyboard (`event.code`), whatever its layout. */
 const KEYS: Readonly<Record<string, Move>> = {
@@ -54,6 +56,7 @@ export class FlyControls extends EventDispatcher<FlyEvents> {
   private readonly pointers = new Map<number, Point & { slide: boolean }>();
   private readonly keys = new Set<string>();
   private fast = false;
+  private pushed: Move = [0, 0, 0];
   private measured = { time: -Infinity, distance: 0, cost: 0 };
   private lastStep = 0;
   private readonly listeners = new AbortController();
@@ -104,13 +107,25 @@ export class FlyControls extends EventDispatcher<FlyEvents> {
   /** For drei's `Bounds`, which calls it after moving the camera: nothing to follow. */
   update() {}
 
-  /** Moves with the keys held, before an image. Returns whether another one is needed. */
+  /** Moves held on the joystick, until the next call. */
+  push(move: Move) {
+    if (!this.held) this.lastStep = performance.now();
+    this.pushed = move;
+    this.dispatchEvent({ type: 'change' });
+  }
+
+  /** Whether a key or the joystick moves the camera. */
+  private get held(): boolean {
+    return this.keys.size > 0 || this.pushed.some(Boolean);
+  }
+
+  /** Moves with the keys and the joystick held, before an image. Returns whether another one is needed. */
   step(now: number): boolean {
     const seconds = MathUtils.clamp((now - this.lastStep) / 1000, 0, 0.1);
     this.lastStep = now;
-    if (!this.keys.size) return false;
+    if (!this.held) return false;
     const length = this.distance() * seconds * (this.fast ? 3 : 0.8);
-    const move = new Vector3();
+    const move = new Vector3(...this.pushed);
     for (const code of this.keys) move.add(new Vector3(...(KEYS[code] ?? [0, 0, 0])));
     if (length && move.lengthSq()) this.slide(...move.multiplyScalar(length).toArray());
     return true;
@@ -246,7 +261,7 @@ export class FlyControls extends EventDispatcher<FlyEvents> {
     if (!KEYS[event.code]) return;
     event.preventDefault(); // the arrows would scroll
     if (this.keys.has(event.code)) return;
-    if (!this.keys.size) this.lastStep = performance.now();
+    if (!this.held) this.lastStep = performance.now();
     this.keys.add(event.code);
     this.dispatchEvent({ type: 'change' });
   }

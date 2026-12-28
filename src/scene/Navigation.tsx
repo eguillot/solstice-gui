@@ -2,7 +2,7 @@ import { OrbitControls } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import type { Box3, Group, PerspectiveCamera } from 'three';
-import { FlyControls } from './flyControls';
+import { FlyControls, type Move } from './flyControls';
 import { distanceAround, distanceAt, pointInSight } from './sight';
 
 /** Two ways to move in the 3D view: through the scene, or around a point. */
@@ -12,11 +12,13 @@ interface Props {
   content: RefObject<Group | null>;
   /** The scene's box; empty when nothing is drawn. */
   box: Box3 | null;
+  /** Set to what the joystick calls, in fly mode. */
+  pushRef: RefObject<((move: Move) => void) | null>;
   /** The user moves the camera. */
   onMove: () => void;
 }
 
-function Fly({ content, box, onMove }: Props) {
+function Fly({ content, box, pushRef, onMove }: Props) {
   const camera = useThree((s) => s.camera) as PerspectiveCamera; // the Canvas's default one
   const element = useThree((s) => s.gl.domElement);
   const invalidate = useThree((s) => s.invalidate);
@@ -39,13 +41,15 @@ function Fly({ content, box, onMove }: Props) {
     fly.addEventListener('start', () => latest.current.onMove());
     fly.addEventListener('change', () => invalidate());
     controls.current = fly;
+    pushRef.current = (move) => fly.push(move);
     set({ controls: fly }); // so that Bounds lets the user interrupt a framing
     return () => {
       fly.dispose();
       controls.current = null;
+      pushRef.current = null;
       set({ controls: null });
     };
-  }, [camera, element, content, invalidate, set]);
+  }, [camera, element, content, pushRef, invalidate, set]);
 
   useEffect(() => {
     if (controls.current && box) controls.current.size = diagonal(box);
@@ -58,7 +62,7 @@ function Fly({ content, box, onMove }: Props) {
   return null;
 }
 
-function Orbit({ content, box, onMove }: Props) {
+function Orbit({ content, box, onMove }: Omit<Props, 'pushRef'>) {
   const camera = useThree((s) => s.camera);
   // Around what the camera looks at: the view does not move when the mode changes.
   const [target] = useState(() => pointInSight(camera, content.current, box));

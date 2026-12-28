@@ -9,6 +9,7 @@ import {
   Vector3,
 } from 'three';
 import { FlyControls } from '../src/scene/flyControls';
+import { deflection } from '../src/ui/deflection';
 import { distanceAround, distanceAt, pointInSight } from '../src/scene/sight';
 
 let page: EventTarget;
@@ -132,6 +133,17 @@ describe('FlyControls', () => {
     near(camera.position, [0, 3.8, 3]);
   });
 
+  it('moves in proportion of the push of the joystick', () => {
+    const { camera, controls, image } = setup();
+    vi.advanceTimersByTime(5000);
+    controls.push([0, 0, 0.5]);
+    expect(image(100)).toBe(true);
+    near(camera.position, [0, 0.4, 0]);
+    controls.push([0, 0, 0]);
+    expect(image(100)).toBe(false);
+    near(camera.position, [0, 0.4, 0]);
+  });
+
   it('asks for images only while something moves', () => {
     const { controls, seen, send, pointer, image } = setup();
     expect(image(100)).toBe(false);
@@ -169,6 +181,20 @@ describe('FlyControls', () => {
     expect(wheel.defaultPrevented).toBe(false);
     expect(image(100)).toBe(false);
     near(camera.position, [0, 0, 0]);
+  });
+});
+
+describe('deflection', () => {
+  it('pushes in the direction of the finger, 1 at most, finer near the middle', () => {
+    expect(deflection(3, -3, 50)).toEqual([0, 0]); // dead zone
+    const [right, forward] = deflection(0, -50, 50);
+    expect(right).toBeCloseTo(0);
+    expect(forward).toBeCloseTo(1);
+    const [r, f] = deflection(300, 300, 50); // beyond the edge
+    expect(Math.hypot(r, f)).toBeCloseTo(1);
+    expect(r).toBeGreaterThan(0);
+    expect(f).toBeLessThan(0);
+    expect(deflection(25, 0, 50)[0]).toBeLessThan(0.5);
   });
 });
 

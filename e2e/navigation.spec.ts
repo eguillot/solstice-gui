@@ -98,3 +98,24 @@ test('a click selects, a drag that looks around does not', async ({ page }) => {
   await canvas.click({ position: { ...tower, x: tower.x + 60 } });
   await expect(selected).toContainText('cylinder');
 });
+
+test('the joystick, chosen in the menu, moves with the mouse', async ({ page }) => {
+  const draws = await openField(page);
+  const first = await viewOf(page);
+  const stick = page.locator('.sg-fly-pad__stick');
+  await expect(stick).toHaveCount(0);
+  await navigation(page).selectOption('Fly + joystick');
+  await settled(page, draws);
+  for (const control of [stick, page.getByRole('button', { name: 'Up' })]) {
+    const before = await viewOf(page);
+    await control.hover({ position: { x: 26, y: 10 } });
+    await page.mouse.down();
+    await page.waitForTimeout(500);
+    await page.mouse.up();
+    await settled(page, draws); // it stops once released
+    expect(change(before, await viewOf(page))).toBeGreaterThan(30);
+  }
+  await page.getByRole('button', { name: 'Home view' }).click();
+  await settled(page, draws);
+  expect(change(first, await viewOf(page))).toBeLessThan(10);
+});
