@@ -134,6 +134,14 @@ the materials: no shader or buffer is built again.
 `file.pivots.aims`, as one `LineSegments` per kind (`rays.ts` builds the
 segments).
 
+## Waiting for a load
+
+What opens or reads files runs in `whileLoading` (`app/loading.ts`), which puts the
+waiting wheel (`ui/LoadingWheel.tsx`) on the page and lets the browser draw it before
+starting. Reading a large scene blocks the page, so nothing in JavaScript can show
+or turn the wheel: its delay of 1 second and its turning are CSS animations of
+`opacity` and `transform`, which browsers run apart from the page's code.
+
 ## Assets
 
 STL and PPM paths are resolved by `io/assets.ts` the way Solstice
