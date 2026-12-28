@@ -9,7 +9,9 @@ const css = readFileSync(new URL('../src/ui/app.css', import.meta.url), 'utf8');
 
 /** Every selector of the stylesheet (comments and at-rule headers dropped). */
 function selectors(text: string): string[] {
-  const noComments = text.replace(/\/\*[\s\S]*?\*\//g, '');
+  const noComments = text
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/@keyframes sg-[\w-]+ \{(?:[^{}]*\{[^{}]*\})*\s*\}/g, '');
   const out: string[] = [];
   for (const m of noComments.matchAll(/([^{}]+)\{/g)) {
     const prelude = (m[1] ?? '').trim();

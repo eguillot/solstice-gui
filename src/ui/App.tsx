@@ -5,6 +5,7 @@ import { useAppStore, useAppStoreApi } from '../app/storeContext';
 import { findNode } from '../model/outline';
 import { DiagnosticsBar } from './DiagnosticsBar';
 import { canSwitchFocus, effectiveFocus, gridTemplate, useLayoutSize, type Focus } from './layout';
+import { LoadingWheel, PaneLoading } from './LoadingWheel';
 import { OutlineTree } from './OutlineTree';
 import { PropertiesPanel } from './PropertiesPanel';
 import { isTextField, useUnsavedWarning } from './unsaved';
@@ -128,7 +129,7 @@ export function App() {
       )}
       {areas.view && (
         <main className="sg-viewport">
-          <Suspense fallback={<p className="sg-hint">Loading 3D view…</p>}>
+          <Suspense fallback={<PaneLoading />}>
             <Viewport compact={compact} hidden={shown === 'text'} />
           </Suspense>
         </main>
@@ -165,6 +166,7 @@ export function App() {
         </aside>
       )}
       <DiagnosticsBar compact={compact} />
+      <LoadingWheel />
     </div>
   );
 }

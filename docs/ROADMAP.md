@@ -154,6 +154,8 @@ Tick a box in the same PR that delivers it.
       embedded
 - [x] Fly mode in the 3D view, by default, beside Orbit, with a joystick on the view and a home button
       ([#117](https://github.com/eguillot/solstice-gui/issues/117))
+- [x] A waiting wheel when loading takes more than 1 second
+      ([#119](https://github.com/eguillot/solstice-gui/issues/119))
 - [ ] Distance measurement, screenshots
 - [ ] Report the upstream findings to Méso-Star (D10, D11, hemisphere disc
       return code — see OPEN_QUESTIONS)

@@ -1,4 +1,5 @@
 import { useRef, useState, type ChangeEvent } from 'react';
+import { whileLoading } from '../app/loading';
 import type { InputFile } from '../app/store';
 import { useEditorOptions } from '../app/options';
 import { useAppStore, useAppStoreApi } from '../app/storeContext';
@@ -77,9 +78,11 @@ export function Toolbar({ focus, onFocus, compact, project }: ToolbarProps) {
     if (!example || !confirmDiscard(edited, guardUnsaved)) return;
     asked.current = id;
     try {
-      const files = await example.load();
-      setExampleError(false);
-      if (asked.current === id) await openFiles(files);
+      await whileLoading(store, async () => {
+        const files = await example.load();
+        setExampleError(false);
+        if (asked.current === id) await openFiles(files);
+      });
     } catch {
       setExampleError(true);
     }
@@ -232,7 +235,10 @@ export function Toolbar({ focus, onFocus, compact, project }: ToolbarProps) {
         {candidates.length > 1 && file ? (
           <select
             value={file.path}
-            onChange={(e) => void switchTo(e.target.value)}
+            onChange={(e) => {
+              const path = e.target.value;
+              void whileLoading(store, () => switchTo(path));
+            }}
             aria-label="Scene"
           >
             {candidates.map((c) => (
@@ -263,7 +269,10 @@ export function Toolbar({ focus, onFocus, compact, project }: ToolbarProps) {
           Run from{' '}
           <select
             value={file.runDir}
-            onChange={(e) => void setRunDir(e.target.value)}
+            onChange={(e) => {
+              const dir = e.target.value;
+              void whileLoading(store, () => setRunDir(dir));
+            }}
             aria-label="Run folder"
           >
             {folders.map((d) => (
