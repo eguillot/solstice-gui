@@ -10,22 +10,10 @@ import { EventDispatcher, MathUtils, Vector3, type PerspectiveCamera } from 'thr
  *   right drag, two fingers   slide sideways, up and down
  *   W A S D or arrows, E / Q  move, up / down, with the focus; Shift: faster
  *
- * The speeds are the same everywhere in the scene, near an object or far from
- * everything: they depend on its size only.
+ * Speeds follow the distance to what is in sight: fast from afar, slow close to
+ * an object, never so slow that one could not go through it. The owner preferred
+ * it to a constant speed, after trying both (PR #118).
  */
-
-/** Speeds, as shares of the scene's size (its diagonal), set by feel. */
-const KEYS_PER_SECOND = 1 / 30;
-/** With Shift. */
-const FASTER = 5;
-const WHEEL_PER_NOTCH = 1 / 100;
-/** Per pixel of a right drag, or of the middle of two fingers. */
-const SLIDE = 1 / 5000;
-/** Per pixel between two fingers. */
-const PINCH = 1 / 2000;
-
-/** Pixels (or lines, or pages) the browsers tell for a notch of the wheel. */
-const NOTCH = [100, 3, 1] as const;
 
 const PITCH_MAX = MathUtils.degToRad(89);
 
@@ -58,20 +46,26 @@ interface FlyEvents {
 }
 
 export class FlyControls extends EventDispatcher<FlyEvents> {
+  /** Size of the scene (diagonal): bounds of the speeds. */
+  size = 100;
   /** Not used to fly: drei's `Bounds` keeps the point it frames in the controls. */
   readonly target = new Vector3();
 
   private readonly pointers = new Map<number, Point & { slide: boolean }>();
   private readonly keys = new Set<string>();
   private fast = false;
+  private measured = { time: -Infinity, distance: 0, cost: 0 };
   private lastStep = 0;
   private readonly listeners = new AbortController();
 
-  /** `size`: the scene's diagonal, which sets the speeds. */
+  /**
+   * `distanceAt(x, y)`: distance to what is drawn at a point of the view, in
+   * normalized device coordinates, null for none.
+   */
   constructor(
     private readonly camera: PerspectiveCamera,
     private readonly element: HTMLElement,
-    private readonly size: () => number,
+    private readonly distanceAt: (x: number, y: number) => number | null,
   ) {
     super();
     const { signal } = this.listeners;
@@ -115,11 +109,25 @@ export class FlyControls extends EventDispatcher<FlyEvents> {
     const seconds = MathUtils.clamp((now - this.lastStep) / 1000, 0, 0.1);
     this.lastStep = now;
     if (!this.keys.size) return false;
-    const length = this.size() * KEYS_PER_SECOND * seconds * (this.fast ? FASTER : 1);
+    const length = this.distance() * seconds * (this.fast ? 3 : 0.8);
     const move = new Vector3();
     for (const code of this.keys) move.add(new Vector3(...(KEYS[code] ?? [0, 0, 0])));
     if (length && move.lengthSq()) this.slide(...move.multiplyScalar(length).toArray());
     return true;
+  }
+
+  /** Distance that sets the speeds, at a point of the view. */
+  private distance(x = 0, y = 0): number {
+    // It looks at every object: measured a few times a second at most, and for
+    // a tenth of the time at most (large scene, slow device).
+    const now = performance.now();
+    if (now - this.measured.time > Math.max(200, 10 * this.measured.cost)) {
+      const seen = this.distanceAt(x, y) ?? this.size / 3;
+      const distance = MathUtils.clamp(seen, this.size / 200, this.size);
+      const time = performance.now();
+      this.measured = { time, distance, cost: time - now };
+    }
+    return this.measured.distance;
   }
 
   /** Moves the camera by `change`, and says so before and after. */
@@ -176,6 +184,7 @@ export class FlyControls extends EventDispatcher<FlyEvents> {
       y: event.clientY,
       slide: event.button === 2 || event.button === 1,
     });
+    this.measured.time = -Infinity;
   }
 
   private move(event: PointerEvent) {
@@ -204,23 +213,27 @@ export class FlyControls extends EventDispatcher<FlyEvents> {
     const middle = (a: Point, b: Point) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
     const spread = (a: Point, b: Point) => Math.max(1, Math.hypot(a.x - b.x, a.y - b.y));
     const to = middle(a1, b1);
-    this.slideBy(middle(a0, b0), to);
-    this.towards(this.ndc(to.x, to.y), (spread(a1, b1) - spread(a0, b0)) * PINCH * this.size());
+    const distance = this.slideBy(middle(a0, b0), to);
+    this.towards(this.ndc(to.x, to.y), distance * (1 - spread(a0, b0) / spread(a1, b1)));
   }
 
-  /** Slides the view as the pointer goes from a point of the page to another. */
-  private slideBy(from: Point, to: Point) {
-    const unit = SLIDE * this.size();
+  /** Slides what is under a point of the page to another; returns its distance. */
+  private slideBy(from: Point, to: Point): number {
+    const distance = this.distance(...this.ndc(to.x, to.y));
+    const height = 2 * distance * Math.tan(MathUtils.degToRad(this.camera.fov) / 2);
+    const unit = height / this.element.clientHeight;
     this.slide(-(to.x - from.x) * unit, (to.y - from.y) * unit, 0);
+    return distance;
   }
 
   private wheel(event: WheelEvent) {
     event.preventDefault();
     if (!event.deltaY) return;
+    const pixels = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 400 : 1);
     // A trackpad pinch comes as a wheel with Ctrl, in small steps.
-    const notches = (event.deltaY / (NOTCH[event.deltaMode] ?? 100)) * (event.ctrlKey ? 5 : 1);
-    const length = MathUtils.clamp(notches, -3, 3) * WHEEL_PER_NOTCH * this.size();
-    this.towards(this.ndc(event.clientX, event.clientY), -length);
+    const share = 1 - 0.95 ** (Math.min(300, Math.abs(pixels)) * (event.ctrlKey ? 0.1 : 0.02));
+    const at = this.ndc(event.clientX, event.clientY);
+    this.towards(at, -Math.sign(pixels) * share * this.distance(...at));
   }
 
   private key(event: KeyboardEvent) {

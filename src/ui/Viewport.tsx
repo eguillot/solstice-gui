@@ -32,16 +32,10 @@ import { SunControl } from './SunControl';
 function AutoFit({
   movedRef,
   homeCount,
-  sizeRef,
   content,
 }: {
   movedRef: RefObject<boolean>;
   homeCount: number;
-  /**
-   * Set to the diagonal of what is framed: the speeds of the fly mode. So they
-   * change with the framing only, never under a user who has moved.
-   */
-  sizeRef: RefObject<number>;
   content: RefObject<Group | null>;
 }) {
   const bounds = useBounds();
@@ -69,7 +63,6 @@ function AutoFit({
       if (!needsFraming(framed.current, box)) return;
       framed.current = box;
       const target = boxToFrame(box);
-      sizeRef.current = target.min.distanceTo(target.max);
       bounds.refresh(target);
       // fit() keeps the direction from the box's centre to the camera, which
       // may be below it: give it the usual one, then animate from where it is.
@@ -80,7 +73,7 @@ function AutoFit({
       invalidate(); // the framing is animated from the next frame on
     });
     return () => cancelAnimationFrame(id);
-  }, [bounds, camera, invalidate, movedRef, sizeRef, content, yaml, stl, loadCount, homeCount]);
+  }, [bounds, camera, invalidate, movedRef, content, yaml, stl, loadCount, homeCount]);
   return null;
 }
 
@@ -127,20 +120,18 @@ function SunAndNavigation({
   content,
   showRays,
   mode,
-  sizeRef,
   onMove,
 }: {
   content: RefObject<Group | null>;
   showRays: boolean;
   mode: NavigationMode;
-  sizeRef: RefObject<number>;
   onMove: () => void;
 }) {
   const box = useSceneBox(content);
   return (
     <>
       <SunDrawing box={box} showRays={showRays} />
-      <Navigation mode={mode} content={content} box={box} size={sizeRef} onMove={onMove} />
+      <Navigation mode={mode} content={content} box={box} onMove={onMove} />
     </>
   );
 }
@@ -233,7 +224,6 @@ export function Viewport({
   const [navigation, setNavigation] = useState<NavigationMode>('fly');
   const [homeCount, setHomeCount] = useState(0);
   const movedRef = useRef(false);
-  const sizeRef = useRef(100);
   const onMove = useCallback(() => {
     movedRef.current = true;
   }, []);
@@ -275,15 +265,9 @@ export function Viewport({
           <group ref={content}>
             <SceneContent showBack={showBack} showAnchors={showAnchors} />
           </group>
-          <AutoFit movedRef={movedRef} homeCount={homeCount} sizeRef={sizeRef} content={content} />
+          <AutoFit movedRef={movedRef} homeCount={homeCount} content={content} />
         </Bounds>
-        <SunAndNavigation
-          content={content}
-          showRays={showRays}
-          mode={navigation}
-          sizeRef={sizeRef}
-          onMove={onMove}
-        />
+        <SunAndNavigation content={content} showRays={showRays} mode={navigation} onMove={onMove} />
       </Canvas>
       <div className="sg-viewport__nav">
         <button

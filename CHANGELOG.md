@@ -13,7 +13,6 @@ release (`scripts/release-notes.sh`, skill `release`).
   around a point. Drag or one finger looks around, the wheel or a pinch moves
   forward and back, a right drag or two fingers slide; after a click in the view,
   the keys W A S D or the arrows move, E and Q go up and down, Shift goes faster.
-  The speed is the same everywhere in the scene.
 - 3D view: a _Home view_ button, back to the whole scene as at first.
 
 ### Changed
