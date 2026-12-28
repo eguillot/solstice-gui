@@ -19,16 +19,22 @@ async function painted(): Promise<void> {
 export const addLoading = (store: AppStore, n: number) =>
   store.setState((s) => ({ loading: s.loading + n }));
 
+/** The start of the last load of each editor. */
+const starts = new WeakMap<AppStore, Promise<unknown>>();
+
 /**
  * Runs `work`, which opens or reads files, with the waiting wheel ready
  * (`ui/LoadingWheel.tsx`). Reading a large scene blocks the page: the wheel has
  * to be on the page before, and CSS alone shows it when its time comes. It is
- * removed once the 3D view has drawn the scene.
+ * removed once the 3D view has drawn the scene. Loads start in the order asked:
+ * the last one asked for is the one shown.
  */
 export async function whileLoading<T>(store: AppStore, work: () => Promise<T>): Promise<T> {
   addLoading(store, 1);
   try {
-    await painted();
+    const start = Promise.all([starts.get(store), painted()]);
+    starts.set(store, start);
+    await start;
     return await work();
   } finally {
     // The view draws in the image that follows the change, or in the next one.
