@@ -7,6 +7,12 @@ release (`scripts/release-notes.sh`, skill `release`).
 
 ## [Unreleased]
 
+### Added
+
+- Three examples: the small solar furnace of NREL (from Tonatiuh), a field of
+  1,971 pentagonal heliostats (benchmark of Tonatiuh++) and an ideal parabolic
+  dish, whose power and flux are known.
+
 ### Changed
 
 - _Load example_: all the names follow the same order (kind of plant, name, size,

@@ -42,11 +42,30 @@ export const EXAMPLES: readonly Example[] = [
     title: 'Solar tower: Thémis, 107 heliostats, 5,564 mirrors',
     load: () => files({ 'themis.yaml': import('../../examples/themis.yaml?raw') }),
   },
+  // From the benchmark of Tonatiuh++, CC BY 4.0: source and changes in the file's header.
+  {
+    id: 'pentagonal-field',
+    title: 'Solar tower: pentagonal mirrors, 1,971 heliostats, 1,971 mirrors',
+    load: () =>
+      files({ 'pentagonal-field.yaml': import('../../examples/pentagonal-field.yaml?raw') }),
+  },
   // Written by scripts/odeillo.ts from published plans.
   {
     id: 'odeillo',
     title: 'Solar furnace: Odeillo, 63 heliostats, 20,666 mirrors',
     load: () => files({ 'odeillo.yaml': import('../../examples/odeillo.yaml?raw') }),
+  },
+  // From a scene of Tonatiuh, GPL v3 or later: source and changes in the file's header.
+  {
+    id: 'nrel-furnace',
+    title: 'Solar furnace: NREL, 1 heliostat, 26 mirrors',
+    load: () => files({ 'nrel-furnace.yaml': import('../../examples/nrel-furnace.yaml?raw') }),
+  },
+  // Written for the app: the answers are known.
+  {
+    id: 'parabolic-dish',
+    title: 'Parabolic dish: ideal dish, 1 module, 1 mirror',
+    load: () => files({ 'parabolic-dish.yaml': import('../../examples/parabolic-dish.yaml?raw') }),
   },
   // By PROMES-CNRS, GPL v3 or later: sources and authors in each file's header.
   {

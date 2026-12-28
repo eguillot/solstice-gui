@@ -2,14 +2,26 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Plugin } from 'vite';
 
-/** The scenes by PROMES-CNRS of _Load example_, whose STL files carry no notice of their own. */
+/** The scenes of _Load example_ by others; the STL files carry no notice of their own. */
 const EXAMPLES = `Example scenes by PROMES-CNRS — GPL-3.0-or-later
 
 microsolr.yaml, pylon.stl, support-tube.stl: Copyright (C) CNRS 2017.
 linear-fresnel.yaml, dampers.stl, solar-tower.yaml: Copyright (C) CNRS 2018.
 Tutorials of https://www.labex-solstice.fr/solstice-software/, under the GNU
 General Public License, version 3 or (at your option) any later version:
-https://www.gnu.org/licenses/`;
+https://www.gnu.org/licenses/
+
+Example scene of Tonatiuh — GPL-3.0-or-later
+
+nrel-furnace.yaml: converted from SolarFurnace_normal.tnh, Copyright (C) 2008
+by the Tonatiuh Software Development Team, https://github.com/iat-cener/tonatiuh
+
+Example scene of Tonatiuh++ — CC-BY-4.0
+
+pentagonal-field.yaml: converted from Manuel Jesús Blanco Muriel, "Tonatiuh++
+Benchmark v1: Target-Aligned Heliostat Field of Pentagonal Heliostats Reference
+Dataset", 2026, https://doi.org/10.5281/zenodo.20395329, under
+https://creativecommons.org/licenses/by/4.0/; the changes are listed in the file.`;
 
 /**
  * Emits THIRD_PARTY_LICENSES.txt next to a build: the name, version, licence
@@ -27,7 +39,12 @@ export function thirdPartyLicenses(): Plugin {
       for (const out of Object.values(bundle)) {
         if (out.type !== 'chunk') continue;
         for (const id of out.moduleIds) {
-          if (/\/examples\/(microsolr|linear-fresnel|solar-tower)\.yaml/.test(id)) examples = true;
+          if (
+            /\/examples\/(microsolr|linear-fresnel|solar-tower|nrel-furnace|pentagonal-field)\.yaml/.test(
+              id,
+            )
+          )
+            examples = true;
           const at = id.lastIndexOf('node_modules/');
           if (at < 0) continue;
           const rest = id.slice(at + 'node_modules/'.length).split('/');

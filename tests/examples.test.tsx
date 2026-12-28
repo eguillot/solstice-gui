@@ -27,10 +27,12 @@ describe('Load example', { timeout: 20_000 }, () => {
     // The number of mirrors in its name: the objects with a mirror side.
     const objects = objectsOf(file?.scene.roots ?? []);
     const mirrors = objects.filter((o) => [o.front, o.back].includes('mirror')).length;
-    expect(example.title).toContain(`, ${mirrors.toLocaleString('en')} mirrors`);
+    expect(example.title).toMatch(
+      new RegExp(`, ${mirrors.toLocaleString('en')} mirror${mirrors > 1 ? 's' : ''}$`),
+    );
   });
   it('names them all the same way: kind of plant, name, size, mirrors', () => {
     for (const { title } of EXAMPLES)
-      expect(title).toMatch(/^[A-Z][^:]+: .+, [\d,]+ (heliostats|modules), [\d,]+ mirrors$/);
+      expect(title).toMatch(/^[A-Z][^:]+: .+, [\d,]+ (heliostats?|modules?), [\d,]+ mirrors?$/);
   });
 });

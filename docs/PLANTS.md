@@ -33,7 +33,8 @@ What it means for a scene:
 - **A furnace reflects twice**: flat heliostats, then a fixed concentrator.
 
 The examples of the app are listed in the [README](../README.md): `solar-tower.yaml` has
-393 heliostats of one mirror, `microsolr.yaml` the three trough modules of MICROSOL-R.
+393 heliostats of one mirror, `pentagonal-field.yaml` 1,971, `microsolr.yaml` the three
+trough modules of MICROSOL-R, `nrel-furnace.yaml` a furnace with the dimensions of HFSF.
 
 ## Tower plants
 
