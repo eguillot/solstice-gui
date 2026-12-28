@@ -152,6 +152,8 @@ Tick a box in the same PR that delivers it.
 - [x] Rename an anchor (`&name`) with all its aliases
 - [x] Day and night themes, following the system or chosen; set by the host when
       embedded
+- [x] Fly mode in the 3D view, by default, beside Orbit, with a joystick on the view and a home button
+      ([#117](https://github.com/eguillot/solstice-gui/issues/117))
 - [ ] Distance measurement, screenshots
 - [ ] Report the upstream findings to Méso-Star (D10, D11, hemisphere disc
       return code — see OPEN_QUESTIONS)
@@ -177,13 +179,13 @@ only on laptop and desktop screens.
 - [x] 3D view on a phone: overlays and the diagnostics list must not cover
       the scene (compact: diagnostics folded to a one-line summary, view
       options folded to a button)
-- [ ] Touch: orbit/pan/zoom gestures, tap to select, controls sized for
+- [ ] Touch: gestures in the 3D view, tap to select, controls sized for
       fingers. Done: 44 px controls on touch screens, tap to select in the
-      tree; orbit/pan/zoom and tap in the 3D view use the OrbitControls and
-      three.js defaults, still to try on a real iPhone and iPad: the e2e
+      tree; one and two fingers in the 3D view (Fly: `scene/flyControls.ts`,
+      Orbit: OrbitControls) and tap to select, still to try on a real iPhone and iPad: the e2e
       phone and tablet projects run Chromium with device metrics, so Safari
       (`100dvh`, `<details>` styling, `env(safe-area-inset-bottom)`, touch
-      events in OrbitControls) is not covered
+      events) is not covered
 - [x] Playwright smoke test on phone and tablet viewports (iPhone 16 Pro,
       iPad (gen 7), with Chromium's device emulation)
 

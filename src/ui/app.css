@@ -652,6 +652,74 @@
   height: 100%;
 }
 
+/* The view has the focus, so the fly mode's keys: any key shows it, hence faint. */
+.sg-viewport__inner canvas:focus-visible {
+  outline: 1px solid color-mix(in srgb, var(--sg-accent) 60%, transparent);
+  outline-offset: -1px;
+}
+
+.sg-viewport__nav {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.75rem;
+  display: flex;
+  gap: 0.3rem;
+}
+
+/* The joystick: in the corners, under the thumbs; the view stays free between. */
+.sg-fly-pad {
+  position: absolute;
+  inset: auto 14px 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  pointer-events: none;
+}
+
+.solstice-gui .sg-fly-pad__stick,
+.solstice-gui .sg-fly-pad button {
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  color: var(--sg-text);
+  border: 1px solid color-mix(in srgb, var(--sg-text) 35%, transparent);
+  background: color-mix(in srgb, var(--sg-bg) 45%, transparent);
+  border-radius: 50%;
+}
+
+.sg-fly-pad__stick {
+  display: grid;
+  place-items: center;
+  width: 112px;
+  height: 112px;
+}
+
+.sg-fly-pad__stick span {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--sg-text) 45%, transparent);
+}
+
+.sg-fly-pad__lifts {
+  display: grid;
+  gap: 8px;
+}
+
+.solstice-gui .sg-fly-pad button {
+  width: 52px;
+  height: 52px;
+  padding: 0;
+}
+
+.sg-viewport__nav button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .sg-viewport__overlay {
   position: absolute;
   top: 0.5rem;
@@ -683,6 +751,18 @@
 
 .sg-app:not(.sg-app--compact) .sg-viewport__overlay > summary {
   display: none;
+}
+
+.sg-app--compact .sg-viewport__nav {
+  z-index: 1; /* over the empty left of the options' first line */
+}
+
+.sg-app--compact .sg-viewport__overlay > summary {
+  justify-content: flex-end;
+}
+
+.sg-app--compact .sg-viewport__overlay > label {
+  display: inline-block;
 }
 
 .sg-app--compact .sg-viewport__overlay[open] {

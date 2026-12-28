@@ -42,7 +42,7 @@ editor is meant to join.
 - 3D view of every Solstice shape: cuboid, cylinder, sphere, STL, and the
   clipped plane, parabol, parabolic-cylinder, hyperbol and hemisphere, meshed
   as Solstice does. Colours by material, front and back sides, anchors.
-  Day and night themes.
+  Day and night themes. Fly through the scene or orbit around a point.
 - Sun direction (azimuth and elevation, as `solstice -D` takes them): pivots
   turn as Solstice turns them, with the sunlight, normal, reflected ray and
   target of each one.

@@ -108,6 +108,7 @@ for (const theme of THEMES)
       .setInputFiles({ name: 'ball.yaml', mimeType: 'text/yaml', buffer: Buffer.from(sphere) });
     await page.locator('.sg-tree__label', { hasText: 'ball' }).waitFor();
     await settled(page, draws);
+    await page.getByRole('combobox', { name: 'Navigation' }).selectOption('orbit');
     const box = await page.locator('canvas').boundingBox();
     if (!box) throw new Error('no view');
     // Turned from a corner: a drag that ends on the sphere selects it.

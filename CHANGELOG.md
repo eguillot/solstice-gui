@@ -9,11 +9,21 @@ release (`scripts/release-notes.sh`, skill `release`).
 
 ### Added
 
+- 3D view: a **Fly** mode to move through the scene, beside **Orbit**, which turns
+  around a point. Drag or one finger looks around, the wheel or a pinch moves
+  forward and back, a right drag or two fingers slide; after a click in the view,
+  the keys W A S D or the arrows move, E and Q go up and down, Shift goes faster.
+- **Fly + joystick**, in the same menu: a stick and two buttons on the view move,
+  while a finger or the mouse looks around. Chosen from the start on a touch screen.
+- 3D view: a _Home view_ button, back to the whole scene as at first.
 - Three examples: the small solar furnace of NREL (from Tonatiuh), a field of
   1,971 pentagonal heliostats (benchmark of Tonatiuh++) and an ideal parabolic
   dish, whose power and flux are known.
 
 ### Changed
+
+- 3D view: Fly is the mode by default; choose _Orbit_ in the menu of the view to
+  turn around the scene as before.
 
 - _Load example_: all the names follow the same order (kind of plant, name, size,
   number of mirrors), with the solar towers together.
