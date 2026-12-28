@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { useEditorOptions } from '../app/options';
+import { whileLoading } from '../app/loading';
 import { isYaml } from '../app/store';
 import { useAppStoreApi } from '../app/storeContext';
 import type { FileSource } from '../io/project';
@@ -51,8 +52,8 @@ export function useProject(): Project {
         const { file, edited, openFiles, addAssets } = store.getState();
         if (source.files.some((f) => isYaml(f.path))) {
           if (confirmDiscard(edited, guardUnsaved))
-            await openFiles(source.files, undefined, source.read);
-        } else if (file) await addAssets(source.files, source.read);
+            await whileLoading(store, () => openFiles(source.files, undefined, source.read));
+        } else if (file) await whileLoading(store, () => addAssets(source.files, source.read));
         else return 'No .yaml scene among these files.';
         return undefined;
       }),
@@ -70,12 +71,12 @@ export function useProject(): Project {
     reload: () =>
       run('The folder could not be read again', async () => {
         const { reload } = store.getState();
-        if ((await reload()) !== 'changed') return undefined;
+        if ((await whileLoading(store, () => reload())) !== 'changed') return undefined;
         const replace = window.confirm(
           `${name()} changed on the disk, and you have unsaved changes. ` +
             'Replace them with the version on the disk? Undo brings them back.',
         );
-        if (replace) await reload(true);
+        if (replace) await whileLoading(store, () => reload(true));
         return undefined;
       }),
   };

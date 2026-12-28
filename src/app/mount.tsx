@@ -11,6 +11,7 @@ import type { EditorOptionsInput } from './options';
 import { OptionsProvider } from './OptionsProvider';
 import { allDiagnostics, createAppStore, type InputFile } from './store';
 import { StoreProvider } from './StoreProvider';
+import { whileLoading } from './loading';
 import { isFollowTyping, type FollowTyping } from './follow';
 import { isThemeChoice, type ThemeChoice } from './theme';
 
@@ -234,7 +235,7 @@ export function mount(element: HTMLElement, options: MountOptions = {}): EditorH
 
   async function open(yaml: YamlFile): Promise<void> {
     const files = [...assets, { path: yaml.path, blob: new Blob([yaml.text]) }];
-    await store.getState().openFiles(files, yaml.path);
+    await whileLoading(store, () => store.getState().openFiles(files, yaml.path));
   }
 
   const root = createRoot(element);
@@ -258,7 +259,8 @@ export function mount(element: HTMLElement, options: MountOptions = {}): EditorH
     setAssets: async (next) => {
       if (!mounted) return;
       assets = inputFiles(next);
-      await store.getState().setAssets(assets);
+      const files = assets;
+      await whileLoading(store, () => store.getState().setAssets(files));
     },
     getText: () => store.getState().currentText(),
     select: (id) => {

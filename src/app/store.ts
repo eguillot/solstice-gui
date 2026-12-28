@@ -174,6 +174,8 @@ export interface AppState {
   editCount: number;
   /** Bumped when a file is shown, never by an edit or by files read again: the 3D view frames it. */
   loadCount: number;
+  /** How many things are being loaded: the waiting wheel shows above 0 (`whileLoading`). */
+  loading: number;
   /**
    * Paths of the opened files whose text differs from the file read (unsaved
    * edits). Opening other files discards them: the UI asks first.
@@ -589,6 +591,7 @@ export function createAppStore({
       history: EMPTY_HISTORY,
       editCount: 0,
       loadCount: 0,
+      loading: 0,
       edited: new Set(),
       writable: new Set(),
       canReload: false,

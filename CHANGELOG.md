@@ -15,6 +15,8 @@ release (`scripts/release-notes.sh`, skill `release`).
   the keys W A S D or the arrows move, E and Q go up and down, Shift goes faster.
 - **Fly + joystick**, in the same menu: a stick and two buttons on the view move,
   while a finger or the mouse looks around. Chosen from the start on a touch screen.
+- A waiting wheel when loading takes more than 1 second: a scene, an example, the
+  STL files, the 3D view.
 - 3D view: a _Home view_ button, back to the whole scene as at first.
 
 ### Changed
