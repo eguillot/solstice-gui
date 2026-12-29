@@ -18,6 +18,9 @@ release (`scripts/release-notes.sh`, skill `release`).
 - A waiting wheel when loading takes more than 1 second: a scene, an example, the
   STL files, the 3D view.
 - 3D view: a _Home view_ button, back to the whole scene as at first.
+- Three examples: the small solar furnace of NREL (from Tonatiuh), a field of
+  1,971 pentagonal heliostats (benchmark of Tonatiuh++) and an ideal parabolic
+  dish, whose power and flux are known.
 
 ### Changed
 

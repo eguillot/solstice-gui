@@ -104,3 +104,8 @@ The Thémis example is written by `scripts/themis.ts`, from E. Guillot, _Thémis
 solar tower plant: a short technical description_, PROMES-CNRS, 2026
 ([10.5281/zenodo.25632549](https://doi.org/10.5281/zenodo.25632549), CC BY 4.0),
 and the same thesis.
+The NREL furnace example is converted from a scene of
+[Tonatiuh](https://github.com/iat-cener/tonatiuh) (GPL v3 or later), and the
+field of pentagonal heliostats from the benchmark of Tonatiuh++, by M. J. Blanco
+([10.5281/zenodo.20395329](https://doi.org/10.5281/zenodo.20395329), CC BY 4.0);
+each file lists what was changed.
