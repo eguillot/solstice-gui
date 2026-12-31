@@ -147,7 +147,8 @@ or turn the wheel: its delay of 1 second and its turning are CSS animations of
 Only the 3D view needs WebGL 2, so a failure there must leave the rest, and the
 text being edited, alone. `ui/ViewGuard.tsx` stands around it: without WebGL 2 the
 view, hence three.js, is not even loaded; an error boundary catches what fails while
-React draws it, until _Try again_ or another scene. When the browser takes the
+React draws it, until _Try again_ or another scene. When the view's own file does not
+arrive, only reloading the page helps, and the message says so. When the browser takes the
 context back (a phone short of memory), `Viewport.tsx` says so until it returns.
 
 ## Assets

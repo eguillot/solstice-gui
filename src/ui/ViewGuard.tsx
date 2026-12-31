@@ -1,6 +1,6 @@
 import { Component, useState, type ReactNode } from 'react';
 import { useAppStore } from '../app/storeContext';
-import { hasWebGL2 } from './webgl';
+import { hasWebGL2, ViewNotLoaded } from './viewSupport';
 
 /** A message in place of the 3D view, or over it. */
 export function ViewNote({ title, children }: { title: string; children: ReactNode }) {
@@ -34,6 +34,16 @@ class ViewBoundary extends Component<BoundaryProps, { error: unknown }> {
   override render() {
     const error: unknown = this.state.error;
     if (error === null) return this.props.children;
+    if (error instanceof ViewNotLoaded)
+      return (
+        <ViewNote title="The 3D view could not be loaded.">
+          <p>The rest of the editor works, and your edits are kept.</p>
+          <p>
+            The network may be down, or a new version of the editor published. Save or export your
+            changes, then reload the page.
+          </p>
+        </ViewNote>
+      );
     return (
       <ViewNote title="The 3D view has failed.">
         <p>The rest of the editor works, and your edits are kept.</p>

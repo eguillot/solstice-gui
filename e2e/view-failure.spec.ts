@@ -60,3 +60,16 @@ test('says when the browser takes the graphics memory back, until it returns', a
   await settled(page, draws);
   expect(change(before, await viewOf(page))).toBeLessThan(10);
 });
+
+test('a 3D view whose file does not arrive asks to reload the page', async ({ page }) => {
+  await page.route(/\/Viewport-[^/]*\.js/, (route) => route.abort());
+  await page.goto('/');
+  const note = page.locator('.sg-viewport').getByRole('alert');
+  await expect(note).toContainText('could not be loaded');
+  await expect(note).toContainText('reload the page');
+  await expect(note.getByRole('button')).toHaveCount(0);
+
+  await page.getByRole('combobox', { name: 'Load example' }).selectOption('heliostat-field');
+  await expect(page.locator('.sg-tree__label', { hasText: 'control_room' })).toBeVisible();
+  await expect(note).toContainText('could not be loaded');
+});
