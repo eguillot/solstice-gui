@@ -23,6 +23,7 @@ import { RAY_LABELS } from '../scene/rays';
 import { SceneContent } from '../scene/SceneContent';
 import { FlyPad } from './FlyPad';
 import { SunControl } from './SunControl';
+import { ViewNote } from './ViewGuard';
 
 /**
  * Frames the camera on a scene when it is loaded. Later, when an edit or an
@@ -115,6 +116,30 @@ function SunDrawing({ box, showRays }: { box: Box3 | null; showRays: boolean }) 
       {showRays && <PivotRays size={diagonal || 10} />}
     </>
   );
+}
+
+/**
+ * Says when the browser takes back the graphics memory of the view (a phone
+ * short of it, a driver that restarts), and when it gives it again: three.js
+ * then sends everything anew, at the next image.
+ */
+function ContextWatch({ onLost }: { onLost: (lost: boolean) => void }) {
+  const canvas = useThree((s) => s.gl.domElement);
+  const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => {
+    const lost = () => onLost(true);
+    const restored = () => {
+      onLost(false);
+      invalidate();
+    };
+    canvas.addEventListener('webglcontextlost', lost);
+    canvas.addEventListener('webglcontextrestored', restored);
+    return () => {
+      canvas.removeEventListener('webglcontextlost', lost);
+      canvas.removeEventListener('webglcontextrestored', restored);
+    };
+  }, [canvas, invalidate, onLost]);
+  return null;
 }
 
 /** What depends on the scene's extent, measured once for both: the sun and the controls. */
@@ -249,9 +274,13 @@ export function Viewport({
     movedRef.current = true;
   }, []);
   const content = useRef<Group>(null);
+  const [lost, setLost] = useState(false);
+  /** Another number, another canvas, with a context of its own. */
+  const [attempt, setAttempt] = useState(0);
   return (
     <div className="sg-viewport__inner">
       <Canvas
+        key={attempt}
         // Drawn when something changes, not 60 times a second: a large field is costly.
         frameloop={hidden ? 'never' : 'demand'}
         camera={{ position: START.toArray(), up: [0, 0, 1], fov: 45, near: 0.1, far: 50000 }}
@@ -259,6 +288,7 @@ export function Viewport({
         onPointerMissed={() => select(null)}
         onCreated={({ gl }) => gl.domElement.setAttribute('aria-label', '3D view')}
       >
+        <ContextWatch onLost={setLost} />
         <color attach="background" args={[colors.background]} />
         <hemisphereLight
           color={colors.lights.sky}
@@ -385,6 +415,20 @@ export function Viewport({
           </select>
         </label>
       </details>
+      {lost && (
+        <ViewNote title="The 3D view has stopped: the browser took back its graphics memory.">
+          <p>It should come back by itself. The rest of the editor works.</p>
+          <button
+            type="button"
+            onClick={() => {
+              setLost(false);
+              setAttempt((n) => n + 1);
+            }}
+          >
+            Try again
+          </button>
+        </ViewNote>
+      )}
     </div>
   );
 }

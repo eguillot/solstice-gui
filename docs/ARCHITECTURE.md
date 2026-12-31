@@ -142,6 +142,14 @@ starting. Reading a large scene blocks the page, so nothing in JavaScript can sh
 or turn the wheel: its delay of 1 second and its turning are CSS animations of
 `opacity` and `transform`, which browsers run apart from the page's code.
 
+## When the 3D view cannot draw
+
+Only the 3D view needs WebGL 2, so a failure there must leave the rest, and the
+text being edited, alone. `ui/ViewGuard.tsx` stands around it: without WebGL 2 the
+view, hence three.js, is not even loaded; an error boundary catches what fails while
+React draws it, until _Try again_ or another scene. When the browser takes the
+context back (a phone short of memory), `Viewport.tsx` says so until it returns.
+
 ## Assets
 
 STL and PPM paths are resolved by `io/assets.ts` the way Solstice

@@ -166,6 +166,32 @@
   }
 }
 
+/* In the middle of the 3D view's place (ViewGuard.tsx). */
+.sg-view-note {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: min(26rem, 100% - 2rem);
+  height: fit-content;
+  max-height: 100%;
+  overflow: auto;
+  margin: auto;
+  padding: 1rem;
+  border: 1px solid var(--sg-border);
+  border-radius: 8px;
+  background: var(--sg-panel);
+}
+
+.sg-view-note p {
+  margin: 0.5rem 0;
+}
+
+.sg-view-note__detail {
+  color: var(--sg-muted);
+  font-size: 0.85em;
+  overflow-wrap: anywhere;
+}
+
 /* The grid template follows the size, the focus and the panes shown:
    gridTemplate() in src/ui/layout.ts, set inline on .sg-app. */
 
@@ -294,6 +320,7 @@
 }
 
 .sg-viewport {
+  position: relative;
   grid-area: view;
   min-width: 0;
   min-height: 0;
