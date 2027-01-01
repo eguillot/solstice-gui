@@ -7,6 +7,15 @@ release (`scripts/release-notes.sh`, skill `release`).
 
 ## [Unreleased]
 
+## [0.6.0] — 2027-01-01
+
+Fly through the scene, with a joystick on a phone; three examples with known
+results; and the editor, with your edits, stays when the 3D view cannot draw.
+
+**Host pages**: no change to the API. The 3D view starts in Fly mode, and the
+waiting wheel shows in the editor too. `mount()` now works without WebGL 2, so a
+host that did not load the editor in that case can (`docs/EMBEDDING.md`).
+
 ### Added
 
 - 3D view: a **Fly** mode to move through the scene, beside **Orbit**, which turns
@@ -26,7 +35,6 @@ release (`scripts/release-notes.sh`, skill `release`).
 
 - 3D view: Fly is the mode by default; choose _Orbit_ in the menu of the view to
   turn around the scene as before.
-
 - _Load example_: all the names follow the same order (kind of plant, name, size,
   number of mirrors), with the solar towers together.
 
@@ -347,7 +355,8 @@ First release of the library build for host pages, such as solstice-web
   architecture, ADRs, open questions, roadmap, embedding guide, agent guide
   and skills.
 
-[Unreleased]: https://github.com/eguillot/solstice-gui/compare/v0.5.1...HEAD
+[Unreleased]: https://github.com/eguillot/solstice-gui/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/eguillot/solstice-gui/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/eguillot/solstice-gui/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/eguillot/solstice-gui/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/eguillot/solstice-gui/compare/v0.3.0...v0.4.0
