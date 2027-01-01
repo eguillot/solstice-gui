@@ -159,7 +159,7 @@ export function App() {
           )}
           <div className="sg-tabpanel" role={tabs.length > 1 ? 'tabpanel' : undefined}>
             {shownTab === 'properties' ? (
-              <PaneGuard key="properties" name="properties pane">
+              <PaneGuard key="properties" name="properties pane" ofSelection>
                 <PropertiesPanel />
               </PaneGuard>
             ) : file ? (

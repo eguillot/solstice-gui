@@ -15,19 +15,27 @@ export function PaneNote({ title, children }: { title: string; children: ReactNo
 interface GuardProps {
   /** As in "The `name` has failed". */
   name: string;
+  /** The pane shows the selected node: another one is tried anew. */
+  ofSelection?: boolean;
   children: ReactNode;
 }
 
-class Boundary extends Component<GuardProps & { loadCount: number }, { error: unknown }> {
+interface BoundaryProps {
+  name: string;
+  /** What the pane shows: once it changes, the pane is tried anew. */
+  shown: string;
+  children: ReactNode;
+}
+
+class Boundary extends Component<BoundaryProps, { error: unknown }> {
   override state = { error: null };
 
   static getDerivedStateFromError(error: unknown) {
     return { error: error ?? new Error('unknown error') };
   }
 
-  override componentDidUpdate(before: { loadCount: number }) {
-    // Another scene is tried anew: the failure may come from the one before.
-    if (this.state.error !== null && before.loadCount !== this.props.loadCount)
+  override componentDidUpdate(before: BoundaryProps) {
+    if (this.state.error !== null && before.shown !== this.props.shown)
       this.setState({ error: null });
   }
 
@@ -60,7 +68,12 @@ class Boundary extends Component<GuardProps & { loadCount: number }, { error: un
 }
 
 /** Keeps a failure to its pane: React would remove the whole editor, edits included. */
-export function PaneGuard(props: GuardProps) {
-  const loadCount = useAppStore((s) => s.loadCount);
-  return <Boundary loadCount={loadCount} {...props} />;
+export function PaneGuard({ name, ofSelection = false, children }: GuardProps) {
+  // Another scene, or another node: the failure may come from the one before.
+  const shown = useAppStore((s) => `${s.loadCount} ${ofSelection ? s.selection : ''}`);
+  return (
+    <Boundary name={name} shown={shown}>
+      {children}
+    </Boundary>
+  );
 }

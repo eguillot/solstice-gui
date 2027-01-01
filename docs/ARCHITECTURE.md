@@ -146,8 +146,8 @@ or turn the wheel: its delay of 1 second and its turning are CSS animations of
 
 React removes the whole editor, and the text being edited, when a pane throws. So
 `ui/PaneGuard.tsx`, an error boundary, stands around the 3D view, the properties and
-the YAML editor: a message takes the place of the pane, until _Try again_ or another
-scene. When the pane's own file does not arrive (`ui/loadPane.ts`), only reloading the
+the YAML editor: a message takes the place of the pane, until _Try again_, another
+scene or, for the properties, another node. When the pane's own file does not arrive (`ui/loadPane.ts`), only reloading the
 page helps, and the message says so.
 
 Only the 3D view needs WebGL 2: without it, `ui/ViewGuard.tsx` does not even load the
