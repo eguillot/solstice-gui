@@ -32,6 +32,9 @@ release (`scripts/release-notes.sh`, skill `release`).
 
 ### Fixed
 
+- Without WebGL 2, or when the 3D view fails, the editor no longer disappears: a
+  message takes the place of the view, and the tree, the forms and the text go on.
+  A message also shows while the browser has taken back the view's graphics memory.
 - Phone on its side: the options of the 3D view (⚙) no longer go out of the view;
   they scroll, so _Follow typing_ can be reached.
 

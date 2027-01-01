@@ -6,6 +6,8 @@ import { findNode } from '../model/outline';
 import { DiagnosticsBar } from './DiagnosticsBar';
 import { canSwitchFocus, effectiveFocus, gridTemplate, useLayoutSize, type Focus } from './layout';
 import { LoadingWheel, PaneLoading } from './LoadingWheel';
+import { ViewGuard } from './ViewGuard';
+import { ViewNotLoaded } from './viewSupport';
 import { OutlineTree } from './OutlineTree';
 import { PropertiesPanel } from './PropertiesPanel';
 import { isTextField, useUnsavedWarning } from './unsaved';
@@ -20,7 +22,14 @@ const TABS: { value: RightTab; label: string }[] = [
 ];
 
 // three.js is the bulk of the bundle: load it after the UI shell.
-const Viewport = lazy(() => import('./Viewport').then((m) => ({ default: m.Viewport })));
+const Viewport = lazy(() =>
+  import('./Viewport').then(
+    (m) => ({ default: m.Viewport }),
+    (cause: unknown) => {
+      throw new ViewNotLoaded('the file of the 3D view could not be loaded', { cause });
+    },
+  ),
+);
 // CodeMirror: loaded when the YAML tab is first shown (ADR 0007).
 const YamlEditor = lazy(() => import('./YamlEditor').then((m) => ({ default: m.YamlEditor })));
 
@@ -129,9 +138,11 @@ export function App() {
       )}
       {areas.view && (
         <main className="sg-viewport">
-          <Suspense fallback={<PaneLoading />}>
-            <Viewport compact={compact} hidden={shown === 'text'} />
-          </Suspense>
+          <ViewGuard>
+            <Suspense fallback={<PaneLoading />}>
+              <Viewport compact={compact} hidden={shown === 'text'} />
+            </Suspense>
+          </ViewGuard>
         </main>
       )}
       {areas.right && (

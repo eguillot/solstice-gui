@@ -64,6 +64,11 @@ Text/Both/3D switch is shown only when both the 3D view and a text pane
 remain, and the freed space goes to the other panes (`gridTemplate` in
 `src/ui/layout.ts`). ✅
 
+Without WebGL 2, or when the 3D view fails, `mount()` works all the same: a
+message takes the place of the view, and the rest of the editor goes on. As with
+`view3d: false`, the sun control and the diagnostics of the meshes are then
+missing, since both belong to the view; `setSun` and `onSunChange` still work. ✅
+
 `toolbar` turns on what a host usually has its own version of: the file
 buttons (`open`, `export`), the editor's name (`title`), the menu of themes
 (`theme`) and the Text/Both/3D switch (`focus`). With `focus` off, the switch still shows where the panes do
