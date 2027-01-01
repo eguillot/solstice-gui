@@ -4,7 +4,14 @@ import { useTheme } from '../app/theme';
 import { useAppStore, useAppStoreApi } from '../app/storeContext';
 import { findNode } from '../model/outline';
 import { DiagnosticsBar } from './DiagnosticsBar';
-import { canSwitchFocus, effectiveFocus, gridTemplate, useLayoutSize, type Focus } from './layout';
+import {
+  canSwitchFocus,
+  controlsInBar,
+  effectiveFocus,
+  gridTemplate,
+  useLayoutSize,
+  type Focus,
+} from './layout';
 import { LoadingWheel, PaneLoading } from './LoadingWheel';
 import { loadPane } from './loadPane';
 import { OutlineTree } from './OutlineTree';
@@ -48,12 +55,16 @@ export function App() {
   useUnsavedWarning(edited.size > 0, guardUnsaved);
   const [dragging, setDragging] = useState(false);
   const [focus, setFocus] = useState<Focus>('both');
-  const size = useLayoutSize(ref);
+  const { size, height } = useLayoutSize(ref);
   const compact = size === 'compact';
   // Without the switch, nothing could undo a focus chosen while it was shown
   // (a phone turned, a pane of the host resized): both.
   const canSwitch = canSwitchFocus(areas) && (toolbar.focus || compact);
   const shown = effectiveFocus(canSwitch ? focus : 'both', size, areas);
+
+  /** Place of the 3D view's controls in the bottom bar, when they go there. */
+  const [bar, setBar] = useState<HTMLElement | null>(null);
+  const inBar = areas.view && controlsInBar(height, shown);
 
   // A node revealed from outside the panes (the host, a diagnostic) must be seen.
   const store = useAppStoreApi();
@@ -134,7 +145,7 @@ export function App() {
         <main className="sg-viewport">
           <ViewGuard>
             <Suspense fallback={<PaneLoading />}>
-              <Viewport compact={compact} hidden={shown === 'text'} />
+              <Viewport compact={compact} hidden={shown === 'text'} bar={inBar ? bar : undefined} />
             </Suspense>
           </ViewGuard>
         </main>
@@ -174,7 +185,10 @@ export function App() {
           </div>
         </aside>
       )}
-      <DiagnosticsBar compact={compact} />
+      <footer className="sg-bar">
+        <DiagnosticsBar compact={compact} />
+        {inBar && <div ref={setBar} className="sg-bar__view" />}
+      </footer>
       <LoadingWheel />
     </div>
   );

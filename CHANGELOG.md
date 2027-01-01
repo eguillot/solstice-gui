@@ -7,6 +7,11 @@ release (`scripts/release-notes.sh`, skill `release`).
 
 ## [Unreleased]
 
+### Changed
+
+- Phone on its side: the controls of the 3D view (_Home view_, the navigation menu
+  and ⚙) are in the bar at the bottom, so that only the joystick is over the scene.
+
 ## [0.6.0] — 2027-01-01
 
 Fly through the scene, with a joystick on a phone; three examples with known

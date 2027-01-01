@@ -92,11 +92,33 @@ test('controls are large enough for fingers', async ({ page }) => {
   }
 });
 
-test('on its side, the view options leave the joystick free and scroll', async ({ page }) => {
+test('on its side, the view has its controls in the bar, and only the joystick over it', async ({
+  page,
+}) => {
   test.skip(!isPhone(page), 'a phone on its side');
   await page.setViewportSize({ width: 750, height: 330 });
   await page.goto('/');
+  await page.getByRole('combobox', { name: 'Load example' }).selectOption('heliostat-field');
   const gear = page.getByLabel('View options');
+  const home = page.getByRole('button', { name: 'Home view' });
+  const menu = page.getByRole('combobox', { name: 'Navigation' });
+  const bottom = async () => {
+    const { y, height } = await box(page.locator('.sg-viewport'));
+    return y + height;
+  };
+  for (const control of [home, menu, gear]) {
+    const { y, width, height } = await box(control);
+    expect(y).toBeGreaterThanOrEqual(await bottom());
+    expect(Math.min(width, height)).toBeGreaterThanOrEqual(44);
+  }
+  // They stay where they are when the diagnostics open.
+  const before = await box(home);
+  const diagnostics = page.locator('.sg-diagnostics__summary');
+  await diagnostics.tap();
+  await expect(page.locator('.sg-diag').first()).toBeVisible();
+  expect(await box(home)).toEqual(before);
+  await diagnostics.tap();
+
   await gear.tap();
   const options = await box(page.locator('.sg-viewport__overlay'));
   const view = await box(page.locator('.sg-viewport'));
@@ -109,6 +131,16 @@ test('on its side, the view options leave the joystick free and scroll', async (
   await page.getByLabel('Follow typing').tap({ trial: true }); // the last one: scrolled to
   await gear.tap(); // still there to close them
   await expect(page.getByLabel('Tint back faces')).toBeHidden();
+
+  await menu.selectOption('orbit');
+  await expect(page.locator('.sg-fly-pad')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Text' }).tap();
+  await expect(home).toBeHidden(); // no view, no controls
+  await page.getByRole('button', { name: '3D' }).tap();
+  // Upright again: over the view, the choice kept.
+  await page.setViewportSize({ width: 402, height: 680 });
+  await expect(page.locator('.sg-viewport__nav').getByLabel('Home view')).toBeVisible();
+  await expect(menu).toHaveValue('orbit');
 });
 
 test('one finger looks around, two fingers move, and so does the joystick', async ({ page }) => {

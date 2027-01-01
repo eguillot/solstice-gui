@@ -182,7 +182,8 @@ only on laptop and desktop screens.
       not the window
 - [x] 3D view on a phone: overlays and the diagnostics list must not cover
       the scene (compact: diagnostics folded to a one-line summary, view
-      options folded to a button)
+      options folded to a button). On its side, the view's controls go to the
+      bar at the bottom (`controlsInBar` in `ui/layout.ts`)
 - [ ] Touch: gestures in the 3D view, tap to select, controls sized for
       fingers. Done: 44 px controls on touch screens, tap to select in the
       tree; one and two fingers in the 3D view (Fly: `scene/flyControls.ts`,

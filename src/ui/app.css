@@ -688,14 +688,49 @@
   font-size: 0.85em;
 }
 
-.sg-diagnostics {
+.sg-bar {
   grid-area: diag;
-  max-height: 8rem;
-  overflow: auto;
-  padding: 0 0.8rem calc(0.3rem + env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  padding-bottom: env(safe-area-inset-bottom);
   border-top: 1px solid var(--sg-border);
   background: var(--sg-panel);
+}
+
+.sg-diagnostics {
+  flex: 1;
+  min-width: 0;
+  max-height: 8rem;
+  overflow: auto;
+  padding: 0 0.8rem 0.3rem;
   font-size: 0.85em;
+}
+
+/* The 3D view's controls, when it is too low for them: they stay when the list opens. */
+.sg-bar__view {
+  align-self: flex-end;
+  display: flex;
+  padding-right: 0.5rem;
+}
+
+.solstice-gui .sg-bar__view > * {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-color: transparent;
+  background: transparent;
+}
+
+.solstice-gui .sg-bar__view > [aria-expanded] {
+  font-size: 1.2rem;
+}
+
+.solstice-gui .sg-bar__view > select {
+  background: var(--sg-panel); /* of its list too */
+}
+
+.solstice-gui .sg-bar__view > [aria-expanded='true'] {
+  color: var(--sg-accent);
 }
 
 /* The summary is the list's header: it stays in view while the list scrolls. */
@@ -826,6 +861,19 @@
   .sg-fly-pad ~ .sg-viewport__overlay {
     right: 78px;
     max-height: calc(100% - 1rem);
+  }
+}
+
+/* Opened from the bar, hence upwards. */
+.sg-viewport__overlay--up {
+  top: auto;
+  bottom: 0.5rem;
+}
+
+/* No room beside the joystick: above it. */
+@container (max-width: 499px) {
+  .sg-fly-pad ~ .sg-viewport__overlay--up {
+    bottom: calc(0.5rem + 126px);
   }
 }
 
