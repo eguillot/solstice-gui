@@ -92,6 +92,24 @@ test('controls are large enough for fingers', async ({ page }) => {
   }
 });
 
+test('the words of the view options stay beside their boxes, in a host with tall inputs', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.addStyleTag({ content: '@media (pointer: coarse) { input { min-height: 40px; } }' });
+  const option = page.locator('.sg-viewport__overlay label', { hasText: 'Tint back faces' });
+  if (isPhone(page)) await page.getByLabel('View options').tap();
+  await expect(option).toBeVisible();
+  const gap = await option.evaluate((label) => {
+    const middle = (r: DOMRect) => r.top + r.height / 2;
+    const words = document.createRange();
+    words.selectNodeContents(label.lastChild ?? label);
+    const box = label.querySelector('input');
+    return box ? middle(words.getBoundingClientRect()) - middle(box.getBoundingClientRect()) : NaN;
+  });
+  expect(Math.abs(gap)).toBeLessThan(4);
+});
+
 test('on its side, the view has its controls in the bar, and only the joystick over it', async ({
   page,
 }) => {
