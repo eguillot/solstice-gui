@@ -3,6 +3,7 @@ import { locate } from '../model/locate';
 import { deref, nodeRange } from '../yaml/nodes';
 import { ownAnchor } from './alias';
 import { anchorNames } from './entities';
+import { mentionsOf } from './originals';
 import type { Patch } from './patch';
 
 /**
@@ -26,7 +27,8 @@ export function anchorError(doc: Document, name: string): string | undefined {
 /**
  * Patches renaming the anchor of the node at outline id `id`, last in the
  * text first. When the file declares the same name twice, the aliases of
- * the other one keep it.
+ * the other one keep it. The original lines of the heliostats that are off,
+ * in comments, follow (ADR 0010).
  */
 export function renameAnchor(text: string, doc: Document, id: string, name: string): Patch[] {
   const node = locate(doc, id)?.node;
@@ -50,5 +52,8 @@ export function renameAnchor(text: string, doc: Document, id: string, name: stri
       patches.push({ start, end, insert: `*${name}` });
     },
   });
+  for (const m of mentionsOf(text, [node]).get(node) ?? []) {
+    patches.push({ start: m.start, end: m.end, insert: (m.declares ? '&' : '*') + name });
+  }
   return patches.sort((a, b) => b.start - a.start);
 }

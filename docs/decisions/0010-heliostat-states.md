@@ -63,7 +63,9 @@ file was saved and opened again.
 ## Refused, with the reason shown
 - Turning on a heliostat whose lines were edited inside a block: the app would
   write other lines from the original. It shows them, and asks before dropping
-  the edit. What is outside the block, e.g. its position, is kept in any case.
+  the edit. What is outside the block is kept in any case: the position too,
+  unless the heliostat is written on one line, which the block then holds
+  whole.
 - A heliostat with no line of its own, e.g. two on one line: the app says to
   put them on separate lines.
 - A heliostat whose pivot declares an anchor that other lines use
@@ -79,6 +81,8 @@ file was saved and opened again.
   heliostats then stay in their state, as ordinary text.
 - A template edited while some heliostats use its copy: the copy stays as it
   was, and turning them on asks first, since the copy no longer matches.
+- Renaming an anchor renames it in the original lines too, and what only these
+  lines use cannot be deleted: a heliostat could not be turned on again.
 - Duplicating or deleting an entity has to take its blocks along.
 - Turning off a whole field writes a block per heliostat. For very large
   fields (step 7 of #92), one block on a shared pivot could do.

@@ -14,6 +14,7 @@ import {
 import { locate } from '../model/locate';
 import { anchorsInForce, deref, getValue, nodeRange } from '../yaml/nodes';
 import { anchorsIn } from './alias';
+import { mentionsOf } from './originals';
 import { insertPair } from './params';
 import type { Patch } from './patch';
 
@@ -220,12 +221,49 @@ function usedOutside(doc: Document, removed: unknown): Map<string, number> {
   return used;
 }
 
-/** Throws when an alias outside `removed` uses an anchor declared in it: it would dangle. */
-export function checkUnused(doc: Document, removed: unknown, prefix = 'Not deleted'): void {
+/**
+ * Throws when an alias outside `removed` uses an anchor declared in it: it
+ * would dangle. So would one in the original lines of a heliostat that is off,
+ * which could not be turned on again (ADR 0010).
+ */
+export function checkUnused(
+  text: string,
+  doc: Document,
+  removed: unknown,
+  prefix = 'Not deleted',
+): void {
   const used = usedOutside(doc, removed);
-  if (used.size === 0) return;
+  if (used.size === 0) {
+    checkOriginals(text, removed, prefix);
+    return;
+  }
   const names = [...used].map(([name, n]) => `*${name} (${n} time${n === 1 ? '' : 's'})`);
   throw new Error(`${prefix}: the file still uses it through ${names.join(', ')}`);
+}
+
+function checkOriginals(text: string, removed: unknown, prefix: string): void {
+  const range = nodeRange(removed);
+  if (!range || !isNode(removed)) return;
+  const declared: Node[] = [];
+  visit(removed, {
+    Node(_, node) {
+      if (!isAlias(node) && node.anchor) declared.push(node);
+    },
+  });
+  if (declared.length === 0) return;
+  for (const [node, mentions] of mentionsOf(text, declared)) {
+    // Those of a block inside what goes, or around it, go with it.
+    const left = mentions.filter(
+      ({ start, block, declares }) =>
+        !declares &&
+        !(start >= range[0] && start < range[1]) &&
+        !(range[0] >= block.start && range[0] < block.end),
+    );
+    if (left.length === 0 || isAlias(node)) continue;
+    throw new Error(
+      `${prefix}: heliostats that are off need *${node.anchor} to be turned on again (${left.length} time${left.length === 1 ? '' : 's'})`,
+    );
+  }
 }
 
 /** Top-level items that the file refers to through aliases. */

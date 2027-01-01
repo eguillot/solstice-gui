@@ -1,10 +1,13 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { renameAnchor } from '../../src/edit/anchors';
+import { removeEntity } from '../../src/edit/entities';
 import { EMPTY_HISTORY, record, undo } from '../../src/edit/history';
 import { readHeliostats, setHeliostats } from '../../src/edit/heliostats';
 import { applyPatches } from '../../src/edit/patch';
 import { readBlocks, readStateLabel, stateLabel, type OffState } from '../../src/edit/stateBlocks';
 import { applyToPoint, IDENTITY, multiply, type Vec3 } from '../../src/geometry/transform';
+import { buildOutline } from '../../src/model/outline';
 import { buildSceneModel, type SceneEntity } from '../../src/model/scene';
 import { loadYaml } from '../../src/yaml/load';
 
@@ -407,6 +410,66 @@ describe('refused, with the reason', () => {
     ];
     for (const s of bad) expect(() => setHeliostats(FIXTURE, one, s)).toThrow();
     expect(() => setHeliostats(FIXTURE, ['4/entity'], UP)).toThrow(/not a heliostat/);
+  });
+});
+
+describe('the original lines, when the file changes around them', () => {
+  const at = (text: string, anchor: string) => {
+    const { doc } = loadYaml(text);
+    const node = buildOutline(doc).find((n) => n.anchor?.name === anchor);
+    if (!node) throw new Error(`no &${anchor}`);
+    return { doc, id: node.id };
+  };
+  const rename = (text: string, from: string, to: string) => {
+    const { doc, id } = at(text, from);
+    return applyPatches(text, renameAnchor(text, doc, id, to));
+  };
+  const remove = (text: string, anchor: string) => {
+    const { doc, id } = at(text, anchor);
+    return applyPatches(text, removeEntity(text, doc, id));
+  };
+
+  it.each(['unit', 'head', 'post', 'own_t', 'mirror', 'black'])(
+    'renaming &%s gives the same file, heliostats off or on',
+    (name) => {
+      const renamed = rename(FIXTURE, name, 'a_longer_name');
+      for (const eol of ['\n', '\r\n']) {
+        const off = put(FIXTURE.replace(/\n/g, eol), UP);
+        expect(put(rename(off, name, 'a_longer_name'), null)).toBe(renamed.replace(/\n/g, eol));
+      }
+      const some = put(FIXTURE, AWAY, 'line_2', 'nested_1');
+      expect(put(rename(some, name, 'a_longer_name'), null)).toBe(renamed);
+    },
+  );
+
+  it('renames an anchor that the original lines declare, and not the same words elsewhere', () => {
+    const text = `- sun: {dni: 1}
+- entity:
+    name: a # *geo, &geo
+    zx_pivot: {target: {position: [0, 0, 9]}}
+- entity:
+    name: b
+    children: [{name: p, zx_pivot: {target: {position: [0, 0, 9]}}, children: [{name: m, primary: 1, geometry: &geo []}]}]
+- entity: {name: c, primary: 1, geometry: *geo}
+`;
+    const off = put(text, UP);
+    expect(off).toContain('#|    children: [{name: p');
+    const { doc } = loadYaml(off);
+    const id = '2/entity/children/0/children/0/geometry';
+    const renamed = applyPatches(off, renameAnchor(off, doc, id, 'g'));
+    expect(put(renamed, null)).toBe(
+      text.replace('geometry: &geo', 'geometry: &g').replace('geometry: *geo', 'geometry: *g'),
+    );
+  });
+
+  it('refuses to delete a template that only they use', () => {
+    const off = put(FIXTURE, UP);
+    expect(() => remove(off, 'post')).toThrow(
+      'Not deleted: heliostats that are off need *post to be turned on again (2 times)',
+    );
+    // Its own lines go with it.
+    const text = FIXTURE.replace('    children: [*own_t]\n', '');
+    expect(() => remove(text, 'own_t')).not.toThrow();
   });
 });
 

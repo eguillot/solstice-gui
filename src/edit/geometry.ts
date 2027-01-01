@@ -95,7 +95,7 @@ export function removeGeometry(text: string, doc: Document, ownerId: string): Pa
   // The only key of a top-level item: the item itself would have to go.
   if (owner.items.length === 1)
     throw new Error('Not deleted: it is the only object of the geometry');
-  checkUnused(doc, pair.value);
+  checkUnused(text, doc, pair.value);
   const patches = [removePair(text, owner, pair)];
   // `primary` is found again in the text without the geometry: the spans may touch.
   const after = applyPatches(text, patches);
@@ -103,7 +103,7 @@ export function removeGeometry(text: string, doc: Document, ownerId: string): Pa
   const entity = locate(next, ownerId)?.node;
   const primary = isMap(entity) ? pairOf(entity, 'primary') : undefined;
   if (isMap(entity) && primary) {
-    checkUnused(next, primary.value);
+    checkUnused(after, next, primary.value);
     patches.push(removePair(after, entity, primary));
   }
   return patches;
@@ -121,6 +121,6 @@ export function removeObject(text: string, doc: Document, id: string): Patch[] {
     }
     return removeGeometry(text, doc, at.ownerId);
   }
-  checkUnused(doc, list.items[index]);
+  checkUnused(text, doc, list.items[index]);
   return [removeItem(text, list, index)];
 }

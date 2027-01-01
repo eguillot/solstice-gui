@@ -112,7 +112,7 @@ export function setValue(
 ): Patch[] {
   const pair = pairOf(map, key);
   if (!pair) return [insertPair(text, map, key, value)];
-  checkUnused(doc, pair.value, 'Not changed');
+  checkUnused(text, doc, pair.value, 'Not changed');
   const range = nodeRange(pair.key);
   if (!range) throw new Error(`\`${key}\` has no source range`);
   // From the colon: an anchor or a line break before the old value goes with it.

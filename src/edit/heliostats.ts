@@ -668,7 +668,8 @@ export function setHeliostats(
         refused.push({
           id: field.currentId(f.id),
           name: f.name,
-          reason: 'its lines, or what they depend on, changed since it was turned off',
+          reason:
+            'its lines, or what they depend on, changed since it was turned off, and the change would be lost',
           edited: f.block.lines,
         });
         continue;
