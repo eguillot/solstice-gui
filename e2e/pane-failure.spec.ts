@@ -73,3 +73,26 @@ test('a 3D view whose file does not arrive asks to reload the page', async ({ pa
   await expect(page.locator('.sg-tree__label', { hasText: 'control_room' })).toBeVisible();
   await expect(note).toContainText('could not be loaded');
 });
+
+test('a YAML editor whose file does not arrive keeps the unsaved edits', async ({ page }) => {
+  await page.route(/\/YamlEditor-[^/]*\.js/, (route) => route.abort());
+  await page.goto('/');
+  await page.getByRole('combobox', { name: 'Load example' }).selectOption('heliostat-field');
+  await page.locator('.sg-tree__label', { hasText: 'control_room' }).click();
+  const name = page.getByRole('textbox', { name: 'name' });
+  await name.fill('office');
+  await name.press('Enter');
+
+  await page.getByRole('tab', { name: 'YAML' }).click();
+  const note = page.locator('.sg-panel--right').getByRole('alert');
+  await expect(note).toContainText('The YAML editor could not be loaded');
+  await expect(note).toContainText('reload the page');
+  await expect(page.locator('canvas')).toBeVisible();
+
+  await page.getByRole('tab', { name: 'Properties' }).click();
+  await expect(name).toHaveValue('office');
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export' }).click();
+  const chunks = await (await download).createReadStream().then((r) => r.toArray());
+  expect(Buffer.concat(chunks as Buffer[]).toString()).toContain('name: office');
+});

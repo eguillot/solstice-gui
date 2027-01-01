@@ -166,8 +166,16 @@
   }
 }
 
-/* In the middle of the 3D view's place (ViewGuard.tsx). */
-.sg-view-note {
+/* In place of a pane (PaneGuard.tsx). */
+.sg-pane-note {
+  padding: 1rem;
+  border: 1px solid var(--sg-border);
+  border-radius: 8px;
+  background: var(--sg-panel);
+}
+
+/* In the middle of the 3D view's place. */
+.sg-viewport .sg-pane-note {
   position: absolute;
   inset: 0;
   z-index: 1;
@@ -176,17 +184,13 @@
   max-height: 100%;
   overflow: auto;
   margin: auto;
-  padding: 1rem;
-  border: 1px solid var(--sg-border);
-  border-radius: 8px;
-  background: var(--sg-panel);
 }
 
-.sg-view-note p {
+.sg-pane-note p {
   margin: 0.5rem 0;
 }
 
-.sg-view-note__detail {
+.sg-pane-note__detail {
   color: var(--sg-muted);
   font-size: 0.85em;
   overflow-wrap: anywhere;

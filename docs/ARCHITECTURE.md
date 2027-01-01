@@ -142,14 +142,17 @@ starting. Reading a large scene blocks the page, so nothing in JavaScript can sh
 or turn the wheel: its delay of 1 second and its turning are CSS animations of
 `opacity` and `transform`, which browsers run apart from the page's code.
 
-## When the 3D view cannot draw
+## When a pane fails
 
-Only the 3D view needs WebGL 2, so a failure there must leave the rest, and the
-text being edited, alone. `ui/ViewGuard.tsx` stands around it: without WebGL 2 the
-view, hence three.js, is not even loaded; an error boundary catches what fails while
-React draws it, until _Try again_ or another scene. When the view's own file does not
-arrive, only reloading the page helps, and the message says so. When the browser takes the
-context back (a phone short of memory), `Viewport.tsx` says so until it returns.
+React removes the whole editor, and the text being edited, when a pane throws. So
+`ui/PaneGuard.tsx`, an error boundary, stands around the 3D view, the properties and
+the YAML editor: a message takes the place of the pane, until _Try again_, another
+scene or, for the properties, another node. When the pane's own file does not arrive (`ui/loadPane.ts`), only reloading the
+page helps, and the message says so.
+
+Only the 3D view needs WebGL 2: without it, `ui/ViewGuard.tsx` does not even load the
+view, hence three.js. When the browser takes the context back (a phone short of
+memory), `Viewport.tsx` says so until it returns.
 
 ## Assets
 

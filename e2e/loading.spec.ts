@@ -39,7 +39,8 @@ test('the wheel keeps turning while the page is blocked', async ({ page }) => {
   const images: number[] = [];
   cdp.on('Page.screencastFrame', ({ metadata, sessionId }) => {
     images.push(metadata.timestamp ?? 0);
-    void cdp.send('Page.screencastFrameAck', { sessionId });
+    // The last images may come while the page closes: nobody waits for their answer.
+    cdp.send('Page.screencastFrameAck', { sessionId }).catch(() => {});
   });
   // Longer to read, for a computer of any speed.
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
@@ -57,6 +58,7 @@ test('the wheel keeps turning while the page is blocked', async ({ page }) => {
     timeout: 60_000,
   });
   await expect.poll(() => opacity(page), { timeout: 30_000 }).toBe(null);
+  await cdp.send('Page.stopScreencast');
   const [from, to] = await page.evaluate(() =>
     (window as unknown as { blocked: [number, number] }).blocked.map(
       (t) => (t + performance.timeOrigin) / 1000,

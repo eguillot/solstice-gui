@@ -6,15 +6,16 @@ import { findNode } from '../model/outline';
 import { DiagnosticsBar } from './DiagnosticsBar';
 import { canSwitchFocus, effectiveFocus, gridTemplate, useLayoutSize, type Focus } from './layout';
 import { LoadingWheel, PaneLoading } from './LoadingWheel';
-import { ViewGuard } from './ViewGuard';
-import { ViewNotLoaded } from './viewSupport';
+import { loadPane } from './loadPane';
 import { OutlineTree } from './OutlineTree';
+import { PaneGuard } from './PaneGuard';
 import { PropertiesPanel } from './PropertiesPanel';
 import { isTextField, useUnsavedWarning } from './unsaved';
 import { useProject, useSaveKey } from './useProject';
 import { droppedFiles } from '../io/project';
 import { historyKey } from './keys';
 import { Toolbar } from './Toolbar';
+import { ViewGuard } from './ViewGuard';
 
 const TABS: { value: RightTab; label: string }[] = [
   { value: 'properties', label: 'Properties' },
@@ -22,16 +23,9 @@ const TABS: { value: RightTab; label: string }[] = [
 ];
 
 // three.js is the bulk of the bundle: load it after the UI shell.
-const Viewport = lazy(() =>
-  import('./Viewport').then(
-    (m) => ({ default: m.Viewport }),
-    (cause: unknown) => {
-      throw new ViewNotLoaded('the file of the 3D view could not be loaded', { cause });
-    },
-  ),
-);
+const Viewport = lazy(() => loadPane(import('./Viewport'), (m) => m.Viewport));
 // CodeMirror: loaded when the YAML tab is first shown (ADR 0007).
-const YamlEditor = lazy(() => import('./YamlEditor').then((m) => ({ default: m.YamlEditor })));
+const YamlEditor = lazy(() => loadPane(import('./YamlEditor'), (m) => m.YamlEditor));
 
 type RightTab = 'properties' | 'yaml';
 
@@ -165,11 +159,15 @@ export function App() {
           )}
           <div className="sg-tabpanel" role={tabs.length > 1 ? 'tabpanel' : undefined}>
             {shownTab === 'properties' ? (
-              <PropertiesPanel />
+              <PaneGuard key="properties" name="properties pane" ofSelection>
+                <PropertiesPanel />
+              </PaneGuard>
             ) : file ? (
-              <Suspense fallback={<p className="sg-hint">Loading editor…</p>}>
-                <YamlEditor />
-              </Suspense>
+              <PaneGuard key="yaml" name="YAML editor">
+                <Suspense fallback={<p className="sg-hint">Loading editor…</p>}>
+                  <YamlEditor />
+                </Suspense>
+              </PaneGuard>
             ) : (
               <p className="sg-hint">No file loaded.</p>
             )}
