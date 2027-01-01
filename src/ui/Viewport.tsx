@@ -23,7 +23,7 @@ import { RAY_LABELS } from '../scene/rays';
 import { SceneContent } from '../scene/SceneContent';
 import { FlyPad } from './FlyPad';
 import { SunControl } from './SunControl';
-import { ViewNote } from './ViewGuard';
+import { PaneNote } from './PaneGuard';
 
 /**
  * Frames the camera on a scene when it is loaded. Later, when an edit or an
@@ -416,7 +416,7 @@ export function Viewport({
         </label>
       </details>
       {lost && (
-        <ViewNote title="The 3D view has stopped: the browser took back its graphics memory.">
+        <PaneNote title="The 3D view has stopped: the browser took back its graphics memory.">
           <p>It should come back by itself. The rest of the editor works.</p>
           <button
             type="button"
@@ -427,7 +427,7 @@ export function Viewport({
           >
             Try again
           </button>
-        </ViewNote>
+        </PaneNote>
       )}
     </div>
   );
