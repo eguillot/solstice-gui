@@ -77,11 +77,11 @@ export function DiagnosticsBar({ compact = false }: { compact?: boolean }) {
   }, [file, fromHost]);
   const [expanded, setExpanded] = useState<boolean | undefined>(undefined);
   const open = expanded ?? !compact;
-  if (!file) return <footer className="sg-diagnostics sg-diagnostics--ok">No file loaded.</footer>;
+  if (!file) return <div className="sg-diagnostics sg-diagnostics--ok">No file loaded.</div>;
   if (items.length === 0)
-    return <footer className="sg-diagnostics sg-diagnostics--ok">No problems.</footer>;
+    return <div className="sg-diagnostics sg-diagnostics--ok">No problems.</div>;
   return (
-    <footer className="sg-diagnostics">
+    <div className="sg-diagnostics">
       <details
         open={open}
         onToggle={(e) => {
@@ -98,6 +98,6 @@ export function DiagnosticsBar({ compact = false }: { compact?: boolean }) {
           ))}
         </ul>
       </details>
-    </footer>
+    </div>
   );
 }

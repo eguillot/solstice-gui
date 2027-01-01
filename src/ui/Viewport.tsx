@@ -1,6 +1,7 @@
 import { Bounds, Grid, useBounds } from '@react-three/drei';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { createPortal } from 'react-dom';
 import {
   DoubleSide,
   Vector3,
@@ -250,10 +251,13 @@ function Axes({ colors }: { colors: SceneColors['axes'] }) {
 export function Viewport({
   compact = false,
   hidden = false,
+  bar,
 }: {
   compact?: boolean;
   /** The view is not shown (Text focus): pause the render loop to save battery. */
   hidden?: boolean;
+  /** Where the controls go instead of over the view; null while it is being made. */
+  bar?: HTMLElement | null | undefined;
 }) {
   const select = useAppStore((s) => s.select);
   const colors = useSceneColors();
@@ -274,9 +278,91 @@ export function Viewport({
     movedRef.current = true;
   }, []);
   const content = useRef<Group>(null);
+  /** Of the options opened from the bar. */
+  const [showOptions, setShowOptions] = useState(false);
   const [lost, setLost] = useState(false);
   /** Another number, another canvas, with a context of its own. */
   const [attempt, setAttempt] = useState(0);
+  const navigate = (
+    <>
+      <button
+        aria-label="Home view"
+        title="Home view: the whole scene, as at first"
+        onClick={() => setHomeCount((n) => n + 1)}
+      >
+        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden>
+          <path
+            d="M1.5 8 8 2l6.5 6M3.5 6.5V14h3.3v-4h2.4v4h3.3V6.5"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinejoin="round"
+            strokeLinecap="round"
+          />
+        </svg>
+      </button>
+      <select
+        aria-label="Navigation"
+        title={NAVIGATION_HINTS[navigation]}
+        value={navigation}
+        onChange={(e) => {
+          if (isNavigationChoice(e.target.value)) setNavigation(e.target.value);
+        }}
+      >
+        {Object.entries(NAVIGATION_NAMES).map(([value, name]) => (
+          <option key={value} value={value}>
+            {name}
+          </option>
+        ))}
+      </select>
+    </>
+  );
+  const options = (
+    <>
+      <label>
+        <input type="checkbox" checked={showBack} onChange={(e) => setShowBack(e.target.checked)} />{' '}
+        Tint back faces
+      </label>
+      <label>
+        <input
+          type="checkbox"
+          checked={showAnchors}
+          onChange={(e) => setShowAnchors(e.target.checked)}
+        />{' '}
+        Anchors
+      </label>
+      <label title="Sunlight reflected by each pivot at its ref_point">
+        <input type="checkbox" checked={showRays} onChange={(e) => setShowRays(e.target.checked)} />{' '}
+        Pivot rays
+      </label>
+      {showRays && hasRays && (
+        <ul className="sg-rays" aria-label="Pivot rays legend">
+          {(Object.keys(RAY_LABELS) as (keyof typeof RAY_LABELS)[]).map((kind) => (
+            <li key={kind}>
+              <span style={{ background: colors.rays[kind] }} aria-hidden /> {RAY_LABELS[kind]}
+            </li>
+          ))}
+        </ul>
+      )}
+      <SunControl />
+      <label
+        className="sg-follow"
+        title="When the tree, the 3D view and the diagnostics follow what you type. Automatic: after a pause if this computer is too slow for the scene"
+      >
+        Follow typing{' '}
+        <select
+          value={followTyping}
+          onChange={(e) => {
+            if (isFollowTyping(e.target.value)) setFollowTyping(e.target.value);
+          }}
+        >
+          <option value="auto">Automatic</option>
+          <option value="always">At once</option>
+          <option value="pause">After a pause</option>
+        </select>
+      </label>
+    </>
+  );
   return (
     <div className="sg-viewport__inner">
       <Canvas
@@ -327,94 +413,39 @@ export function Viewport({
         />
       </Canvas>
       {navigation === 'joystick' && <FlyPad onPush={(move) => pushRef.current?.(move)} />}
-      <div className="sg-viewport__nav">
-        <button
-          aria-label="Home view"
-          title="Home view: the whole scene, as at first"
-          onClick={() => setHomeCount((n) => n + 1)}
-        >
-          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden>
-            <path
-              d="M1.5 8 8 2l6.5 6M3.5 6.5V14h3.3v-4h2.4v4h3.3V6.5"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeLinejoin="round"
-              strokeLinecap="round"
-            />
-          </svg>
-        </button>
-        <select
-          aria-label="Navigation"
-          title={NAVIGATION_HINTS[navigation]}
-          value={navigation}
-          onChange={(e) => {
-            if (isNavigationChoice(e.target.value)) setNavigation(e.target.value);
-          }}
-        >
-          {Object.entries(NAVIGATION_NAMES).map(([value, name]) => (
-            <option key={value} value={value}>
-              {name}
-            </option>
-          ))}
-        </select>
-      </div>
-      {/* Collapsed to a button on a compact layout, so it does not cover the scene. */}
-      <details className="sg-viewport__overlay" open={!compact} key={String(compact)}>
-        <summary aria-label="View options" title="View options">
-          ⚙
-        </summary>
-        <label>
-          <input
-            type="checkbox"
-            checked={showBack}
-            onChange={(e) => setShowBack(e.target.checked)}
-          />{' '}
-          Tint back faces
-        </label>
-        <label>
-          <input
-            type="checkbox"
-            checked={showAnchors}
-            onChange={(e) => setShowAnchors(e.target.checked)}
-          />{' '}
-          Anchors
-        </label>
-        <label title="Sunlight reflected by each pivot at its ref_point">
-          <input
-            type="checkbox"
-            checked={showRays}
-            onChange={(e) => setShowRays(e.target.checked)}
-          />{' '}
-          Pivot rays
-        </label>
-        {showRays && hasRays && (
-          <ul className="sg-rays" aria-label="Pivot rays legend">
-            {(Object.keys(RAY_LABELS) as (keyof typeof RAY_LABELS)[]).map((kind) => (
-              <li key={kind}>
-                <span style={{ background: colors.rays[kind] }} aria-hidden /> {RAY_LABELS[kind]}
-              </li>
-            ))}
-          </ul>
-        )}
-        <SunControl />
-        <label
-          className="sg-follow"
-          title="When the tree, the 3D view and the diagnostics follow what you type. Automatic: after a pause if this computer is too slow for the scene"
-        >
-          Follow typing{' '}
-          <select
-            value={followTyping}
-            onChange={(e) => {
-              if (isFollowTyping(e.target.value)) setFollowTyping(e.target.value);
-            }}
-          >
-            <option value="auto">Automatic</option>
-            <option value="always">At once</option>
-            <option value="pause">After a pause</option>
-          </select>
-        </label>
-      </details>
+      {bar === undefined ? (
+        <>
+          <div className="sg-viewport__nav">{navigate}</div>
+          {/* Collapsed to a button on a compact layout, so it does not cover the scene. */}
+          <details className="sg-viewport__overlay" open={!compact} key={String(compact)}>
+            <summary aria-label="View options" title="View options">
+              ⚙
+            </summary>
+            {options}
+          </details>
+        </>
+      ) : (
+        <>
+          {bar &&
+            createPortal(
+              <>
+                {navigate}
+                <button
+                  aria-label="View options"
+                  title="View options"
+                  aria-expanded={showOptions}
+                  onClick={() => setShowOptions(!showOptions)}
+                >
+                  ⚙
+                </button>
+              </>,
+              bar,
+            )}
+          {showOptions && (
+            <div className="sg-viewport__overlay sg-viewport__overlay--up">{options}</div>
+          )}
+        </>
+      )}
       {lost && (
         <PaneNote title="The 3D view has stopped: the browser took back its graphics memory.">
           <p>It should come back by itself. The rest of the editor works.</p>

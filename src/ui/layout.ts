@@ -94,19 +94,29 @@ export function gridTemplate(size: LayoutSize, focus: Focus, areas: Areas = ALL_
 }
 
 /**
- * Layout size of the element, updated when it is resized. Measured in a layout
+ * Whether the 3D view is too low for controls laid over it, as on a phone on
+ * its side: they go to the bar at the bottom (`Viewport.tsx`).
+ */
+export const controlsInBar = (height: number, focus: Focus) =>
+  height < COMPACT_MAX_HEIGHT && focus === '3d';
+
+/**
+ * Layout size of the element, and its height, updated when it is resized. Measured in a layout
  * effect, before the first paint, so a phone never flashes the wide layout.
  */
-export function useLayoutSize(ref: RefObject<HTMLElement | null>): LayoutSize {
-  const [size, setSize] = useState<LayoutSize>('wide');
+export function useLayoutSize(ref: RefObject<HTMLElement | null>): {
+  size: LayoutSize;
+  height: number;
+} {
+  const [box, setBox] = useState({ width: Infinity, height: Infinity });
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const update = () => setSize(layoutSize(el.clientWidth, el.clientHeight));
+    const update = () => setBox({ width: el.clientWidth, height: el.clientHeight });
     update();
     const observer = new ResizeObserver(update);
     observer.observe(el);
     return () => observer.disconnect();
   }, [ref]);
-  return size;
+  return { size: layoutSize(box.width, box.height), height: box.height };
 }

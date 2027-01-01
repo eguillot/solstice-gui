@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { canSwitchFocus, effectiveFocus, gridTemplate, layoutSize } from '../src/ui/layout';
+import {
+  canSwitchFocus,
+  controlsInBar,
+  effectiveFocus,
+  gridTemplate,
+  layoutSize,
+} from '../src/ui/layout';
 import { summary } from '../src/ui/diagnostics';
 
 describe('layout by container size (docs/ROADMAP.md, phones and tablets)', () => {
@@ -54,6 +60,14 @@ describe('panes option (docs/EMBEDDING.md)', () => {
     expect(canSwitchFocus(textOnly)).toBe(false);
     expect(canSwitchFocus(viewOnly)).toBe(false);
     expect(canSwitchFocus({ left: true, view: true, right: false })).toBe(true);
+  });
+});
+
+describe('controls of the 3D view', () => {
+  it('go to the bar when the view is low and alone, as on a phone on its side', () => {
+    expect(controlsInBar(402, '3d')).toBe(true);
+    expect(controlsInBar(874, '3d')).toBe(false); // upright
+    expect(controlsInBar(402, 'text')).toBe(false); // no view
   });
 });
 
