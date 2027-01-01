@@ -74,7 +74,7 @@ export function checkNoAnchor(value: unknown, key: string): void {
 }
 
 /** Source span of a pair, from its key to the end of its value (no trailing space). */
-function span(text: string, pair: Pair): [number, number] {
+export function pairSpan(text: string, pair: Pair): [number, number] {
   const k = nodeRange(pair.key);
   if (!k) throw new Error('pair without a source range');
   let end = Math.max(k[1], nodeRange(pair.value)?.[1] ?? k[1]);
@@ -105,21 +105,21 @@ function lineEnd(text: string, at: number): number {
 export function removePair(text: string, map: YAMLMap, pair: Pair): Patch {
   const pairs = map.items.filter(isPair);
   const i = pairs.indexOf(pair);
-  const [start, end] = span(text, pair);
+  const [start, end] = pairSpan(text, pair);
   if (pairs.length === 1) {
     const whole = map.flow ? nodeRange(map) : undefined;
     return whole ? { start: whole[0], end: whole[1], insert: '{}' } : { start, end, insert: '{}' };
   }
   const next = pairs[i + 1];
   if (map.flow) {
-    if (next) return { start, end: span(text, next)[0], insert: '' };
+    if (next) return { start, end: pairSpan(text, next)[0], insert: '' };
     const prev = pairs[i - 1];
-    return { start: prev ? span(text, prev)[1] : start, end, insert: '' };
+    return { start: prev ? pairSpan(text, prev)[1] : start, end, insert: '' };
   }
   // Block mapping: whole lines, unless the key shares its line (`- key: …`).
   const ls = lineStart(text, start);
   const own = text.slice(ls, start).trim() === '';
-  if (!own && next) return { start, end: span(text, next)[0], insert: '' };
+  if (!own && next) return { start, end: pairSpan(text, next)[0], insert: '' };
   return { start: ls, end: lineEnd(text, end), insert: '' };
 }
 
@@ -189,7 +189,7 @@ export function switchKind(text: string, base: YAMLMap, s: KindSwitch, shared?: 
         (p): p is Pair => isPair(p) && isScalar(p.key) && s.carry.includes(String(p.key.value)),
       )
     : [];
-  const [start, valueEnd] = span(text, old);
+  const [start, valueEnd] = pairSpan(text, old);
   // A block value's last line goes whole: its trailing comment is carried or dropped with it.
   let end = valueEnd;
   if (isMap(value) && !value.flow) {
@@ -199,15 +199,15 @@ export function switchKind(text: string, base: YAMLMap, s: KindSwitch, shared?: 
   let insert = `${s.to}: ${s.empty}`;
   if (isMap(value) && carried.length > 0) {
     if (value.flow) {
-      const parts = carried.map((p) => text.slice(...span(text, p)));
+      const parts = carried.map((p) => text.slice(...pairSpan(text, p)));
       insert = `${s.to}: { ${parts.join(', ')} }`;
     } else {
       // Block pairs: whole lines, with their trailing comment.
       const parts = carried.map((p) => {
-        const [a, b] = span(text, p);
+        const [a, b] = pairSpan(text, p);
         return text.slice(a, lineEnd(text, b)).replace(/\r?\n$/, '');
       });
-      const first = span(text, carried[0] as Pair)[0];
+      const first = pairSpan(text, carried[0] as Pair)[0];
       const indent = ' '.repeat(first - lineStart(text, first));
       const eol = text.includes('\r\n') ? '\r\n' : '\n';
       insert = `${s.to}:${parts.map((p) => `${eol}${indent}${p}`).join('')}`;
@@ -231,7 +231,7 @@ const eolOf = (text: string) => (text.includes('\r\n') ? '\r\n' : '\n');
  * line, trailing comment included; in a flow mapping, the pair alone.
  */
 function pairSource(text: string, map: YAMLMap, pair: Pair): [number, number] {
-  const [start, end] = span(text, pair);
+  const [start, end] = pairSpan(text, pair);
   if (map.flow) return [start, end];
   let e = lineEnd(text, end);
   while (e > end && /[\r\n]/.test(text[e - 1] ?? '')) e--;
@@ -349,7 +349,7 @@ export function toSingleSided(
   if (!first || !last) return [];
   const [descStart, descEnd] = pairSource(text, inner, pair);
   const source = text.slice(descStart, descEnd);
-  const start = span(text, first)[0];
+  const start = pairSpan(text, first)[0];
   const end = pairSource(text, map, last)[1];
   if (map.flow) return [{ start, end, insert: source }];
   // Block: the descriptor takes the sides' column; a flow side is one line.

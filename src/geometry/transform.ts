@@ -94,6 +94,17 @@ export function multiply(a: Mat34, b: Mat34): Mat34 {
   ];
 }
 
+/**
+ * The angles of `rotationXYZ` (degrees) that give the rotation part of `m`,
+ * the first one 0 when the second is ±90°, where only their sum counts.
+ */
+export function anglesXYZ(m: Mat34): Vec3 {
+  const c2 = Math.hypot(m[0], m[3]);
+  const ry = Math.atan2(m[6], c2);
+  if (c2 < 1e-9) return [0, ry / DEG, Math.atan2(m[1], m[4]) / DEG];
+  return [Math.atan2(-m[7], m[8]) / DEG, ry / DEG, Math.atan2(-m[3], m[0]) / DEG];
+}
+
 /** `m·p` for a point. */
 export function applyToPoint(m: Mat34, p: Vec3): Vec3 {
   return [
