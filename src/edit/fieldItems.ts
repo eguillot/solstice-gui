@@ -1,5 +1,5 @@
 import { duplicateEntity, removeEntity } from './entities';
-import { dropUnused, Field, setHeliostats } from './heliostats';
+import { aliasesIn, dropUnused, Field, setHeliostats } from './heliostats';
 import { nodeRange } from '../yaml/nodes';
 import { applyPatches, type Patch } from './patch';
 import { stateLabel, type StateBlock } from './stateBlocks';
@@ -21,11 +21,14 @@ function originalId(field: Field, id: string): string {
   return original;
 }
 
+const isItem = (id: string) => /^\d+\/[^/]+$/.test(id);
+
 const endOf = (b: StateBlock) => b.at + b.original.length;
 
 /** `removeEntity`, with the blocks of its heliostats and the templates copied only for them. */
 export function removeFromField(field: Field, id: string): Patch[] {
-  const patches = removeEntity(field.text, field.doc, originalId(field, id));
+  const original = originalId(field, id);
+  const patches = removeEntity(field.text, field.doc, original);
   const gone = new Set<StateBlock>();
   for (const { start, end } of patches) {
     for (const b of field.blocks) {
@@ -56,8 +59,13 @@ export function removeFromField(field: Field, id: string): Patch[] {
   }
   lost.forEach((b) => gone.add(b));
   dropUnused(field, gone, []);
+  // The copies of a template that goes, unless a line written by hand uses them.
+  for (const c of isItem(original) ? field.copies : []) {
+    const used = field.blocks.some((b) => !gone.has(b) && aliasesIn(b.lines).includes(c.name));
+    if (c.index === Number.parseInt(original, 10) && !used) gone.add(c.block);
+  }
   const spans: Patch[] = patches.map(({ start, end, insert }) => ({
-    start: field.currentOffset(start),
+    start: field.currentOffset(start, true), // the copies there are the previous item's
     end: field.currentOffset(end),
     insert,
   }));
@@ -80,7 +88,7 @@ export function duplicateInField(
   const source = originalId(field, id);
   const copy = duplicateEntity(field.text, field.doc, source);
   const patches = copy.patches.map(({ start, insert }) => {
-    const at = field.currentOffset(start);
+    const at = field.currentOffset(start, isItem(source)); // a child stays in its template
     return { start: at, end: at, insert };
   });
   const within = (f: { id: string }, of: string) => f.id === of || f.id.startsWith(`${of}/`);

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { isMap, type YAMLMap } from 'yaml';
+import { isMap, isSeq, type YAMLMap } from 'yaml';
 import { addEntity, duplicateEntity, removeEntity } from '../../src/edit/entities';
 import { duplicateInField, removeFromField } from '../../src/edit/fieldItems';
 import { Field, setHeliostats } from '../../src/edit/heliostats';
@@ -8,6 +8,7 @@ import { insertPair } from '../../src/edit/params';
 import { applyPatches } from '../../src/edit/patch';
 import { stateLabel, type OffState } from '../../src/edit/stateBlocks';
 import { locate } from '../../src/model/locate';
+import { buildOutline, type OutlineNode } from '../../src/model/outline';
 import { buildSceneModel } from '../../src/model/scene';
 import { loadYaml } from '../../src/yaml/load';
 
@@ -28,6 +29,15 @@ function put(text: string, state: OffState | null, ...names: string[]): string {
 }
 const idOf = (text: string, name: string) =>
   new Field(text).list.find((h) => h.name === name)?.id ?? '';
+/** Index of the top-level item that declares `&anchor`. */
+function entityIndex(text: string, anchor: string): number {
+  const { contents } = loadYaml(text).doc;
+  if (!isSeq(contents)) return -1;
+  return contents.items.findIndex((i) => {
+    const value = isMap(i) ? i.get('template', true) : undefined;
+    return isMap(value) && value.anchor === anchor;
+  });
+}
 const states = (text: string) =>
   Object.fromEntries(
     new Field(text).list.map((h) => [h.name, h.state ? stateLabel(h.state) : 'on']),
@@ -218,5 +228,89 @@ describe('a template whose uses come and go while heliostats are off', () => {
         removeEntity(FIXTURE, loadYaml(FIXTURE).doc, `${post}/template/children/0`),
       ),
     );
+  });
+});
+
+describe('every entity of a file, duplicated and deleted with all its heliostats off', () => {
+  const files = [
+    'tests/fixtures/heliostats.yaml',
+    'tests/fixtures/man-solar-furnace.yaml',
+    'examples/heliostat-field.yaml',
+  ];
+  const attempt = (edit: () => string) => {
+    try {
+      return edit();
+    } catch {
+      return undefined;
+    }
+  };
+  /** Ids of the entities and templates, those inside templates and instances included. */
+  const entities = (nodes: readonly OutlineNode[]): string[] =>
+    nodes.flatMap((n) => [
+      ...(/\/(entity|template|children\/\d+)$/.test(n.id) ? [n.id] : []),
+      ...entities(n.children),
+    ]);
+
+  it.each(files.flatMap((f) => [[f, SOUTH] as const, [f, AWAY] as const]))(
+    '%s, %o',
+    (name, state) => {
+      const text = readFileSync(name, 'utf8');
+      const { doc } = loadYaml(text);
+      const off = put(text, state, ...new Field(text).list.map((h) => h.name));
+      const field = new Field(off);
+      expect(field.copies.length).toBeGreaterThan(0);
+      let done = 0;
+      for (const id of entities(buildOutline(doc))) {
+        const now = field.currentId(id);
+        const pairs = [
+          [
+            attempt(() => applyPatches(text, removeEntity(text, doc, id))),
+            attempt(() => applyPatches(off, removeFromField(field, now))),
+          ],
+          [
+            attempt(() => applyPatches(text, duplicateEntity(text, doc, id).patches)),
+            attempt(() => applyPatches(off, duplicateInField(field, off, now).patches)),
+          ],
+        ];
+        for (const [i, [wanted, after]] of pairs.entries()) {
+          const what = `${i === 0 ? 'delete' : 'duplicate'} ${id}`;
+          if (after === undefined) continue; // refused
+          done++;
+          const next = new Field(after);
+          expect(next.text, what).toBe(wanted);
+          // Nothing breaks that does not break with the heliostats on.
+          expect(errors(after).length, what).toBeLessThanOrEqual(errors(wanted ?? '').length);
+          // Each copy is still right after its template, with nothing in between.
+          for (const c of next.copies) expect(c.block.at, what).toBe(next.copyPlace(c.index));
+        }
+      }
+      expect(done).toBeGreaterThan(15);
+    },
+  );
+});
+
+describe('the children of a template whose heliostats are off', () => {
+  const text = readFileSync('examples/heliostat-field.yaml', 'utf8');
+  const names = new Field(text).list.map((h) => h.name);
+  const off = put(text, UP, ...names);
+  const field = new Field(off);
+  const template = entityIndex(text, 'heliostat');
+  const child = field.currentId(`${template}/template/children/0`);
+
+  it('the only one is deleted, and the copy that the heliostats use stays', () => {
+    const after = applyPatches(off, removeFromField(field, child));
+    expect(after).toContain('&heliostat_disabled');
+    expect(errors(after)).toEqual([]);
+    expect(Object.values(states(after))).toEqual(names.map(() => 'disabled, up'));
+  });
+
+  it('the last one is duplicated in the template, not in its copy', () => {
+    const after = applyPatches(off, duplicateInField(field, off, child).patches);
+    const { doc } = loadYaml(after);
+    const count = (i: number) => {
+      const list = locate(doc, `${i}/template/children`)?.node;
+      return isSeq(list) ? list.items.length : 0;
+    };
+    expect([count(template), count(template + 1)]).toEqual([2, 1]);
   });
 });

@@ -349,13 +349,13 @@ export class Field {
   }
 
   /**
-   * Offset in the file of `at`, in the original: after the copies written there, before the
-   * block that starts there.
+   * Offset in the file of `at`, in the original: before the block that starts there. The
+   * copies of a template are written at its end: `at` is before them, or after with `past`.
    */
-  currentOffset(at: number): number {
+  currentOffset(at: number, past = false): number {
     return this.blocks.reduce(
       (to, b) =>
-        b.at < at || (b.at === at && b.original === '')
+        b.at < at || (past && b.at === at && b.original === '')
           ? to + b.text.length - b.original.length
           : to,
       at,
@@ -846,7 +846,7 @@ function lostEdit(field: Field, f: Found, block: StateBlock): string | undefined
   }
 }
 
-const aliasesIn = (text: string): string[] =>
+export const aliasesIn = (text: string): string[] =>
   [...text.matchAll(/\*([^\s,[\]{}]+)/g)].map((m) => m[1] ?? '');
 
 /** Add to `gone` the copies that only the blocks already in it used. */
