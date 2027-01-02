@@ -12,6 +12,11 @@ release (`scripts/release-notes.sh`, skill `release`).
 - Phone on its side: the controls of the 3D view (_Home view_, the navigation menu
   and ⚙) are in the bar at the bottom, so that only the joystick is over the scene.
 
+### Fixed
+
+- In a host page with tall inputs on touch screens (solstice-web): the words of the
+  options of the 3D view are beside their boxes again, no longer below them.
+
 ## [0.6.0] — 2027-01-01
 
 Fly through the scene, with a joystick on a phone; three examples with known

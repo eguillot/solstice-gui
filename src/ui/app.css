@@ -984,6 +984,11 @@
   .sg-viewport__overlay label {
     padding: 0.5rem 0;
   }
+
+  /* A host can give every input the height of a finger: the words next to a tall box go down. */
+  .solstice-gui input[type='checkbox'] {
+    min-height: 0;
+  }
 }
 
 .sg-diag a {

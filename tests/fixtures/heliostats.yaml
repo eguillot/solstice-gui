@@ -1,0 +1,92 @@
+# Heliostats in the ways files write them, for the states of ADR 0010.
+- sun: &sun {dni: 1000}
+- material: &mirror {mirror: {reflectivity: 0.9, slope_error: 0}}
+- material: &black {matte: {reflectivity: 0}}
+- entity:
+    name: tower
+    primary: 0
+    transform: {translation: [0, 0, 50]}
+    geometry: [{material: *black, cuboid: {size: [4, 4, 100]}}]
+    anchors: [{name: aim, position: [0, 0, 45]}]
+
+# --- One template for all, one line per heliostat ---
+- template: &unit
+    name: pivot
+    zx_pivot: {spacing: 0.2, ref_point: [0, 0.1, 0], target: {direction: [0, -1, 0.1]}}
+    children:
+    - {name: facet, primary: 1, transform: {rotation: [-90, 0, 0]}, geometry: &facet [{material: *mirror, cuboid: {size: [2, 2, 0.1]}}]}
+- entity: {name: line_1, transform: {translation: [10, 60, 5]}, children: [*unit]}
+- entity: {name: line_2, transform: {translation: [20, 60, 5]}, children: [*unit]} # the second
+- entity: {name: line_3, transform: {translation: [30, 60, 5], rotation: [0, 0, 30]}, children: [*unit]}
+
+# --- A template in a template, and a pivot written once ---
+- template:
+    name: aims # not instantiated
+    zx_pivot: &aim
+      target: {anchor: tower.aim}
+      spacing: 0.3 # of the mirror
+- template: &head
+    name: head
+    transform: {translation: [0, 0, 4], rotation: [0, 0, 15]}
+    zx_pivot: *aim
+    children:
+    - {name: facet, primary: 1, transform: {rotation: [-90, 0, 0]}, geometry: *facet}
+- template: &post
+    name: post
+    primary: 0
+    geometry: [{material: *black, cylinder: {height: 4, radius: 0.1}}]
+    children:
+    - *head
+- entity:
+    name: nested_1
+    transform: {translation: [-20, 70, 0], rotation: [5, 0, 40]}
+    children:
+    - *post
+- entity:
+    name: nested_2
+    transform: {translation: [-30, 70, 0]}
+    children:
+    - *post
+
+# --- One template per heliostat, like solsticepy ---
+- template: &own_t
+    name: own
+    children:
+    - name: pivot
+      transform: {translation: [0, 0, 5]}
+      zx_pivot: {ref_point: [0, 0, 0], target: {anchor: tower.aim}}
+      children:
+      - {name: facet, primary: 1, transform: {rotation: [-90, 0, 0]}, geometry: *facet}
+- entity:
+    name: own_1
+    transform: {translation: [60, 10, 0]}
+    children: [*own_t]
+
+# --- Without a template, the pivot first, in block style ---
+- entity:
+    name: field
+    children:
+    - zx_pivot:
+        target:
+          position: [0, 0, 95]
+      name: inline_1
+      transform:
+        translation: [-60, 10, 5]
+      children:
+      - {name: facet, primary: 1, transform: {rotation: [-90, 0, 0]}, geometry: *facet}
+    - name: inline_2
+      transform: {translation: [-70, 10, 5]}
+      # aims at a point
+      zx_pivot:
+        target:
+          position: [0, 0, 95]
+      children:
+      - {name: facet, primary: 1, transform: {rotation: [-90, 0, 0]}, geometry: *facet}
+
+# --- Not a heliostat ---
+- entity:
+    name: trough
+    transform: {translation: [0, -50, 2]}
+    x_pivot: {target: {sun: *sun}}
+    children:
+    - {name: facet, primary: 1, geometry: *facet}

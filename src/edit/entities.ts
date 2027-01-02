@@ -173,7 +173,7 @@ export function removeEntity(text: string, doc: Document, id: string): Patch[] {
     (p): p is Pair => isPair(p) && isScalar(p.key) && p.key.value === 'children',
   );
   if (last && !parent) throw new Error('Not deleted: it is the only item of the file');
-  checkUnused(doc, last && !isAlias(pair?.value) ? pair?.value : at.item);
+  checkUnused(text, doc, last && !isAlias(pair?.value) ? pair?.value : at.item);
   if (last && parent) {
     if (!pair || isAlias(pair.value))
       throw new Error('Not deleted: it is the only child of a shared list');

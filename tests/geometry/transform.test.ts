@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  anglesXYZ,
   applyToPoint,
   fromTransform,
   IDENTITY,
@@ -92,5 +93,20 @@ describe('Solstice transform', () => {
     expect(toMatrix4Array(fromTransform([1, 2, 3]))).toEqual([
       1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 1, 2, 3, 1,
     ]);
+  });
+});
+
+describe('anglesXYZ', () => {
+  it.each([
+    [0, 0, 0],
+    [30, 40, 50],
+    [-170, -80, 179],
+    [0, 90, 35],
+    [20, -90, 35],
+    [90, 0, 0],
+  ])('gives the rotation %s, %s, %s back', (x, y, z) => {
+    const m = rotationXYZ(x, y, z);
+    const back = rotationXYZ(...anglesXYZ(m));
+    m.forEach((v, i) => expect(back[i]).toBeCloseTo(v, 10));
   });
 });

@@ -30,6 +30,13 @@ patches. See the yaml-roundtrip skill.
   the first item that can use it, and write the value of a key: `*alias` or
   a new descriptor.
 - `anchors.ts`: rename an anchor `&name` with the aliases that refer to it.
+- `heliostats.ts`: the heliostats of a file, and the patches that put them in
+  standby, disable them or turn them on again (ADR 0010). Worked out on the
+  file with every state undone.
+- `stateBlocks.ts`: the comments that hold a state and the original lines:
+  read, undo, write.
+- `originals.ts`: where these original lines name an anchor, for a rename or
+  a deletion.
 - `lists.ts`: what they share: the span of a list item, the place of a new
   one, the anchors that an alias can name there or that a deletion would lose.
 

@@ -170,8 +170,11 @@ Tick a box in the same PR that delivers it.
   - [x] Grouped drawing: opaque objects in a few draw calls (ADR 0009)
   - [x] Faster edits: a pause in typing, only the changed objects drawn again,
         only the visible lines of the tree
-  - [ ] Heliostat states (standby, disabled: ADR 0010), anchor markers, and a mode
-        for very large fields
+  - [x] Heliostat states (standby, disabled: ADR 0010): the text changes, and the
+        original back
+  - [ ] Heliostat states in the interface: buttons, colours in the 3D view, and the
+        calls for a host page; duplicate and delete take the state along
+  - [ ] Anchor markers, and a mode for very large fields
 
 ## Phones and tablets (cross-cutting)
 The UI must work on a smartphone (reference: iPhone 16 Pro) and a tablet, not
