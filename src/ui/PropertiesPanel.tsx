@@ -3,6 +3,7 @@ import { isMap, type Alias, type Document, type YAMLMap, type YAMLSeq } from 'ya
 import { useAppStore, useAppStoreApi } from '../app/storeContext';
 import { duplicateAlias } from '../edit/alias';
 import { duplicateEntity, entityItem, removeEntity } from '../edit/entities';
+import { duplicateInField, removeFromField } from '../edit/fieldItems';
 import { duplicateObject, objectItem, removeGeometry, removeObject } from '../edit/geometry';
 import { locate } from '../model/locate';
 import { findNode } from '../model/outline';
@@ -10,6 +11,7 @@ import { formSections } from '../schema/forms';
 import { getValue, sourceSnippet } from '../yaml/nodes';
 import { AddEntityMenu, AddObjectMenu } from './AddMenu';
 import { AnchorField } from './AnchorField';
+import { HeliostatPanel } from './HeliostatPanel';
 import { ParamForm, type AliasPolicy } from './ParamForm';
 
 /** Selected node: what it is, its generated form (M3) and its YAML source. */
@@ -40,10 +42,18 @@ export function PropertiesPanel() {
     setCopyError(null);
     setActionError(null);
   }
-  if (!file || !selection) return <p className="sg-hint">Select a node in the tree.</p>;
+  if (!file || !selection) {
+    return (
+      <>
+        <p className="sg-hint">Select a node in the tree.</p>
+        {file && <HeliostatPanel key="all" />}
+      </>
+    );
+  }
   if (!node) return null;
   const source = node.range ? sourceSnippet(file.yaml.text, node.range) : '';
   const line = node.range ? file.yaml.text.slice(0, node.range[0]).split('\n').length : undefined;
+  const heliostat = file.field?.list.find((h) => `${node.id}/`.startsWith(`${h.id}/`));
   const syntaxErrors = file.yaml.doc.errors.length > 0;
   const editAll = editAllFor === selection && !syntaxErrors;
   const via = located?.via ?? [];
@@ -111,14 +121,27 @@ export function PropertiesPanel() {
   };
   const duplicate = () =>
     act((text, doc) => {
+      const label = `Duplicate ${node.label}`;
+      const field = store.getState().file?.field;
+      if (entity && field) {
+        // With the states of its heliostats (ADR 0010).
+        const { patches, originalId } = duplicateInField(field, text, node.id);
+        store.getState().edit(patches, { label });
+        const now = store.getState().file?.field;
+        store.getState().reveal(now?.currentId(originalId) ?? originalId);
+        return;
+      }
       const copy = (entity ? duplicateEntity : duplicateObject)(text, doc, node.id);
-      store.getState().edit(copy.patches, { label: `Duplicate ${node.label}` });
+      store.getState().edit(copy.patches, { label });
       store.getState().reveal(copy.id);
     });
   const remove = () =>
     act((text, doc) => {
+      const field = store.getState().file?.field;
       const patches = entity
-        ? removeEntity(text, doc, node.id)
+        ? field
+          ? removeFromField(field, node.id)
+          : removeEntity(text, doc, node.id)
         : object
           ? removeObject(text, doc, node.id)
           : removeGeometry(text, doc, owner ?? '');
@@ -196,6 +219,7 @@ export function PropertiesPanel() {
           )}
         </div>
       )}
+      {heliostat && <HeliostatPanel key={heliostat.name} heliostat={heliostat} />}
       {actionError && (
         <p className="sg-field__error" role="alert">
           {actionError}.

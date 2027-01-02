@@ -17,6 +17,7 @@ import { anchorsIn } from './alias';
 import { mentionsOf } from './originals';
 import { insertPair } from './params';
 import type { Patch } from './patch';
+import { afterBlock } from './stateBlocks';
 
 /**
  * Items of the lists of a scene (top level, `children`, `geometry`) as text:
@@ -83,8 +84,9 @@ export function appendTo<T>(
     const sep = last < 0 ? '' : ', ';
     return { at, write: (e) => ({ start: at, end: at, insert: sep + flow(e) }) };
   }
-  const [start, at] = itemSpan(text, list, last);
+  const [start, end] = itemSpan(text, list, last);
   const pad = /^ */.exec(text.slice(start))?.[0] ?? '';
+  const at = afterBlock(text, itemSpan(text, list, 0)[0] + pad.length, end);
   const eol = eolOf(text);
   const open = !text.slice(0, at).endsWith('\n'); // the file's last line has no break
   return {

@@ -108,3 +108,37 @@ describe('mapOffset', () => {
     expect(mapOffset(3, ins, -1)).toBe(3);
   });
 });
+
+describe('many patches at once', () => {
+  it('give what they give one by one, and are undone', () => {
+    // A small generator, for the same patches at each run.
+    let seed = 7;
+    const random = (below: number) => (seed = (seed * 48271) % 2147483647) % below;
+    for (let round = 0; round < 300; round++) {
+      const text = 'abcdefghijklmnopqrstuvwxyz'.slice(0, 1 + random(26));
+      let now = text;
+      const patches: Patch[] = [];
+      const way = random(3); // down the text, up, or any
+      let at = way === 0 ? now.length : 0;
+      for (let n = 1 + random(6); n > 0; n--) {
+        const [low, high] = [way === 1 ? at : 0, way === 0 ? at : now.length];
+        const start = low + random(high - low + 1);
+        const end = start + random(high - start + 1);
+        const patch = { start, end, insert: 'XYZ'.slice(0, random(4)) };
+        at = way === 0 ? start : start + patch.insert.length;
+        patches.push(patch);
+        now = applyPatch(now, patch);
+      }
+      expect(applyPatches(text, patches)).toBe(now);
+      expect(applyPatches(now, invertPatches(text, patches))).toBe(text);
+    }
+  });
+
+  it('are refused outside the text', () => {
+    const outside = [
+      { start: 4, end: 9, insert: '' },
+      { start: 0, end: 1, insert: '' },
+    ];
+    expect(() => applyPatches('abcde', outside)).toThrow(RangeError);
+  });
+});

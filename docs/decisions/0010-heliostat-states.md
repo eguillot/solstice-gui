@@ -83,7 +83,15 @@ file was saved and opened again.
   was, and turning them on asks first, since the copy no longer matches.
 - Renaming an anchor renames it in the original lines too, and what only these
   lines use cannot be deleted: a heliostat could not be turned on again.
-- Duplicating or deleting an entity has to take its blocks along.
+- Duplicating or deleting an entity takes its blocks along: worked out with every
+  heliostat on, then put back in the file (`src/edit/fieldItems.ts`). What is added after
+  the last item or key of a list goes after the block that ends there.
+- The uses of a template can change while heliostats are off: its state block is then
+  compared with what was written there, and heliostats that came to share one get
+  lines of their own when one of them changes. Deleting the pivot of a heliostat in
+  its template puts its original lines back.
+- While some heliostats are off, an edit reads the file twice: as it is, and with all of
+  them on. A change of state alone does not: the original stays the same.
 - Turning off a whole field writes a block per heliostat. For very large
   fields (step 7 of #92), one block on a shared pivot could do.
 

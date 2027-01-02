@@ -172,8 +172,12 @@ Tick a box in the same PR that delivers it.
         only the visible lines of the tree
   - [x] Heliostat states (standby, disabled: ADR 0010): the text changes, and the
         original back
-  - [ ] Heliostat states in the interface: buttons, colours in the 3D view, and the
-        calls for a host page; duplicate and delete take the state along
+  - [x] Heliostat states in the interface: one heliostat or all of them, from the
+        properties; a color per state in the 3D view; duplicate and delete take
+        the state along
+  - [ ] Heliostat states: several heliostats selected at once, in the tree or the
+        3D view
+  - [ ] Heliostat states: the calls for a host page
   - [ ] Anchor markers, and a mode for very large fields
 
 ## Phones and tablets (cross-cutting)

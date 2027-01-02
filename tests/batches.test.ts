@@ -244,6 +244,26 @@ describe('ObjectBatches', () => {
     expect(marks()).toEqual([false, false, false]);
   });
 
+  it('marks the heliostats that are off, in the same buffers, beside the selection', () => {
+    const { parent, batches } = setUp([item('a', 0), item('b', 5), item('c', 10)]);
+    const [batch] = drawn(parent);
+    const marks = () =>
+      [0, 1, 2].map((i) => (batch!.getColorAt(i, new Color()) as Color).toArray().join(''));
+    expect(marks()).toEqual(['111', '111', '111']);
+    batches.select('b');
+    batches.update([
+      item('a', 0, { off: 'standby' }),
+      item('b', 5, { off: 'disabled' }),
+      item('c', 10),
+    ]);
+    expect(drawn(parent)).toEqual([batch]);
+    expect(marks()).toEqual(['101', '010', '111']);
+    batches.select(null);
+    expect(marks()).toEqual(['101', '110', '111']);
+    batches.update([item('a', 0), item('b', 5), item('c', 10)]);
+    expect(marks()).toEqual(['111', '111', '111']);
+  });
+
   it('takes the colours of a theme without building anything again', () => {
     const { parent, batches } = setUp([item('a', 0), item('b', 10)]);
     const [batch] = drawn(parent);

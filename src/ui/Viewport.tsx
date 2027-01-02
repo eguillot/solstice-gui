@@ -266,6 +266,10 @@ export function Viewport({
   const [showRays, setShowRays] = useState(true);
   const followTyping = useAppStore((s) => s.followTyping);
   const setFollowTyping = useAppStore((s) => s.setFollowTyping);
+  const heliostats = useAppStore((s) => s.file?.field?.list);
+  const off = (['standby', 'disabled'] as const).filter((state) =>
+    heliostats?.some((h) => h.state?.state === state),
+  );
   const hasRays = useAppStore((s) => !!s.file?.pivots.aims.length);
   const [navigation, setNavigation] = useState<NavigationChoice>(() =>
     // No keys on a touch screen.
@@ -340,6 +344,15 @@ export function Viewport({
           {(Object.keys(RAY_LABELS) as (keyof typeof RAY_LABELS)[]).map((kind) => (
             <li key={kind}>
               <span style={{ background: colors.rays[kind] }} aria-hidden /> {RAY_LABELS[kind]}
+            </li>
+          ))}
+        </ul>
+      )}
+      {off.length > 0 && (
+        <ul className="sg-rays" aria-label="Heliostat states legend">
+          {off.map((state) => (
+            <li key={state}>
+              <span style={{ background: colors.off[state] }} aria-hidden /> {state}
             </li>
           ))}
         </ul>

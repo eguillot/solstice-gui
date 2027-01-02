@@ -22,7 +22,11 @@ export interface BatchItem {
   world: Mat34;
   front: MaterialKind;
   back: MaterialKind;
+  /** State of the heliostat it is part of, when that one is off. */
+  off?: Off | undefined;
 }
+
+export type Off = keyof SceneColors['off'];
 
 /**
  * Whether an object can be drawn with others. Transparent sides need their own
@@ -123,7 +127,8 @@ export function groupItems(
  * clockwise triangles, which WebGL calls back-facing: the material's own
  * parameters are the front's, and `gl_FrontFacing` picks the back's.
  * spec: solstice-format.md#front-side-and-winding-for-the-viewer
- * The colour of an instance is its selection: white, or black when selected.
+ * The colour of an instance says what to mix in (`flagsOf`): white for nothing, without
+ * red when selected, without green in standby, without blue when disabled.
  * In a `MergedBatch` each vertex tells its object (`objectIndex`), where
  * three.js counts the draws of a call: hence one draw for all of them.
  */
@@ -134,6 +139,9 @@ function twoSidedMaterial(front: MaterialKind, back: MaterialKind) {
     backRoughness: { value: 0 },
     selectedColor: { value: new Color() },
     selectedMix: { value: 0 },
+    standbyColor: { value: new Color() },
+    disabledColor: { value: new Color() },
+    offMix: { value: 0 },
   };
   const material = new MeshStandardMaterial({ side: DoubleSide });
   material.onBeforeCompile = (shader) => {
@@ -152,7 +160,10 @@ function twoSidedMaterial(front: MaterialKind, back: MaterialKind) {
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <color_fragment>',
       `if ( gl_FrontFacing ) diffuseColor.rgb = backColor;
-      float selected = 1.0 - vColor.r;
+      vec3 flags = 1.0 - vColor.rgb;
+      float selected = flags.r;
+      diffuseColor.rgb = mix( diffuseColor.rgb, standbyColor, offMix * flags.g );
+      diffuseColor.rgb = mix( diffuseColor.rgb, disabledColor, offMix * flags.b );
       diffuseColor.rgb = mix( diffuseColor.rgb, selectedColor, selectedMix * selected );
       totalEmissiveRadiance *= selected;`,
     );
@@ -166,7 +177,7 @@ function twoSidedMaterial(front: MaterialKind, back: MaterialKind) {
     );
     after(
       '#include <color_pars_fragment>',
-      'uniform vec3 backColor;\nuniform float backMetalness;\nuniform float backRoughness;\nuniform vec3 selectedColor;\nuniform float selectedMix;',
+      'uniform vec3 backColor;\nuniform float backMetalness;\nuniform float backRoughness;\nuniform vec3 selectedColor;\nuniform float selectedMix;\nuniform vec3 standbyColor;\nuniform vec3 disabledColor;\nuniform float offMix;',
     );
   };
   /** Only values change: neither the shader nor the buffers are built again. */
@@ -180,14 +191,19 @@ function twoSidedMaterial(front: MaterialKind, back: MaterialKind) {
     uniforms.backRoughness.value = behind.roughness;
     uniforms.selectedColor.value.set(colors.selected);
     uniforms.selectedMix.value = colors.selectedMix;
+    uniforms.standbyColor.value.set(colors.off.standby);
+    uniforms.disabledColor.value.set(colors.off.disabled);
+    uniforms.offMix.value = colors.offMix;
     material.emissive.set(colors.selected);
     material.emissiveIntensity = colors.selectedGlow;
   };
   return { material, paint };
 }
 
-const IDLE = new Color(1, 1, 1);
-const PICKED = new Color(0, 0, 0);
+const flags = new Color();
+/** The colour of an instance, as the shader of `twoSidedMaterial` reads it. */
+const flagsOf = ({ off }: BatchItem, picked: boolean) =>
+  flags.setRGB(picked ? 0 : 1, off === 'standby' ? 0 : 1, off === 'disabled' ? 0 : 1);
 const matrix = new Matrix4();
 
 /** Objects of the same front and back materials, drawn in one call. */
@@ -339,7 +355,9 @@ class MergedBatch implements Batch {
         this.move(placed.instance, item.world);
         moved = true;
       }
+      const repaint = placed.item.off !== item.off;
       placed.item = item;
+      if (repaint) this.object.setColorAt(placed.instance, flagsOf(item, placed.picked));
       return [placed];
     });
     if (plan.length > 0 || gone.length > 0) this.object.drawRanges(this.ranges());
@@ -382,7 +400,7 @@ class MergedBatch implements Batch {
       this.freeVertices -= size;
     }
     this.object.setGeometryIdAt(instance, slot.geometry);
-    this.object.setColorAt(instance, IDLE);
+    this.object.setColorAt(instance, flagsOf(item, false));
     this.move(instance, world);
     return { slot, instance, item, picked: false };
   }
@@ -405,7 +423,7 @@ class MergedBatch implements Batch {
       const picked = isSelected(placed.item.id, selection);
       if (picked === placed.picked) continue;
       placed.picked = picked;
-      this.object.setColorAt(placed.instance, picked ? PICKED : IDLE);
+      this.object.setColorAt(placed.instance, flagsOf(placed.item, picked));
     }
   }
 
@@ -452,8 +470,8 @@ class RepeatedBatch implements Batch {
   }
 
   select(selection: string | null): void {
-    this.items.forEach(({ id }, i) =>
-      this.object.setColorAt(i, isSelected(id, selection) ? PICKED : IDLE),
+    this.items.forEach((item, i) =>
+      this.object.setColorAt(i, flagsOf(item, isSelected(item.id, selection))),
     );
     if (this.object.instanceColor) this.object.instanceColor.needsUpdate = true;
   }

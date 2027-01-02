@@ -15,6 +15,7 @@ import {
   type EditOptions,
   type History,
 } from '../edit/history';
+import { readField, type Field } from '../edit/heliostats';
 import { diffPatch, type Patch } from '../edit/patch';
 import { mapSelection } from '../edit/selection';
 import { readTextFile, sameBytes } from '../io/files';
@@ -50,6 +51,9 @@ export interface OpenFile {
   yaml: LoadedYaml;
   outline: OutlineNode[];
   scene: SceneModel;
+  /** Its heliostats and their states (ADR 0010); absent when they cannot be read. */
+  field?: Field;
+  fieldError?: string;
   /** Pivot orientations for the current sun direction, and their diagnostics. */
   pivots: PivotPoses;
   assets: AssetFiles;
@@ -379,6 +383,11 @@ export function createAppStore({
       const yaml = loadYaml(text);
       const scene = buildSceneModel(yaml.doc);
       const outline = buildOutline(yaml.doc);
+      // A file with an error says so already.
+      const heliostats =
+        yaml.doc.errors.length === 0
+          ? readField(text, { doc: yaml.doc, model: scene }, previous?.field)
+          : {};
       readingMs = performance.now() - start;
       const pending: Pending[] = [];
       /** Entry of each path: kept when already read, looked up otherwise. */
@@ -413,6 +422,7 @@ export function createAppStore({
         yaml,
         outline,
         scene,
+        ...heliostats,
         pivots: orientPivots(scene, get().sun),
         assets,
         runDir,
@@ -860,11 +870,23 @@ function meshDiagnostics(file: OpenFile): Diagnostic[] {
   return out;
 }
 
+/** The states of ADR 0010 are in comments: nothing else would say that they are damaged. */
+const fieldDiagnostics = ({ fieldError }: OpenFile): Diagnostic[] =>
+  fieldError === undefined
+    ? []
+    : [
+        {
+          severity: 'warning',
+          message: `The heliostats that are off cannot be turned on again. ${fieldError}`,
+        },
+      ];
+
 export function allDiagnostics(file: OpenFile): Diagnostic[] {
   return [
     ...file.yaml.diagnostics,
     ...file.scene.diagnostics,
     ...file.pivots.diagnostics,
+    ...fieldDiagnostics(file),
     ...stlDiagnostics(file),
     ...imageDiagnostics(file),
     ...meshDiagnostics(file),

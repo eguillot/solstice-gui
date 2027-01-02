@@ -55,6 +55,14 @@ export interface Heliostat {
   name: string;
   /** `null`: on. */
   state: OffState | null;
+  /** What it aims at when on; absent when its pivot has an error. */
+  aims?: 'point' | 'direction';
+}
+
+/** A file as it was read. */
+interface Loaded {
+  doc: Document;
+  model: SceneModel;
 }
 
 /** A top-level item: the unit of text that aliases lead to. */
@@ -83,6 +91,14 @@ interface Found {
   blocked?: string;
   /** The block that holds its state, if it is off. */
   block?: StateBlock;
+  /**
+   * The step to the pivot that the block changes: an alias of `hops`, or the pivot itself
+   * (`hops.length`). Not always the one `own` gives today: other uses of a template can have
+   * come, or gone, since.
+   */
+  blockHop?: number;
+  /** Every heliostat off in that block, this one included: its template got other uses. */
+  sharers?: Found[];
 }
 
 /** The copy of a template, in a block of its own. */
@@ -91,6 +107,14 @@ interface Copy {
   /** Top-level item it was copied from. */
   index: number;
   block: StateBlock;
+}
+
+/** The lines of a new copy, under the anchor `name`. */
+interface Copied {
+  name: string;
+  index: number;
+  text: string;
+  state: OffState;
 }
 
 /** A new block, in place of `length` characters of the file with every block undone. */
@@ -125,26 +149,45 @@ const rangeOf = (node: unknown): [number, number] => {
   return [r[0], r[1]];
 };
 
-/** The file with every state block undone, its heliostats, and their blocks. */
-class Field {
+/**
+ * The file with every state block undone, its heliostats, and their blocks.
+ * Throws when that file does not read.
+ */
+export class Field {
   readonly blocks: StateBlock[];
   readonly text: string;
   readonly doc: Document;
   readonly found: Found[] = [];
+  /** The heliostats, in the order of the file. */
+  readonly list: Heliostat[] = [];
   readonly copies: Copy[] = [];
   /** Number of aliases to each anchored node. */
-  private readonly uses = new Map<unknown, number>();
-  private readonly templates = new Map<unknown, Region>();
+  private readonly uses: Map<unknown, number> = new Map();
+  private readonly templates: Map<unknown, Region> = new Map();
   /** Heliostats whose pivot is reached through each top-level item. */
-  private readonly through = new Map<number, number>();
-  private readonly list: YAMLSeq | undefined;
+  private readonly through: Map<number, number> = new Map();
+  private readonly items: YAMLSeq | undefined;
 
-  constructor(
-    readonly source: string,
-    loaded?: { doc: Document; model: SceneModel },
-  ) {
+  /**
+   * `loaded` is the file already read, which is enough when no heliostat is
+   * off. Else the original has to be read too, unless it is still that of
+   * `previous`: a state that changes leaves it as it was.
+   */
+  constructor(source: string, loaded?: Loaded, previous?: Field) {
     this.blocks = readBlocks(source);
     this.text = withoutBlocks(source, this.blocks);
+    if (previous?.text === this.text) {
+      this.doc = previous.doc;
+      this.items = previous.items;
+      this.uses = previous.uses;
+      this.templates = previous.templates;
+      this.through = previous.through;
+      this.found = previous.found.map(
+        ({ block: _block, blockHop: _hop, sharers: _sharers, ...f }) => f,
+      );
+      this.readBlockUsers();
+      return;
+    }
     const ready = this.blocks.length === 0 ? loaded : undefined;
     if (ready) this.doc = ready.doc;
     else {
@@ -157,7 +200,7 @@ class Field {
     }
     const list = this.doc.contents;
     if (!isSeq(list)) return;
-    this.list = list;
+    this.items = list;
     visit(this.doc, {
       Alias: (_, alias) => {
         const target = deref(this.doc, alias).node;
@@ -170,14 +213,27 @@ class Field {
         this.templates.set(value, { index, item, template: value });
       }
     });
-    this.find(ready?.model ?? buildSceneModel(this.doc));
+    this.find(ready?.model ?? buildSceneModel(this.doc, { entitiesOnly: true }));
     for (const f of this.found) {
       for (const i of new Set([...f.hops.map((h) => h.region.index), f.region.index])) {
         this.through.set(i, (this.through.get(i) ?? 0) + 1);
       }
     }
+    this.readBlockUsers();
+  }
+
+  private readBlockUsers(): void {
     this.readCopies();
     this.readStates();
+    for (const f of this.found) {
+      const target = f.scene.pivotSpec?.target.type;
+      this.list.push({
+        id: this.currentId(f.id),
+        name: f.name,
+        state: f.block?.state ?? null,
+        ...(target ? { aims: target === 'direction' ? 'direction' : 'point' } : {}),
+      });
+    }
   }
 
   private find(model: SceneModel): void {
@@ -216,7 +272,7 @@ class Field {
   ): Omit<Found, 'parent' | 'carried'> | undefined {
     const [top, ...keys] = scene.id.split('/');
     const index = Number(top);
-    const item = this.list?.items[index];
+    const item = this.items?.items[index];
     if (!isMap(item)) return undefined;
     let region: Region = { index, item };
     const hops: Found['hops'] = [];
@@ -246,7 +302,7 @@ class Field {
   }
 
   private readCopies(): void {
-    const starts = (this.list?.items ?? []).map((i) => nodeRange(i)?.[0] ?? 0);
+    const starts = (this.items?.items ?? []).map((i) => nodeRange(i)?.[0] ?? 0);
     for (const block of this.blocks) {
       const name = /^ *- +template *: *&([^\s,[\]{}]+)/.exec(block.lines)?.[1];
       if (block.original !== '' || name === undefined) continue;
@@ -263,20 +319,47 @@ class Field {
       const pivot = pairOf(f.entity, 'zx_pivot');
       const places = f.hops.map((h) => rangeOf(h.alias));
       if (pivot) places.push(pairSpan(this.text, pivot)); // the block can be on its `target` only
-      const block = changed.find((b) =>
-        places.some(([from, to]) => from < b.at + b.original.length && to > b.at),
-      );
-      if (!block) continue;
-      f.block = block;
-      users.set(block, [...(users.get(block) ?? []), f]);
-    }
-    for (const list of users.values()) {
-      if (list.length === 1) continue;
-      for (const f of list) {
-        const other = list.find((o) => o !== f);
-        f.blocked ??= `it is written in the same lines as ${other?.name}`;
+      for (const [hop, [from, to]] of places.entries()) {
+        const block = changed.find((b) => from < b.at + b.original.length && to > b.at);
+        if (!block) continue;
+        f.block = block;
+        f.blockHop = hop;
+        f.sharers = users.get(block) ?? [];
+        f.sharers.push(f);
+        users.set(block, f.sharers);
+        break;
       }
     }
+  }
+
+  /**
+   * The reverse of `currentId`; undefined in the copy of a template, which the
+   * original does not have.
+   */
+  originalId(id: string): string | undefined {
+    const index = Number.parseInt(id, 10);
+    let before = 0;
+    for (const c of this.copies) {
+      const at = c.index + 1 + before; // where this copy is in the file
+      if (at === index) return undefined;
+      if (at > index) break;
+      before++;
+    }
+    return id.replace(/^\d+/, String(index - before));
+  }
+
+  /**
+   * Offset in the file of `at`, in the original: before the block that starts there. The
+   * copies of a template are written at its end: `at` is before them, or after with `past`.
+   */
+  currentOffset(at: number, past = false): number {
+    return this.blocks.reduce(
+      (to, b) =>
+        b.at < at || (past && b.at === at && b.original === '')
+          ? to + b.text.length - b.original.length
+          : to,
+      at,
+    );
   }
 
   /** Outline id in the file as it is, where the copies are items too. */
@@ -346,9 +429,9 @@ class Field {
     let [from, to] = [start, end];
     while (from < to && text[from] === ' ') from++; // not past a line break: `target:⏎` is in it
     while (to > from && /\s/.test(text[to - 1] ?? '')) to--;
-    if (!this.list) throw new Error('the file is not a list of items');
-    if (this.list.flow) throw new Error('the file is written on one line, in flow style');
-    let best = itemSpan(text, this.list, region.index);
+    if (!this.items) throw new Error('the file is not a list of items');
+    if (this.items.flow) throw new Error('the file is written on one line, in flow style');
+    let best = itemSpan(text, this.items, region.index);
     let node: unknown = region.item;
     for (;;) {
       if (isMap(node) && !node.flow) {
@@ -388,7 +471,9 @@ class Field {
     const { text } = this;
     const pivot = pairOf(f.entity, 'zx_pivot');
     const spec = f.scene.pivotSpec;
-    if (!pivot || !spec) throw new Error('its pivot has an error');
+    if (!pivot || !spec) {
+      throw new Error('its pivot has an error: see the diagnostics, its target may be missing');
+    }
     const write = (pair: Pair, value: string): Patch => ({
       start: text.indexOf(':', rangeOf(pair.key)[1]) + 1,
       end: pairSpan(text, pair)[1],
@@ -462,8 +547,8 @@ class Field {
 
   /** Lines of a template with `patches`, under the anchor `name`, its other anchors left out. */
   private copyLines(r: Region, name: string, patches: readonly Patch[]): string {
-    if (!this.list) throw new Error('the file is not a list of items');
-    const [start, end] = itemSpan(this.text, this.list, r.index);
+    if (!this.items) throw new Error('the file is not a list of items');
+    const [start, end] = itemSpan(this.text, this.items, r.index);
     checkBindings(this.doc, r.item, end);
     const edits = [...patches];
     for (const a of anchorsIn(this.text, r.item, start)) {
@@ -480,28 +565,30 @@ class Field {
   /**
    * The block that puts `f` in `state`, and where. The templates on the way
    * that other heliostats use are copied: `copy` gives the name of the copy
-   * whose lines are `lines(name)`.
+   * whose lines are `lines(name)`. `at`: the step to change (`blockHop`), else the one of `own`.
    */
   render(
     f: Found,
     state: OffState,
     copy: (r: Region, lines: (name: string) => string) => string,
+    at?: number,
   ): { span: [number, number]; text: string } {
     if (f.blocked) throw new Error(f.blocked);
-    const { region, hop } = this.own(f);
+    const { region, hop } =
+      at === undefined ? this.own(f) : { region: f.hops[at]?.region ?? f.region, hop: at };
     const change = this.changes(f, state);
     let { patches } = change;
     if (hop === f.hops.length) this.checkGone(change.gone);
     let holder = f.region;
     for (let i = f.hops.length - 1; i >= hop; i--) {
-      const at = f.hops[i];
-      if (!at) break;
+      const step = f.hops[i];
+      if (!step) break;
       const inner = patches;
       const from = holder;
       const name = copy(from, (n) => this.copyLines(from, n, inner));
-      const [start, end] = rangeOf(at.alias);
+      const [start, end] = rangeOf(step.alias);
       patches = [{ start, end, insert: `*${name}` }];
-      holder = at.region;
+      holder = step.region;
     }
     const span = this.lines(
       region,
@@ -515,8 +602,24 @@ class Field {
 
   /** Where a copy of the template goes: after it. */
   copyPlace(index: number): number {
-    if (!this.list) throw new Error('the file is not a list of items');
-    return itemSpan(this.text, this.list, index)[1];
+    if (!this.items) throw new Error('the file is not a list of items');
+    return itemSpan(this.text, this.items, index)[1];
+  }
+}
+
+/**
+ * The heliostats of a file that was read, or why they cannot be: the file reads
+ * as it is, but not with every heliostat on.
+ */
+export function readField(
+  text: string,
+  loaded: Loaded,
+  previous?: Field,
+): { field?: Field; fieldError?: string } {
+  try {
+    return { field: new Field(text, loaded, previous) };
+  } catch (e) {
+    return { fieldError: e instanceof Error ? e.message : String(e) };
   }
 }
 
@@ -608,22 +711,6 @@ function checked(state: OffState): OffState {
 }
 
 /**
- * The heliostats of a file, in its order, with their state. `loaded` is the
- * file already read, to save reading it again when no heliostat is off.
- */
-export function readHeliostats(
-  text: string,
-  loaded?: { doc: Document; model: SceneModel },
-): Heliostat[] {
-  const field = new Field(text, loaded);
-  return field.found.map((f) => ({
-    id: field.currentId(f.id),
-    name: f.name,
-    state: f.block?.state ?? null,
-  }));
-}
-
-/**
  * Patches (in order, each on the text the previous one gives) that put the
  * heliostats `ids` in `state`, or turn them on again with `null`. The others
  * keep their lines. A heliostat that cannot change is in `refused`.
@@ -632,12 +719,11 @@ export function readHeliostats(
  * loses the edit.
  */
 export function setHeliostats(
-  text: string,
+  field: Field,
   ids: readonly string[],
   state: OffState | null,
-  options: { drop?: boolean; loaded?: { doc: Document; model: SceneModel } } = {},
+  options: { drop?: boolean } = {},
 ): { patches: Patch[]; refused: Refused[] } {
-  const field = new Field(text, options.loaded);
   const wanted = state && checked(state);
   const label = wanted && stateLabel(wanted);
   const asked = new Set(ids);
@@ -650,84 +736,121 @@ export function setHeliostats(
   const refused: Refused[] = [];
   const gone = new Set<StateBlock>();
   const blocks: Added[] = [];
-  const copies: { name: string; index: number; text: string }[] = [];
+  const copies: Copied[] = [];
   const taken = new Set([...anchorNames(field.doc), ...field.copies.map((c) => c.name)]);
 
-  for (const f of targets) {
-    if ((f.block ? stateLabel(f.block.state) : null) === label) continue;
-    const made: typeof copies = [];
-    try {
-      const other = shared.get(f);
-      if (other) {
-        throw new Error(
-          `it is written in the same lines as ${other.name}: put them on separate lines first`,
-        );
-      }
-      if (f.blocked) throw new Error(f.blocked);
-      if (f.block && !options.drop && !isAsWritten(field, f, f.block)) {
+  /** Writes the block that puts `f` in `to`. */
+  const turnOff = (f: Found, to: OffState, made: { blocks: Added[]; copies: Copied[] }) => {
+    const as = stateLabel(to);
+    const { span, text } = field.render(f, to, (r, lines) => {
+      const same = [
+        ...field.copies
+          .filter((c) => c.index === r.index && stateLabel(c.block.state) === as)
+          .map((c) => ({ name: c.name, lines: c.block.lines })),
+        ...[...copies, ...made.copies]
+          .filter((c) => c.index === r.index && stateLabel(c.state) === as)
+          .map((c) => ({ name: c.name, lines: c.text })),
+      ].find((c) => c.lines === lines(c.name));
+      if (same) return same.name;
+      const base = `${r.template?.anchor ?? 'template'}_${to.state}`;
+      const name = taken.has(base) ? nextName(base, taken) : base;
+      made.copies.push({ name, index: r.index, text: lines(name), state: to });
+      taken.add(name);
+      return name;
+    });
+    made.blocks.push({ at: span[0], length: span[1] - span[0], text });
+  };
+
+  const done = new Set<Found>();
+  for (const target of targets) {
+    if (done.has(target)) continue;
+    // Those of one block change together: the ones not asked for get their state again, in
+    // lines of their own.
+    const unit = target.sharers ?? [target];
+    const changing = unit.filter((f) => asked.has(field.currentId(f.id)));
+    changing.forEach((f) => done.add(f));
+    const block = target.block;
+    if ((block ? stateLabel(block.state) : null) === label) continue;
+    const made: { blocks: Added[]; copies: Copied[] } = { blocks: [], copies: [] };
+    const refuse = (reason: string, edited?: string) => {
+      for (const f of changing) {
         refused.push({
           id: field.currentId(f.id),
           name: f.name,
-          reason:
-            'its lines, or what they depend on, changed since it was turned off, and the change would be lost',
-          edited: f.block.lines,
+          reason,
+          ...(edited === undefined ? {} : { edited }),
         });
-        continue;
       }
-      if (wanted) {
-        const { span, text: block } = field.render(f, wanted, (r, lines) => {
-          const same = [
-            ...field.copies
-              .filter((c) => c.index === r.index && stateLabel(c.block.state) === label)
-              .map((c) => ({ name: c.name, lines: c.block.lines })),
-            ...[...copies, ...made]
-              .filter((c) => c.index === r.index)
-              .map((c) => ({ name: c.name, lines: c.text })),
-          ].find((c) => c.lines === lines(c.name));
-          if (same) return same.name;
-          const base = `${r.template?.anchor ?? 'template'}_${wanted.state}`;
-          const name = taken.has(base) ? nextName(base, taken) : base;
-          made.push({ name, index: r.index, text: lines(name) });
-          taken.add(name);
-          return name;
-        });
-        blocks.push({ at: span[0], length: span[1] - span[0], text: block });
+    };
+    try {
+      const next = unit.map((f) => ({
+        f,
+        to: asked.has(field.currentId(f.id)) ? wanted : (block?.state ?? null),
+      }));
+      for (const { f, to } of next) {
+        if (!to) continue; // its lines are there already
+        const other = shared.get(f);
+        if (other) {
+          throw new Error(
+            `it is written in the same lines as ${other.name}: put them on separate lines first`,
+          );
+        }
+        if (f.blocked) throw new Error(f.blocked);
       }
-      copies.push(...made);
-      if (f.block) gone.add(f.block);
+      if (block && !options.drop) {
+        const lost = unit.map((f) => lostEdit(field, f, block));
+        // Written for one of them, when the others were not there.
+        if (lost[0] !== undefined && !lost.includes(undefined)) {
+          refuse(lost[0], block.lines);
+          continue;
+        }
+      }
+      for (const { f, to } of next) if (to) turnOff(f, to, made);
+      copies.push(...made.copies);
+      blocks.push(...made.blocks);
+      if (block) gone.add(block);
     } catch (e) {
-      const reason = e instanceof Error ? e.message : String(e);
-      refused.push({ id: field.currentId(f.id), name: f.name, reason });
+      refuse(e instanceof Error ? e.message : String(e));
     }
   }
   dropUnused(field, gone, [...blocks.map((b) => b.text), ...copies.map((c) => c.text)]);
-  return { patches: write(field, gone, blocks, copies, wanted), refused };
+  return { patches: write(field, gone, blocks, copies), refused };
 }
 
-/** Whether the block of `f`, and the copies it uses, are what its state writes today. */
-function isAsWritten(field: Field, f: Found, block: StateBlock): boolean {
+/**
+ * Why turning `f` on, or to another state, could lose an edit: its block, or a copy it
+ * uses, is not what its state writes today. Undefined when it is.
+ */
+function lostEdit(field: Field, f: Found, block: StateBlock): string | undefined {
+  const changed =
+    'its lines, or what they depend on, changed since it was turned off, and the change would be lost';
+  let noCopy = false;
   try {
-    const { text } = field.render(f, block.state, (r, lines) => {
+    const find = (r: Region, lines: (name: string) => string) => {
       const found = field.copies.find(
         (c) =>
           c.index === r.index &&
           stateLabel(c.block.state) === stateLabel(block.state) &&
           c.block.lines === lines(c.name),
       );
-      if (!found) throw new Error('no such copy');
-      return found.name;
-    });
-    return text === block.text;
-  } catch {
-    return false;
+      noCopy ||= !found;
+      return found?.name ?? '';
+    };
+    const { text } = field.render(f, block.state, find, f.blockHop);
+    return noCopy || text !== block.text ? changed : undefined;
+  } catch (e) {
+    const why = e instanceof Error ? e.message : String(e);
+    return noCopy
+      ? changed
+      : `the app cannot check that its lines are still those it wrote, and an edit in them would be lost (once on, ${why})`;
   }
 }
 
-const aliasesIn = (text: string): string[] =>
+export const aliasesIn = (text: string): string[] =>
   [...text.matchAll(/\*([^\s,[\]{}]+)/g)].map((m) => m[1] ?? '');
 
 /** Add to `gone` the copies that only the blocks already in it used. */
-function dropUnused(field: Field, gone: Set<StateBlock>, added: readonly string[]): void {
+export function dropUnused(field: Field, gone: Set<StateBlock>, added: readonly string[]): void {
   if (gone.size === 0) return;
   const users = (without: ReadonlySet<StateBlock>, more: readonly string[]) => {
     const used = new Set<string>();
@@ -755,14 +878,13 @@ function write(
   field: Field,
   gone: ReadonlySet<StateBlock>,
   blocks: readonly Added[],
-  copies: readonly { index: number; text: string }[],
-  state: OffState | null,
+  copies: readonly Copied[],
 ): Patch[] {
   const patches: Patch[] = [...field.blocks]
     .reverse()
     .filter((b) => gone.has(b))
     .map((b) => ({ start: b.start, end: b.end, insert: b.original }));
-  if (!state) return patches;
+  if (blocks.length === 0) return patches;
   const eol = eolOf(field.text);
   const kept = field.blocks.filter((b) => !gone.has(b));
   const added = [
@@ -770,7 +892,7 @@ function write(
     ...copies.map((c) => ({
       at: field.copyPlace(c.index),
       length: 0,
-      text: blockText(state, '', c.text, eol),
+      text: blockText(c.state, '', c.text, eol),
     })),
     ...blocks,
   ].sort((a, b) => a.at - b.at || a.length - b.length);

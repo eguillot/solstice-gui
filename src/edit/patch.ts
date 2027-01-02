@@ -30,7 +30,48 @@ export function applyPatch(text: string, p: Patch): string {
 
 /** Apply patches in order, each to the text produced by the previous one. */
 export function applyPatches(text: string, patches: readonly Patch[]): string {
-  return patches.reduce(applyPatch, text);
+  let out = text;
+  for (let from = 0; from < patches.length;) {
+    const run = runAt(patches, from);
+    out = joined(out, run);
+    from += run.length;
+  }
+  return out;
+}
+
+/** The longest run from `from` whose patches go up the text, or down it, without touching each other. */
+function runAt(patches: readonly Patch[], from: number): readonly Patch[] {
+  const up = (a: Patch, b: Patch) => b.end < a.start;
+  const down = (a: Patch, b: Patch) => b.start > a.start + a.insert.length;
+  const follows = [up, down].find((f) => {
+    const [a, b] = [patches[from], patches[from + 1]];
+    return a && b && f(a, b);
+  });
+  let to = from + 1;
+  for (; follows; to++) {
+    const [a, b] = [patches[to - 1], patches[to]];
+    if (!a || !b || !follows(a, b)) break;
+  }
+  return patches.slice(from, to);
+}
+
+/** `text` with a run applied at once: copying it for each patch is slow when a whole field changes. */
+function joined(text: string, run: readonly Patch[]): string {
+  const [first, second] = run;
+  if (!first) return text;
+  if (!second) return applyPatch(text, first);
+  const rising = second.start > first.start;
+  const parts: string[] = [];
+  let at = 0;
+  let shift = 0; // of the patches before, when they are already applied
+  for (const p of rising ? run : [...run].reverse()) {
+    const [start, end] = [p.start - shift, p.end - shift];
+    check(text, { ...p, start, end });
+    parts.push(text.slice(at, start), p.insert);
+    at = end;
+    if (rising) shift += p.insert.length - (end - start);
+  }
+  return parts.join('') + text.slice(at);
 }
 
 /** The patch that undoes `p`, given the text `p` was applied to. */
@@ -46,11 +87,23 @@ export function invertPatch(text: string, p: Patch): Patch {
 export function invertPatches(text: string, patches: readonly Patch[]): Patch[] {
   const inverse: Patch[] = [];
   let current = text;
-  for (const p of patches) {
-    inverse.unshift(invertPatch(current, p));
-    current = applyPatch(current, p);
+  for (let from = 0; from < patches.length;) {
+    const run = runAt(patches, from);
+    const [first, second] = run;
+    let shift = 0;
+    for (const p of run) {
+      const [start, end] = [p.start - shift, p.end - shift];
+      inverse.push({
+        ...invertPatch(current, { ...p, start, end }),
+        start: p.start,
+        end: p.start + p.insert.length,
+      });
+      if (first && second && second.start > first.start) shift += p.insert.length - (end - start);
+    }
+    current = joined(current, run);
+    from += run.length;
   }
-  return inverse;
+  return inverse.reverse();
 }
 
 /**

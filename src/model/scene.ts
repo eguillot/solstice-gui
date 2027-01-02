@@ -124,13 +124,16 @@ class SceneBuilder {
     label: string;
   }[] = [];
 
-  constructor(private readonly doc: Document) {}
+  constructor(
+    private readonly doc: Document,
+    private readonly entitiesOnly: boolean,
+  ) {}
 
   build(): SceneModel {
     const roots: SceneEntity[] = [];
     const root = this.doc.contents;
     if (isSeq(root)) {
-      this.topLevel(root.items);
+      if (!this.entitiesOnly) this.topLevel(root.items);
       const names = new Map<string, number>();
       root.items.forEach((item, i) => {
         if (!isMap(item) || item.items.length !== 1) return;
@@ -146,7 +149,7 @@ class SceneBuilder {
         if (e) roots.push(e);
       });
       this.resolveAnchorTargets(roots);
-      this.unusedTemplates(root.items);
+      if (!this.entitiesOnly) this.unusedTemplates(root.items);
       this.unreadCycles();
       this.checkSuns();
     } else if ((root === null || root === undefined) && this.doc.errors.length === 0) {
@@ -555,7 +558,8 @@ class SceneBuilder {
         }));
       }
       const geometry = getValue(node, 'geometry');
-      if (geometry !== undefined) out.objects = this.objects(geometry, `${id}/geometry`, name);
+      if (geometry !== undefined && !this.entitiesOnly)
+        out.objects = this.objects(geometry, `${id}/geometry`, name);
       const rawChildren = getValue(node, 'children');
       const children = deref(this.doc, rawChildren).node;
       if (isSeq(children)) {
@@ -730,8 +734,15 @@ function once(diagnostics: Diagnostic[]): Diagnostic[] {
   });
 }
 
-export function buildSceneModel(doc: Document): SceneModel {
-  return new SceneBuilder(doc).build();
+/**
+ * `entitiesOnly`: the entities without their objects, for who only needs their
+ * places and pivots. The diagnostics are then not those of the scene.
+ */
+export function buildSceneModel(
+  doc: Document,
+  { entitiesOnly = false }: { entitiesOnly?: boolean } = {},
+): SceneModel {
+  return new SceneBuilder(doc, entitiesOnly).build();
 }
 
 /** All STL paths referenced by rendered objects (for asset loading). */
