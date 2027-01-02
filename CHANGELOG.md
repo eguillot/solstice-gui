@@ -7,6 +7,15 @@ release (`scripts/release-notes.sh`, skill `release`).
 
 ## [Unreleased]
 
+### Added
+
+- Heliostats on, in standby or disabled, one by one or all at once (#92): in the
+  properties of a heliostat, or with nothing selected for the whole field. _Standby_
+  follows the sun and aims at a point, or turned away from its direction; _Disabled_
+  rests facing the direction you give. The file stays one that Solstice runs; the
+  original lines are kept in it as comments, and come back as they were.
+- 3D view: a color for the heliostats in standby and one for the disabled ones.
+
 ### Changed
 
 - Phone on its side: the controls of the 3D view (_Home view_, the navigation menu

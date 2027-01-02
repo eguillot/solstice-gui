@@ -27,14 +27,14 @@ export const numberText = (v: number): string => String(Number(v.toFixed(6)) + 0
 export const vectorText = (v: Vec3): string => `[${v.map(numberText).join(', ')}]`;
 
 /** Rest directions with a name: +X read as east and +Y as north, like the example plants. */
-const NAMED: Record<string, Vec3> = {
+export const NAMED = {
   up: [0, 0, 1],
   down: [0, 0, -1],
   north: [0, 1, 0],
   south: [0, -1, 0],
   east: [1, 0, 0],
   west: [-1, 0, 0],
-};
+} satisfies Record<string, Vec3>;
 
 const words = (v: Vec3) => v.map(numberText).join(' ');
 
@@ -70,8 +70,8 @@ export function readStateLabel(label: string): OffState | undefined {
   if (angle) return { state: 'standby', angle: Number(angle[1]), toward: angle[2] as Toward };
   const facing = FACING.exec(label);
   if (!facing) return undefined;
-  const normal = facing[1] ? NAMED[facing[1]] : vector(facing, 2);
-  return normal && { state: 'disabled', normal };
+  const normal = facing[1] ? NAMED[facing[1] as keyof typeof NAMED] : vector(facing, 2);
+  return { state: 'disabled', normal };
 }
 
 export interface StateBlock {
@@ -143,6 +143,20 @@ export function readBlocks(text: string): StateBlock[] {
     mark = next(stop);
   }
   return blocks;
+}
+
+/**
+ * Where a line added after the last item or key of a list or mapping goes, when
+ * its lines end at `at`: after the block that ends there, which holds only the
+ * original of what it changes. `first`: the first item or key. A block that
+ * starts before it holds the whole list or mapping, the added line too.
+ */
+export function afterBlock(text: string, first: number, at: number): number {
+  if (!text.startsWith(MARK, at)) return at;
+  const block = readBlocks(text).find((b) => b.start < at && at < b.end);
+  if (!block) return at;
+  const lines = at - block.lines.length;
+  return lines + block.lines.search(/\S/) < first ? at : block.end;
 }
 
 /** The file with every block undone. */

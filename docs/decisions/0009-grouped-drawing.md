@@ -27,8 +27,9 @@ objects is the limit, not that of triangles.
   which WebGL calls back-facing. The double-sided material has the front's
   parameters, and `gl_FrontFacing` picks the back's. This patches the shader
   of `MeshStandardMaterial` (`onBeforeCompile`).
-- **The selection is the instance's colour**, white or black, read by that
-  shader as "glows". A click gives the instance, hence the object.
+- **The selection is in the instance's colour**, its red read by that shader as
+  "glows" when it is 0; green and blue say in the same way that a heliostat is in
+  standby or disabled (ADR 0010). A click gives the instance, hence the object.
 - **Batches are plain three.js objects**, driven by one component. React no
   longer follows the tree of entities: `placement.ts` computes the world
   matrix of every object and anchor.

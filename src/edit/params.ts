@@ -15,6 +15,7 @@ import type { ParamSpec } from '../schema/params';
 import { deref, getValue, nodeRange, scalarText } from '../yaml/nodes';
 import type { Patch } from './patch';
 import { stringScalar } from './scalar';
+import { afterBlock } from './stateBlocks';
 
 /**
  * Form fields → text patches (ADR 0002, ADR 0007). A field is a parameter at
@@ -221,6 +222,10 @@ export function insertPair(text: string, map: YAMLMap, key: string, value: strin
   while (q > 0 && /\s/.test(text[q - 1] ?? '')) q--;
   let at = text.indexOf('\n', q);
   if (at < 0) at = text.length;
+  else {
+    const after = afterBlock(text, firstKey, at + 1);
+    if (after > at + 1) at = text[after - 1] === '\n' ? after - 1 : after;
+  }
   if (text[at - 1] === '\r') at--;
   // The file's own line ending, also at the end of a file without a final newline.
   const eol = text.includes('\r\n') ? '\r\n' : '\n';

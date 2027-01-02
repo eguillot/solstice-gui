@@ -32,6 +32,9 @@ export interface SceneColors {
   selectedMix: number;
   /** How strongly it also glows, so that it shows from its dark side. */
   selectedGlow: number;
+  /** Color a heliostat goes toward when it is off, by `offMix` (ADR 0010). */
+  off: Record<'standby' | 'disabled', string>;
+  offMix: number;
   /** Anchor markers (drawn on top of the geometry). spec: solstice-format.md#anchors */
   anchor: string;
   rays: Record<keyof RayLines, string>;
@@ -69,6 +72,8 @@ export const SCENE_COLORS: Record<Theme, SceneColors> = {
     selected: '#f2b33d',
     selectedMix: 0.6,
     selectedGlow: 0.3,
+    off: { standby: '#a583f5', disabled: '#ff7088' },
+    offMix: 0.75,
     anchor: '#5fd18b',
     rays: {
       sunlight: '#f5c542', // the sun arrow's
@@ -94,6 +99,8 @@ export const SCENE_COLORS: Record<Theme, SceneColors> = {
     selected: '#cf5200',
     selectedMix: 0.7,
     selectedGlow: 0,
+    off: { standby: '#7a2fd0', disabled: '#c01840' },
+    offMix: 0.8,
     anchor: '#0f7a44',
     rays: {
       sunlight: '#946200',

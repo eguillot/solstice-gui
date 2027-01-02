@@ -17,8 +17,9 @@ import { useTheme } from '../app/theme';
 import type { Mesh } from '../geometry/mesh';
 import { toMatrix4Array, type Mat34 } from '../geometry/transform';
 import type { SceneAnchor, SceneObject } from '../model/scene';
-import { isBatchable, isSelected, ObjectBatches, type BatchItem } from './batches';
+import { isBatchable, isSelected, ObjectBatches, type BatchItem, type Off } from './batches';
 import { holdGeometry, meshOf, sharedGeometry, type MeshResult } from './buffers';
+import { offStates } from './offStates';
 import { clickTarget, endsDrag } from './pick';
 import { objectsOf, placeScene, type PlacedAnchors } from './placement';
 import { SCENE_COLORS, SURFACES, useSceneColors, type SceneColors } from './colors';
@@ -76,18 +77,21 @@ function Batches({ items, showBack }: { items: readonly BatchItem[]; showBack: b
 }
 
 /** The colour of a side, as the batches' shader mixes it when selected. */
-const shown = (color: string, selected: boolean, colors: SceneColors) =>
-  new Color(color).lerp(new Color(colors.selected), selected ? colors.selectedMix : 0);
+const shown = (color: string, off: Off | undefined, selected: boolean, colors: SceneColors) =>
+  new Color(color)
+    .lerp(new Color(colors.off[off ?? 'disabled']), off ? colors.offMix : 0)
+    .lerp(new Color(colors.selected), selected ? colors.selectedMix : 0);
 
 interface ObjectMeshProps {
   object: SceneObject;
   mesh: Mesh;
   world: Mat34;
+  off?: Off | undefined;
   showBack: boolean;
 }
 
 /** An object with a transparent or wireframe side, drawn alone. */
-function ObjectMesh({ object, mesh, world, showBack }: ObjectMeshProps) {
+function ObjectMesh({ object, mesh, world, off, showBack }: ObjectMeshProps) {
   const select = useAppStore((s) => s.select);
   const selected = useAppStore((s) => isSelected(object.id, s.selection));
   const colors = useSceneColors();
@@ -115,7 +119,7 @@ function ObjectMesh({ object, mesh, world, showBack }: ObjectMeshProps) {
             <meshStandardMaterial
               ref={freeMaterial}
               side={look.side}
-              color={shown(look.tint ?? look.color, selected, colors)}
+              color={shown(look.tint ?? look.color, off, selected, colors)}
               metalness={look.metalness}
               roughness={look.roughness}
               transparent={look.opacity < 1}
@@ -236,6 +240,8 @@ export function SceneContent({ showBack, showAnchors }: SceneContentProps) {
   // The sun turns the pivots: other places, same objects and meshes.
   const objects = useMemo(() => objectsOf(roots ?? []), [roots]);
   const meshes = useMeshes(objects);
+  const field = useAppStore((s) => s.file?.field);
+  const offOf = useMemo(() => offStates(field?.list ?? []), [field]);
   const { together, alone } = useMemo(() => {
     const together: BatchItem[] = [];
     const alone: Omit<ObjectMeshProps, 'showBack'>[] = [];
@@ -243,11 +249,12 @@ export function SceneContent({ showBack, showAnchors }: SceneContentProps) {
       const mesh = meshes.get(object.id)?.mesh;
       if (!mesh) continue;
       const { id, front, back } = object;
-      if (isBatchable(object)) together.push({ id, mesh, world, front, back });
-      else alone.push({ object, mesh, world });
+      const off = offOf(id);
+      if (isBatchable(object)) together.push({ id, mesh, world, front, back, off });
+      else alone.push({ object, mesh, world, off });
     }
     return { together, alone };
-  }, [placement, meshes]);
+  }, [placement, meshes, offOf]);
   return (
     <>
       <Batches items={together} showBack={showBack} />

@@ -56,6 +56,8 @@ editor is meant to join.
   and anchors.
 - Add, duplicate and delete entities, template instances, objects, materials,
   media and spectra; rename an anchor with all its aliases.
+- Put heliostats in standby, disable them or turn them on again, one by one or all at
+  once.
 - A YAML editor in step with the tree, the forms and the 3D view, and one
   undo/redo history for all of them.
 - Text reached through an alias is changed only once you choose: _Edit all

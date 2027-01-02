@@ -986,6 +986,11 @@
   }
 
   /* A host can give every input the height of a finger: the words next to a tall box go down. */
+  .sg-heliostat__choices label {
+    min-height: 44px;
+  }
+
+  .solstice-gui input[type='radio'],
   .solstice-gui input[type='checkbox'] {
     min-height: 0;
   }
@@ -1069,6 +1074,33 @@
 
 .sg-field__note.sg-shared button {
   padding: 0 0.4rem;
+}
+
+/* Heliostat states (ADR 0010). */
+.sg-heliostat > p {
+  margin: 0;
+}
+
+.sg-heliostat__choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.9rem;
+}
+
+.sg-heliostat__choices label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.sg-heliostat__vector {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.3rem;
+}
+
+.sg-heliostat__refused {
+  overflow-wrap: anywhere;
 }
 
 /* Spectrum table (a `<spectrum-data-list>`): the label above, the table full width. */

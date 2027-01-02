@@ -90,8 +90,27 @@ test('the mirrors of a field stand out from the background', async ({ page }) =>
   });
 });
 
-for (const theme of THEMES)
-  test(`a mirror stands out whichever way it faces, from any side: ${theme}`, async ({ page }) => {
+/** A heliostat that is a sphere, in each state (ADR 0010). */
+const inState = (off: string, lines: string) => `- entity:
+    name: ball
+# solstice-gui: ${off}. Original:
+#|    zx_pivot: {target: {position: [0, 90, 60]}}
+${lines}# solstice-gui: end
+    transform: {translation: [0, 0, 60]}
+    children:
+`;
+const BALLS = {
+  on: '- entity:\n    name: ball\n    transform: {translation: [0, 0, 60]}\n    children:\n',
+  standby: inState('standby, at 0 50 60', '    zx_pivot: {target: {position: [0, 50, 60]}}\n'),
+  disabled: inState('disabled, north', ''),
+};
+
+for (const [theme, state] of THEMES.flatMap((t) =>
+  (['on', 'standby', 'disabled'] as const).map((s) => [t, s] as const),
+))
+  test(`a mirror stands out whichever way it faces, from any side: ${theme}, ${state}`, async ({
+    page,
+  }) => {
     await page.emulateMedia({ colorScheme: theme });
     test.slow(); // the camera takes many images to stop
     await page.setViewportSize({ width: 1000, height: 600 });
@@ -99,14 +118,16 @@ for (const theme of THEMES)
     await page.goto('/');
     // A sphere has every orientation; above the grid, which would hide some.
     const sphere =
-      '- sun: {dni: 1000}\n- entity:\n    name: ball\n    primary: 0\n    transform: {translation: [0, 0, 60]}\n    geometry:\n' +
-      '      - sphere: {radius: 20, slices: 64}\n' +
-      '        material: {mirror: {reflectivity: 1, slope_error: 0}}\n';
+      `- sun: {dni: 1000}\n${BALLS[state]}` +
+      '      - name: mirror\n        primary: 0\n        geometry:\n' +
+      '          - sphere: {radius: 20, slices: 64}\n' +
+      '            material: {mirror: {reflectivity: 1, slope_error: 0}}\n';
     await page
       .locator('input[type=file]')
       .first()
       .setInputFiles({ name: 'ball.yaml', mimeType: 'text/yaml', buffer: Buffer.from(sphere) });
     await page.locator('.sg-tree__label', { hasText: 'ball' }).waitFor();
+    await expect(page.getByLabel('Heliostat states legend')).toHaveCount(state === 'on' ? 0 : 1);
     await settled(page, draws);
     await page.getByRole('combobox', { name: 'Navigation' }).selectOption('orbit');
     const box = await page.locator('canvas').boundingBox();
@@ -114,7 +135,7 @@ for (const theme of THEMES)
     // Turned from a corner: a drag that ends on the sphere selects it.
     const [x, y] = [box.x + 20, box.y + box.height - 20];
     // As loaded, then from another side. Not from below: the grid is in front.
-    for (const turn of [0, 1 / 4]) {
+    for (const turn of state === 'on' ? [0, 1 / 4] : [0]) {
       if (turn) {
         await page.mouse.move(x, y);
         await page.mouse.down();

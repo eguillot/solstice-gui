@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { renameAnchor } from '../../src/edit/anchors';
 import { removeEntity } from '../../src/edit/entities';
 import { EMPTY_HISTORY, record, undo } from '../../src/edit/history';
-import { readHeliostats, setHeliostats } from '../../src/edit/heliostats';
+import { Field, setHeliostats as change, type Heliostat } from '../../src/edit/heliostats';
 import { applyPatches } from '../../src/edit/patch';
 import { readBlocks, readStateLabel, stateLabel, type OffState } from '../../src/edit/stateBlocks';
 import { applyToPoint, IDENTITY, multiply, type Vec3 } from '../../src/geometry/transform';
@@ -18,6 +18,14 @@ const SOUTH: OffState = { state: 'disabled', normal: [0, -1, 0] };
 const UP: OffState = { state: 'disabled', normal: [0, 0, 1] };
 const AWAY: OffState = { state: 'standby', position: [50, 0, 95] };
 const LOWER: OffState = { state: 'standby', angle: 8, toward: 'down' };
+
+const readHeliostats = (text: string): Heliostat[] => new Field(text).list;
+const setHeliostats = (
+  text: string,
+  ids: readonly string[],
+  state: OffState | null,
+  options?: { drop?: boolean },
+) => change(new Field(text), ids, state, options);
 
 const ids = (text: string, ...names: string[]) =>
   readHeliostats(text)
@@ -484,5 +492,38 @@ describe('comments that are not a whole block', () => {
       expect(readBlocks(text)).toEqual([]);
       expect(put(put(text, UP), null)).toBe(text);
     }
+  });
+});
+
+describe('a heliostat whose target is gone', () => {
+  const off = put(FIXTURE, UP, 'nested_1');
+  const text = off.replace('    anchors: [{name: aim, position: [0, 0, 45]}]\n', '');
+
+  it('is said to have lost it, not to have been edited, and can still be turned on', () => {
+    const [id = ''] = ids(text, 'nested_1');
+    const { refused } = setHeliostats(text, [id], null);
+    expect(refused[0]?.reason).toContain('its target may be missing');
+    expect(refused[0]?.reason).not.toContain('changed since');
+    expect(refused[0]?.edited).toBeDefined();
+    const on = applyPatches(text, setHeliostats(text, [id], null, { drop: true }).patches);
+    expect(states(on)['nested_1']).toBe('on');
+  });
+});
+
+describe('a field read after another', () => {
+  it('keeps the original it has read, and nothing of the states', () => {
+    const before = new Field(FIXTURE);
+    const off = put(FIXTURE, UP, 'line_1', 'own_1');
+    const next = new Field(off, undefined, before);
+    expect(next.doc).toBe(before.doc);
+    expect(next.list).toEqual(new Field(off).list);
+    expect(new Field(FIXTURE, undefined, next).list).toEqual(before.list);
+    const other = new Field(off.replace('dni: 1000', 'dni: 900'), undefined, next);
+    expect(other.doc).not.toBe(next.doc);
+  });
+
+  it('says what each aims at', () => {
+    const aims = Object.fromEntries(readHeliostats(FIXTURE).map((h) => [h.name, h.aims]));
+    expect(aims).toMatchObject({ line_1: 'direction', nested_1: 'point', own_1: 'point' });
   });
 });
