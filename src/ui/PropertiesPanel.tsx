@@ -19,6 +19,7 @@ export function PropertiesPanel() {
   const store = useAppStoreApi();
   const file = useAppStore((s) => s.file);
   const selection = useAppStore((s) => s.selection);
+  const group = useAppStore((s) => s.group);
   const node = file && selection ? findNode(file.outline, selection) : undefined;
   const located = useMemo(
     () => (file && selection ? locate(file.yaml.doc, selection) : undefined),
@@ -41,6 +42,10 @@ export function PropertiesPanel() {
     setEditAllFor(null);
     setCopyError(null);
     setActionError(null);
+  }
+  if (file && group.size > 0) {
+    const heliostats = file.field?.list.filter((h) => group.has(h.id)) ?? [];
+    return <HeliostatPanel key="group" heliostats={heliostats} />;
   }
   if (!file || !selection) {
     return (
@@ -219,7 +224,7 @@ export function PropertiesPanel() {
           )}
         </div>
       )}
-      {heliostat && <HeliostatPanel key={heliostat.name} heliostat={heliostat} />}
+      {heliostat && <HeliostatPanel key={heliostat.name} heliostats={[heliostat]} />}
       {actionError && (
         <p className="sg-field__error" role="alert">
           {actionError}.

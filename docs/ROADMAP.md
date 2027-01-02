@@ -175,8 +175,8 @@ Tick a box in the same PR that delivers it.
   - [x] Heliostat states in the interface: one heliostat or all of them, from the
         properties; a color per state in the 3D view; duplicate and delete take
         the state along
-  - [ ] Heliostat states: several heliostats selected at once, in the tree or the
-        3D view
+  - [x] Heliostat states: several heliostats selected at once, in the tree or the
+        3D view, one by one, in a rectangle or in a lasso
   - [ ] Heliostat states: the calls for a host page
   - [ ] Anchor markers, and a mode for very large fields
 

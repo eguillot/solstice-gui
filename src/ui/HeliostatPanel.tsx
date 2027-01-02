@@ -101,16 +101,18 @@ function summary(all: readonly Heliostat[]): string {
     .join(', ');
 }
 
+const short = (names: readonly string[]): string =>
+  names.length > 4
+    ? `${names.slice(0, 3).join(', ')} and ${names.length - 3} others`
+    : names.join(', ');
+
 /** The reasons, each with the heliostats it stands for. */
 function byReason(refused: readonly Refused[]): { reason: string; names: string }[] {
   const groups = new Map<string, string[]>();
   for (const { reason, name } of refused) groups.set(reason, [...(groups.get(reason) ?? []), name]);
   return [...groups].map(([reason, names]) => ({
     reason,
-    names:
-      names.length > 4
-        ? `${names.slice(0, 3).join(', ')} and ${names.length - 3} others`
-        : names.join(', '),
+    names: short(names),
   }));
 }
 
@@ -163,10 +165,10 @@ interface Outcome {
 }
 
 /**
- * Turns `heliostat`, or all those of the file, on, in standby or off
+ * Turns `heliostats`, or all those of the file, on, in standby or off
  * (ADR 0010, spec: solstice-format.md#pivots).
  */
-export function HeliostatPanel({ heliostat }: { heliostat?: Heliostat }) {
+export function HeliostatPanel({ heliostats }: { heliostats?: readonly Heliostat[] }) {
   const store = useAppStoreApi();
   const field = useAppStore((s) => s.file?.field);
   const yaml = useAppStore((s) => s.file?.yaml);
@@ -175,10 +177,12 @@ export function HeliostatPanel({ heliostat }: { heliostat?: Heliostat }) {
   const id = useId();
   const all = field?.list ?? [];
   if (!field || all.length === 0) return null;
-  const draft = typed ?? draftOf(heliostat ? [heliostat] : all, all);
+  const shownOnes = heliostats ?? all;
+  const [heliostat] = heliostats?.length === 1 ? heliostats : [];
+  const draft = typed ?? draftOf(shownOnes, all);
   const change = (part: Partial<Draft>) => setTyped({ ...draft, ...part });
   const wanted = stateOf(draft);
-  const aimsAway = (heliostat ? [heliostat] : all).some((h) => h.aims === 'direction');
+  const aimsAway = shownOnes.some((h) => h.aims === 'direction');
   const shown = outcome?.yaml === yaml ? outcome : null;
 
   const apply = (ids: readonly string[] | 'all', state: OffState | null, drop = false) =>
@@ -226,12 +230,19 @@ export function HeliostatPanel({ heliostat }: { heliostat?: Heliostat }) {
       aria-label={heliostat ? 'Heliostat' : 'Heliostats'}
       onSubmit={(e) => {
         e.preventDefault();
-        if (wanted !== undefined) apply(heliostat ? [heliostat.id] : 'all', wanted);
+        if (wanted !== undefined) apply(heliostats?.map((h) => h.id) ?? 'all', wanted);
       }}
     >
       <fieldset className="sg-form__section">
-        <legend>{heliostat ? `Heliostat ${heliostat.name}` : `${all.length} heliostats`}</legend>
-        <p>{heliostat ? `Now ${sentence(heliostat.state)}` : summary(all)}</p>
+        <legend>
+          {heliostat
+            ? `Heliostat ${heliostat.name}`
+            : `${shownOnes.length} heliostats${heliostats ? ' selected' : ''}`}
+        </legend>
+        <p>
+          {heliostat ? `Now ${sentence(heliostat.state)}` : summary(shownOnes)}
+          {heliostats && !heliostat && ` (${short(heliostats.map((h) => h.name))})`}
+        </p>
         <div className="sg-heliostat__choices" role="radiogroup" aria-label="State">
           {(Object.keys(CHOICES) as Choice[]).map((c) => (
             <label key={c}>
@@ -322,17 +333,17 @@ export function HeliostatPanel({ heliostat }: { heliostat?: Heliostat }) {
           </>
         )}
         <div className="sg-props__actions">
-          {heliostat && (
+          {heliostats && (
             <button type="submit" disabled={wanted === undefined}>
-              Apply
+              {heliostat ? 'Apply' : `Apply to these ${heliostats.length}`}
             </button>
           )}
-          {(!heliostat || all.length > 1) && (
+          {(!heliostats || all.length > heliostats.length) && (
             <button
-              type={heliostat ? 'button' : 'submit'}
+              type={heliostats ? 'button' : 'submit'}
               disabled={wanted === undefined}
               onClick={
-                heliostat && wanted !== undefined
+                heliostats && wanted !== undefined
                   ? () => {
                       apply('all', wanted);
                     }

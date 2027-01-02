@@ -15,11 +15,13 @@ import {
   type EditOptions,
   type History,
 } from '../edit/history';
+import { heliostatsAt, mapHeliostats } from '../edit/group';
 import { readField, type Field } from '../edit/heliostats';
 import { diffPatch, type Patch } from '../edit/patch';
 import { mapSelection } from '../edit/selection';
 import { readTextFile, sameBytes } from '../io/files';
 import { allowWriting, writeText } from '../io/project';
+import { holderIn } from '../model/holder';
 import { buildOutline, type OutlineNode } from '../model/outline';
 import { DEFAULT_TREE_VIEW, openTo, type TreeView } from '../model/treeView';
 import { orientPivots, type PivotPoses } from '../model/pivots';
@@ -99,6 +101,11 @@ export interface AppState {
    */
   runDirPinned: 'host' | 'user' | false;
   selection: string | null;
+  /** Ids of the heliostats selected together, two at least; `selection` is then null. */
+  group: ReadonlySet<string>;
+  /** Whether clicks add to the heliostats selected, and a drag in the 3D view draws a shape. */
+  picking: boolean;
+  setPicking: (picking: boolean) => void;
   /** What the host found in the open file's text (a Solstice run): dropped when the text changes. */
   hostDiagnostics: readonly Diagnostic[];
   setHostDiagnostics: (list: readonly Diagnostic[]) => void;
@@ -155,6 +162,13 @@ export interface AppState {
   setRunDir: (dir: string) => Promise<void>;
   /** Select a node; the tree opens down to it. */
   select: (id: string | null) => void;
+  /**
+   * Add the heliostat that holds a node, or those under it, to the ones selected;
+   * take them out when all are. Nothing for a node without one.
+   */
+  toggle: (id: string) => void;
+  /** Add heliostats to the ones selected, or take them out. */
+  pick: (ids: readonly string[], options: { mode: 'add' | 'remove' }) => void;
   /** How the tree is shown: `grouped` lasts as long as the editor, the open nodes as the file. */
   tree: TreeView;
   setTree: (tree: TreeView) => void;
@@ -477,6 +491,8 @@ export function createAppStore({
         file,
         loadCount: s.loadCount + 1,
         selection: null,
+        group: NO_GROUP,
+        picking: false,
         hostDiagnostics: [],
         history: session?.history ?? EMPTY_HISTORY,
         tree: { ...DEFAULT_TREE_VIEW, grouped: s.tree.grouped },
@@ -547,10 +563,15 @@ export function createAppStore({
         hostDiagnostics: [],
         editCount: s.editCount + 1,
         // Ids are usage paths: follow the selected node by its source text.
-        selection:
-          selection === null
-            ? null
-            : mapSelection(before.outline, file.outline, selection, applied),
+        ...(s.group.size > 0
+          ? grouped(mapHeliostats(before, file, [...s.group], applied))
+          : {
+              selection:
+                selection === null
+                  ? null
+                  : mapSelection(before.outline, file.outline, selection, applied),
+            }),
+        picking: s.picking && (file.field?.list.length ?? 0) > 1,
       }));
       keepSession(file.path, text, history);
       void load(generation, file.assets, pending);
@@ -569,9 +590,21 @@ export function createAppStore({
         : mapSelection(before.outline, after.outline, id, applied);
     }
 
+    /** Same, for heliostats. */
+    function settledHeliostats(ids: readonly string[]): readonly string[] {
+      if (field) settle();
+      const before = get().file;
+      if (!typed || !before) return ids;
+      const { applied } = typed;
+      settle();
+      const after = get().file;
+      return after ? mapHeliostats(before, after, ids, applied) : [];
+    }
+
     /** State change selecting `id`: the tree opens down to it. */
     const selecting = (s: AppState, id: string | null) => ({
       selection: id,
+      group: NO_GROUP,
       tree: s.file && id !== null ? openTo(s.tree, s.file.outline, id) : s.tree,
     });
 
@@ -581,6 +614,9 @@ export function createAppStore({
       folders: [],
       runDirPinned: false,
       selection: null,
+      group: NO_GROUP,
+      picking: false,
+      setPicking: (picking) => set({ picking }),
       hostDiagnostics: [],
       setHostDiagnostics: (hostDiagnostics) => set({ hostDiagnostics }),
       theme,
@@ -733,6 +769,25 @@ export function createAppStore({
         const now = settledId(id);
         set((s) => selecting(s, now));
       },
+      toggle: (id) => {
+        const ids = heliostatsAt(get().file?.field?.list ?? [], id);
+        const picked = new Set(pickedOf(get()));
+        if (ids.length > 0)
+          get().pick(ids, { mode: ids.every((i) => picked.has(i)) ? 'remove' : 'add' });
+      },
+      pick: (shown, { mode }) => {
+        const ids = settledHeliostats(shown);
+        const picked = new Set(pickedOf(get()));
+        for (const id of ids) {
+          if (mode === 'add') picked.add(id);
+          else picked.delete(id);
+        }
+        if (ids.length === 0) return; // what is selected can be no heliostat: it stays
+        const list = get().file?.field?.list ?? [];
+        const next = list.filter((h) => picked.has(h.id)).map((h) => h.id);
+        const [only] = next;
+        set((s) => (next.length < 2 ? selecting(s, only ?? null) : grouped(next)));
+      },
       tree: DEFAULT_TREE_VIEW,
       setTree: (tree) => set({ tree }),
       reveal: (id) => {
@@ -871,6 +926,27 @@ function meshDiagnostics(file: OpenFile): Diagnostic[] {
 }
 
 /** The states of ADR 0010 are in comments: nothing else would say that they are damaged. */
+const NO_GROUP: ReadonlySet<string> = new Set();
+
+/** State change selecting heliostats together; one alone is a node like another. */
+const grouped = (ids: readonly string[]): Pick<AppState, 'selection' | 'group'> =>
+  ids.length < 2
+    ? { selection: ids[0] ?? null, group: NO_GROUP }
+    : { selection: null, group: new Set(ids) };
+
+/** What the views show as selected. */
+export const selectedOf = (s: AppState): string | null | ReadonlySet<string> =>
+  s.group.size > 0 ? s.group : s.selection;
+
+/** The heliostats selected: several, or the one that holds the node selected. */
+export function pickedOf({ file, group, selection }: AppState): string[] {
+  if (group.size > 0) return [...group];
+  const list = file?.field?.list ?? [];
+  const holder =
+    selection === null ? undefined : holderIn(new Set(list.map((h) => h.id)), selection);
+  return holder === undefined ? [] : [holder];
+}
+
 const fieldDiagnostics = ({ fieldError }: OpenFile): Diagnostic[] =>
   fieldError === undefined
     ? []

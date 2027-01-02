@@ -7,6 +7,10 @@ import type { Intersection } from 'three';
  */
 export const endsDrag = ({ delta }: { delta: number }): boolean => delta > 5;
 
+/** Whether a click adds to the selection, or takes out of it, instead of replacing it. */
+export const addsTo = (e: { ctrlKey: boolean; metaKey: boolean; shiftKey: boolean }): boolean =>
+  e.ctrlKey || e.metaKey || e.shiftKey;
+
 /**
  * Node to select for a click: an anchor marker along the ray wins over the
  * surface in front of it, since markers are drawn on top (an aim point inside

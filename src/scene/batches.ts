@@ -12,6 +12,7 @@ import {
 import type { Mesh } from '../geometry/mesh';
 import { toMatrix4Array, type Mat34 } from '../geometry/transform';
 import type { MaterialKind, SceneObject } from '../model/scene';
+import { holderIn } from '../model/holder';
 import { toBufferGeometry } from './buffers';
 import { SCENE_COLORS, SURFACES, type SceneColors } from './colors';
 
@@ -35,9 +36,14 @@ export type Off = keyof SceneColors['off'];
 export const isBatchable = ({ front, back }: Pick<SceneObject, 'front' | 'back'>): boolean =>
   [SURFACES[front], SURFACES[back]].every((s) => s.opacity >= 1 && !s.wireframe);
 
-/** True when `id` is the selection or lies under it in the tree. */
-export function isSelected(id: string, selection: string | null): boolean {
-  return selection !== null && (id === selection || id.startsWith(`${selection}/`));
+/** What is selected: a node, or several heliostats. */
+export type Selected = string | null | ReadonlySet<string>;
+
+/** True when `id` is selected or lies in the tree under what is. */
+export function isSelected(id: string, selection: Selected): boolean {
+  if (selection === null) return false;
+  if (typeof selection !== 'string') return holderIn(selection, id) !== undefined;
+  return id === selection || id.startsWith(`${selection}/`);
 }
 
 /** Vertices of a batch, unless one mesh alone has more: keeps its buffers at a size any GPU takes. */
@@ -216,7 +222,7 @@ interface Batch {
    * batch is then to be built again.
    */
   update(items: readonly BatchItem[]): boolean;
-  select(selection: string | null): void;
+  select(selection: Selected): void;
   /** The object of an instance of three.js. */
   idAt(instance: number): string | undefined;
   dispose(): void;
@@ -418,7 +424,7 @@ class MergedBatch implements Batch {
     return ranges;
   }
 
-  select(selection: string | null): void {
+  select(selection: Selected): void {
     for (const placed of this.placed) {
       const picked = isSelected(placed.item.id, selection);
       if (picked === placed.picked) continue;
@@ -469,7 +475,7 @@ class RepeatedBatch implements Batch {
     return true;
   }
 
-  select(selection: string | null): void {
+  select(selection: Selected): void {
     this.items.forEach((item, i) =>
       this.object.setColorAt(i, flagsOf(item, isSelected(item.id, selection))),
     );
@@ -494,7 +500,7 @@ class RepeatedBatch implements Batch {
  */
 export class ObjectBatches {
   private readonly batches = new Map<string, Batch>();
-  private selection: string | null = null;
+  private selection: Selected = null;
   private colors = SCENE_COLORS.dark;
   private tint = false;
 
@@ -521,7 +527,7 @@ export class ObjectBatches {
     }
   }
 
-  select(selection: string | null): void {
+  select(selection: Selected): void {
     this.selection = selection;
     for (const batch of this.batches.values()) batch.select(selection);
   }

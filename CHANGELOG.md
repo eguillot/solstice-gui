@@ -14,6 +14,11 @@ release (`scripts/release-notes.sh`, skill `release`).
   follows the sun and aims at a point, or turned away from its direction; _Disabled_
   rests facing the direction you give. The file stays one that Solstice runs; the
   original lines are kept in it as comments, and come back as they were.
+- Several heliostats selected at once, to change their state in one step: Ctrl, Cmd or
+  Shift + click in the tree or the 3D view. The new button of the 3D view does it
+  without a keyboard, and selects or takes out those in a rectangle or a lasso drawn
+  with the left button or one finger; two fingers, the wheel and the right button
+  still move the camera. Heliostats hidden behind others are selected too.
 - 3D view: a color for the heliostats in standby and one for the disabled ones.
 
 ### Changed
