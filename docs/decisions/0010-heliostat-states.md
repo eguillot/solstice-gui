@@ -86,6 +86,10 @@ file was saved and opened again.
 - Duplicating or deleting an entity takes its blocks along: worked out with every
   heliostat on, then put back in the file (`src/edit/fieldItems.ts`). What is added after
   the last item or key of a list goes after the block that ends there.
+- The uses of a template can change while heliostats are off: its state block is then
+  compared with what was written there, and heliostats that came to share one get
+  lines of their own when one of them changes. Deleting the pivot of a heliostat in
+  its template puts its original lines back.
 - While some heliostats are off, an edit reads the file twice: as it is, and with all of
   them on. A change of state alone does not: the original stays the same.
 - Turning off a whole field writes a block per heliostat. For very large

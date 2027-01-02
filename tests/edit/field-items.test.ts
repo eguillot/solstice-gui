@@ -15,6 +15,7 @@ import { loadYaml } from '../../src/yaml/load';
 
 const FIXTURE = readFileSync('tests/fixtures/heliostats.yaml', 'utf8');
 const UP: OffState = { state: 'disabled', normal: [0, 0, 1] };
+const SOUTH: OffState = { state: 'disabled', normal: [0, -1, 0] };
 const AWAY: OffState = { state: 'standby', position: [50, 0, 95] };
 
 /** The file once the heliostats `names` are in `state`. */
@@ -148,5 +149,74 @@ describe('what is added after a heliostat that is off', () => {
     const added = insertPair(off, map as YAMLMap, 'primary', '0');
     const after = applyPatches(off, [added]);
     expect(after).toMatch(/\n {4}primary: 0\n# solstice-gui: end\n/);
+  });
+});
+
+describe('a template whose uses come and go while heliostats are off', () => {
+  /** `own_1` and its copy, which share the lines of `&own_t` where the state is written. */
+  const twins = () => {
+    const off = put(FIXTURE, SOUTH, 'own_1');
+    return applyPatches(off, duplicateInField(new Field(off), off, idOf(off, 'own_1')).patches);
+  };
+
+  it.each(['own_1', 'own_2'])('turns on %s alone, the other keeps its state', (name) => {
+    const text = twins();
+    expect(states(text)).toMatchObject({ own_1: 'disabled, south', own_2: 'disabled, south' });
+    const after = put(text, null, name);
+    expect(states(after)).toMatchObject({
+      own_1: 'disabled, south',
+      own_2: 'disabled, south',
+      [name]: 'on',
+    });
+    expect(original(after)).toBe(original(text));
+    expect(errors(after)).toEqual([]);
+    const on = put(after, null, 'own_1', 'own_2');
+    expect(on).toBe(original(text));
+  });
+
+  it('puts one in another state, and both on', () => {
+    const text = twins();
+    const mixed = put(text, AWAY, 'own_2');
+    expect(states(mixed)).toMatchObject({ own_1: 'disabled, south', own_2: 'standby, at 50 0 95' });
+    expect(put(mixed, null, 'own_1', 'own_2')).toBe(original(text));
+    expect(put(text, null, 'own_1', 'own_2')).toBe(original(text));
+  });
+
+  it('still asks before losing an edit of the lines they share', () => {
+    const text = twins().replace(
+      /(transform: \{)(rotation|translation)([^\n]*\n# solstice-gui: end)/,
+      '$1 $2$3',
+    );
+    const field = new Field(text);
+    const { refused } = setHeliostats(field, [idOf(text, 'own_2')], null);
+    expect(refused.map((r) => r.name)).toEqual(['own_2']);
+    expect(refused[0]?.edited).toBeDefined();
+  });
+
+  it('turns on, or to another state, the last user of a template', () => {
+    const off = put(FIXTURE, UP, 'line_1', 'line_2', 'line_3');
+    const two = applyPatches(off, removeFromField(new Field(off), idOf(off, 'line_1')));
+    const last = applyPatches(two, removeFromField(new Field(two), idOf(two, 'line_3')));
+    expect(put(last, null, 'line_2')).toBe(original(last));
+    const away = put(last, AWAY, 'line_2');
+    expect(away).not.toContain('unit_');
+    expect(states(away)['line_2']).toBe('standby, at 50 0 95');
+    expect(put(away, null, 'line_2')).toBe(original(last));
+  });
+
+  it('puts back the lines of heliostats whose pivot is deleted from their template', () => {
+    const off = put(FIXTURE, UP, 'nested_1', 'nested_2', 'line_1');
+    const field = new Field(off);
+    const post = field.found.find((f) => f.name === 'nested_1')?.hops[1]?.region.index ?? -1;
+    const head = field.currentId(`${post}/template/children/0`);
+    const after = applyPatches(off, removeFromField(field, head));
+    expect(after).not.toMatch(/(post|head)_disabled/);
+    expect(states(after)['line_1']).toBe('disabled, up');
+    expect(original(after)).toBe(
+      applyPatches(
+        FIXTURE,
+        removeEntity(FIXTURE, loadYaml(FIXTURE).doc, `${post}/template/children/0`),
+      ),
+    );
   });
 });

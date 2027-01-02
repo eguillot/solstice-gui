@@ -1,5 +1,6 @@
 import { duplicateEntity, removeEntity } from './entities';
 import { dropUnused, Field, setHeliostats } from './heliostats';
+import { nodeRange } from '../yaml/nodes';
 import { applyPatches, type Patch } from './patch';
 import { stateLabel, type StateBlock } from './stateBlocks';
 
@@ -38,6 +39,22 @@ export function removeFromField(field: Field, id: string): Patch[] {
     }
   }
   const inside = new Set(gone);
+  // A heliostat can lose its pivot, in a template it uses: nothing would then turn it on, so
+  // its original lines come back.
+  const cut = (node: unknown) => {
+    const from = nodeRange(node)?.[0] ?? -1;
+    return patches.some((p) => p.start <= from && from < p.end);
+  };
+  const lost = new Set(
+    field.found.flatMap((f) =>
+      f.block && (cut(f.entity) || f.hops.some((h) => cut(h.alias))) ? [f.block] : [],
+    ),
+  );
+  for (const f of field.found) {
+    const stays = !cut(f.entity) && !f.hops.some((h) => cut(h.alias));
+    if (f.block && stays) lost.delete(f.block); // another one is off in it
+  }
+  lost.forEach((b) => gone.add(b));
   dropUnused(field, gone, []);
   const spans: Patch[] = patches.map(({ start, end, insert }) => ({
     start: field.currentOffset(start),
@@ -46,7 +63,7 @@ export function removeFromField(field: Field, id: string): Patch[] {
   }));
   for (const b of gone) {
     if (inside.has(b) || spans.some((s) => s.start <= b.start && b.end <= s.end)) continue;
-    spans.push({ start: b.start, end: b.end, insert: '' });
+    spans.push({ start: b.start, end: b.end, insert: b.original });
   }
   return spans.sort((a, b) => b.start - a.start);
 }
