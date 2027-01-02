@@ -50,6 +50,8 @@ interface FlyEvents {
 export class FlyControls extends EventDispatcher<FlyEvents> {
   /** Size of the scene (diagonal): bounds of the speeds. */
   size = 100;
+  /** False: a drag or one finger does something else, and the camera stays. */
+  looks = true;
   /** Not used to fly: drei's `Bounds` keeps the point it frames in the controls. */
   readonly target = new Vector3();
 
@@ -217,6 +219,7 @@ export class FlyControls extends EventDispatcher<FlyEvents> {
     if (!a0 || !a1) return;
     if (!b0 || !b1) {
       if (!pointer.slide) {
+        if (!this.looks) return;
         const angle = MathUtils.degToRad(this.camera.fov) / height; // per pixel
         this.look(dx * angle, dy * angle);
         return;

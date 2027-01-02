@@ -13,6 +13,7 @@ import { useAppStore, useAppStoreApi } from '../app/storeContext';
 import { AddEntityMenu, AddSharedMenu } from './AddMenu';
 import type { OutlineKind, OutlineNode } from '../model/outline';
 import { rowsToDraw, treeRows, type TreeRow } from '../model/treeRows';
+import { addsTo } from '../scene/pick';
 import { searchTree } from '../model/treeSearch';
 import {
   groupByKind,
@@ -73,6 +74,7 @@ function showWhole(e: PointerEvent<HTMLElement>, hint: string) {
 const Item = memo(function Item({ row, index }: { row: TreeRow; index: number }) {
   const { node, level, open } = row;
   const selected = useAppStore((s) => s.selection === node.id);
+  const grouped = useAppStore((s) => s.group.has(node.id));
   // Revealed again while selected, it may have been scrolled away.
   const revealTick = useAppStore((s) => (s.selection === node.id ? s.revealTick : 0));
   const reveal = useAppStore((s) => s.reveal);
@@ -85,10 +87,15 @@ const Item = memo(function Item({ row, index }: { row: TreeRow; index: number })
   const label = (
     <span
       ref={ref}
-      className={`sg-tree__label${selected ? ' sg-tree__label--selected' : ''}`}
+      className={`sg-tree__label${selected || grouped ? ' sg-tree__label--selected' : ''}`}
       onClick={(e) => {
         e.preventDefault();
-        reveal(node.id);
+        const { picking, toggle } = store.getState();
+        if (picking || addsTo(e)) toggle(node.id);
+        else reveal(node.id);
+      }}
+      onMouseDown={(e) => {
+        if (e.shiftKey) e.preventDefault(); // would select the text up to here
       }}
       onDoubleClick={definition === undefined ? undefined : () => reveal(definition)}
       onPointerEnter={(e) =>
@@ -270,6 +277,9 @@ function FindInTree({ nodes }: { nodes: readonly OutlineNode[] }) {
 export function OutlineTree({ nodes }: { nodes: readonly OutlineNode[] }) {
   const tree = useAppStore((s) => s.tree);
   const setTree = useAppStore((s) => s.setTree);
+  const several = useAppStore((s) => (s.file?.field?.list.length ?? 0) > 1);
+  const picking = useAppStore((s) => s.picking);
+  const setPicking = useAppStore((s) => s.setPicking);
   const syntaxErrors = useAppStore((s) => (s.file?.yaml.doc.errors.length ?? 0) > 0);
   const locked = syntaxErrors ? 'Fix the YAML syntax errors first' : undefined;
   const instances = useMemo(() => instancesOf(nodes), [nodes]);
@@ -303,6 +313,16 @@ export function OutlineTree({ nodes }: { nodes: readonly OutlineNode[] }) {
           />{' '}
           Group by kind
         </label>
+        {several && (
+          <label title="Each click adds a heliostat to the selection, or takes it out. Without it: Ctrl, Cmd or Shift + click">
+            <input
+              type="checkbox"
+              checked={picking}
+              onChange={(e) => setPicking(e.target.checked)}
+            />{' '}
+            Select several
+          </label>
+        )}
         <AddEntityMenu locked={locked} />
         <AddSharedMenu locked={locked} />
       </div>

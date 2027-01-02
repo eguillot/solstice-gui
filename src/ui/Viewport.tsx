@@ -14,14 +14,17 @@ import {
 } from 'three';
 import { isFollowTyping } from '../app/follow';
 import { sunDirection } from '../geometry/sun';
-import { useAppStore } from '../app/storeContext';
+import { pickedOf } from '../app/store';
+import { useAppStore, useAppStoreApi } from '../app/storeContext';
 import { boxOf, boxToFrame, needsFraming, START } from '../scene/framing';
 import { Navigation, type NavigationMode } from '../scene/Navigation';
 import type { Move } from '../scene/flyControls';
+import { addsTo } from '../scene/pick';
 import { PivotRays } from '../scene/PivotRays';
 import { useSceneColors, type SceneColors } from '../scene/colors';
 import { RAY_LABELS } from '../scene/rays';
 import { SceneContent } from '../scene/SceneContent';
+import type { ShapeTool } from '../scene/ShapeSelect';
 import { FlyPad } from './FlyPad';
 import { SunControl } from './SunControl';
 import { PaneNote } from './PaneGuard';
@@ -148,21 +151,82 @@ function SunAndNavigation({
   content,
   showRays,
   mode,
-  pushRef,
-  onMove,
+  ...navigation
 }: {
   content: RefObject<Group | null>;
   showRays: boolean;
   mode: NavigationMode;
   pushRef: RefObject<((move: Move) => void) | null>;
+  drawing: boolean;
   onMove: () => void;
 }) {
   const box = useSceneBox(content);
   return (
     <>
       <SunDrawing box={box} showRays={showRays} />
-      <Navigation mode={mode} content={content} box={box} pushRef={pushRef} onMove={onMove} />
+      <Navigation mode={mode} content={content} box={box} {...navigation} />
     </>
+  );
+}
+
+const SHAPE_PATHS = {
+  rectangle: 'M2 3.5h12v9H2z',
+  lasso: 'M8 2.5c3.6 0 6 1.7 6 4s-2.4 4-6 4-6-1.7-6-4 2.4-4 6-4M4.5 9.8c-1 1.6.2 2.9 2 3.7',
+  several: 'M2 2h7v7H2zM7 12v2h7V7h-2',
+};
+function ShapeIcon({ shape }: { shape: keyof typeof SHAPE_PATHS }) {
+  return (
+    <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden>
+      <path
+        d={SHAPE_PATHS[shape]}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeDasharray={shape === 'several' ? undefined : '2.2 1.4'}
+      />
+    </svg>
+  );
+}
+
+/** While several heliostats are being selected: what a drag does, and how many there are. */
+function SelectBar({ tool, onTool }: { tool: ShapeTool; onTool: (tool: ShapeTool) => void }) {
+  const count = useAppStore((s) => pickedOf(s).length);
+  const select = useAppStore((s) => s.select);
+  const camera = 'The camera: right button, wheel, or two fingers';
+  return (
+    <div className="sg-select-bar" role="group" aria-label="Select several heliostats">
+      {(['rectangle', 'lasso'] as const).map((shape) => (
+        <button
+          key={shape}
+          aria-label={shape === 'lasso' ? 'Lasso' : 'Rectangle'}
+          title={`Drag: a ${shape} around the heliostats. A click adds one or takes it out. ${camera}`}
+          aria-pressed={tool.shape === shape}
+          onClick={() => onTool({ ...tool, shape })}
+        >
+          <ShapeIcon shape={shape} />
+        </button>
+      ))}
+      <button
+        aria-label="Add"
+        title="The shape adds to the selection (Shift: takes out)"
+        aria-pressed={!tool.removes}
+        onClick={() => onTool({ ...tool, removes: false })}
+      >
+        +
+      </button>
+      <button
+        aria-label="Take out"
+        title="The shape takes out of the selection (Shift: adds)"
+        aria-pressed={tool.removes}
+        onClick={() => onTool({ ...tool, removes: true })}
+      >
+        −
+      </button>
+      <span role="status">{count} selected</span>
+      <button disabled={count === 0} onClick={() => select(null)}>
+        Clear
+      </button>
+    </div>
   );
 }
 
@@ -259,7 +323,11 @@ export function Viewport({
   /** Where the controls go instead of over the view; null while it is being made. */
   bar?: HTMLElement | null | undefined;
 }) {
-  const select = useAppStore((s) => s.select);
+  const store = useAppStoreApi();
+  const picking = useAppStore((s) => s.picking);
+  const setPicking = useAppStore((s) => s.setPicking);
+  const [tool, setTool] = useState<ShapeTool>({ shape: 'rectangle', removes: false });
+  const outline = useRef<SVGPolygonElement>(null);
   const colors = useSceneColors();
   const [showBack, setShowBack] = useState(false);
   const [showAnchors, setShowAnchors] = useState(true);
@@ -319,6 +387,16 @@ export function Viewport({
           </option>
         ))}
       </select>
+      {(heliostats?.length ?? 0) > 1 && (
+        <button
+          aria-label="Select several heliostats"
+          title="Select several heliostats: one by one, in a rectangle or in a lasso. Ctrl, Cmd or Shift + click adds one at any time"
+          aria-pressed={picking}
+          onClick={() => setPicking(!picking)}
+        >
+          <ShapeIcon shape="several" />
+        </button>
+      )}
     </>
   );
   const options = (
@@ -377,14 +455,17 @@ export function Viewport({
     </>
   );
   return (
-    <div className="sg-viewport__inner">
+    <div className={`sg-viewport__inner${picking ? ' sg-viewport__inner--picking' : ''}`}>
       <Canvas
         key={attempt}
         // Drawn when something changes, not 60 times a second: a large field is costly.
         frameloop={hidden ? 'never' : 'demand'}
         camera={{ position: START.toArray(), up: [0, 0, 1], fov: 45, near: 0.1, far: 50000 }}
         gl={{ preserveDrawingBuffer: true }}
-        onPointerMissed={() => select(null)}
+        onPointerMissed={(e) => {
+          const { picking, select } = store.getState();
+          if (!picking && !addsTo(e)) select(null);
+        }}
         onCreated={({ gl }) => gl.domElement.setAttribute('aria-label', '3D view')}
       >
         <ContextWatch onLost={setLost} />
@@ -413,7 +494,12 @@ export function Viewport({
         <Axes colors={colors.axes} />
         <Bounds margin={1.3}>
           <group ref={content}>
-            <SceneContent showBack={showBack} showAnchors={showAnchors} />
+            <SceneContent
+              showBack={showBack}
+              showAnchors={showAnchors}
+              tool={picking ? tool : undefined}
+              outline={outline}
+            />
           </group>
           <AutoFit movedRef={movedRef} homeCount={homeCount} content={content} />
         </Bounds>
@@ -422,13 +508,20 @@ export function Viewport({
           showRays={showRays}
           mode={navigation === 'orbit' ? 'orbit' : 'fly'}
           pushRef={pushRef}
+          drawing={picking}
           onMove={onMove}
         />
       </Canvas>
+      <svg className="sg-viewport__shape" aria-hidden>
+        <polygon ref={outline} className={tool.removes ? 'sg-shape--removes' : undefined} />
+      </svg>
       {navigation === 'joystick' && <FlyPad onPush={(move) => pushRef.current?.(move)} />}
       {bar === undefined ? (
         <>
-          <div className="sg-viewport__nav">{navigate}</div>
+          <div className="sg-viewport__nav">
+            {navigate}
+            {picking && <SelectBar tool={tool} onTool={setTool} />}
+          </div>
           {/* Collapsed to a button on a compact layout, so it does not cover the scene. */}
           <details className="sg-viewport__overlay" open={!compact} key={String(compact)}>
             <summary aria-label="View options" title="View options">
@@ -454,6 +547,11 @@ export function Viewport({
               </>,
               bar,
             )}
+          {picking && (
+            <div className="sg-viewport__nav">
+              <SelectBar tool={tool} onTool={setTool} />
+            </div>
+          )}
           {showOptions && (
             <div className="sg-viewport__overlay sg-viewport__overlay--up">{options}</div>
           )}

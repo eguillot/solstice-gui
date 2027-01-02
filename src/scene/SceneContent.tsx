@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react';
 import {
   BackSide,
   Color,
@@ -12,7 +12,8 @@ import {
   type Mesh as ThreeMesh,
 } from 'three';
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
-import { useAppStore } from '../app/storeContext';
+import { selectedOf } from '../app/store';
+import { useAppStore, useAppStoreApi } from '../app/storeContext';
 import { useTheme } from '../app/theme';
 import type { Mesh } from '../geometry/mesh';
 import { toMatrix4Array, type Mat34 } from '../geometry/transform';
@@ -20,8 +21,9 @@ import type { SceneAnchor, SceneObject } from '../model/scene';
 import { isBatchable, isSelected, ObjectBatches, type BatchItem, type Off } from './batches';
 import { holdGeometry, meshOf, sharedGeometry, type MeshResult } from './buffers';
 import { offStates } from './offStates';
-import { clickTarget, endsDrag } from './pick';
+import { addsTo, clickTarget, endsDrag } from './pick';
 import { objectsOf, placeScene, type PlacedAnchors } from './placement';
+import { ShapeSelect, type ShapeTool } from './ShapeSelect';
 import { SCENE_COLORS, SURFACES, useSceneColors, type SceneColors } from './colors';
 
 const toMatrix = (m: Mat34) => new Matrix4().fromArray(toMatrix4Array(m));
@@ -32,10 +34,22 @@ const toMatrix = (m: Mat34) => new Matrix4().fromArray(toMatrix4Array(m));
  */
 const freeMaterial = (material: Material | null) => () => material?.dispose();
 
+/** What a click on a node of the view does: nothing at the end of a drag. */
+function useClick() {
+  const store = useAppStoreApi();
+  return (e: ThreeEvent<MouseEvent>, id: string) => {
+    if (endsDrag(e)) return;
+    e.stopPropagation();
+    const { picking, toggle, select } = store.getState();
+    if (picking || addsTo(e.nativeEvent)) toggle(id);
+    else select(id);
+  };
+}
+
 /** The opaque objects, in a few draw calls however many they are. */
 function Batches({ items, showBack }: { items: readonly BatchItem[]; showBack: boolean }) {
-  const select = useAppStore((s) => s.select);
-  const selection = useAppStore((s) => s.selection);
+  const click = useClick();
+  const selection = useAppStore(selectedOf);
   const invalidate = useThree((s) => s.invalidate);
   const colors = useSceneColors();
   const group = useRef<Group>(null);
@@ -68,9 +82,7 @@ function Batches({ items, showBack }: { items: readonly BatchItem[]; showBack: b
       ref={group}
       onClick={(e: ThreeEvent<MouseEvent>) => {
         const id = batches.current?.idAt(e.object, e.batchId ?? e.instanceId);
-        if (id === undefined || endsDrag(e)) return;
-        e.stopPropagation();
-        select(clickTarget(e.intersections, id));
+        if (id !== undefined) click(e, clickTarget(e.intersections, id));
       }}
     />
   );
@@ -92,18 +104,14 @@ interface ObjectMeshProps {
 
 /** An object with a transparent or wireframe side, drawn alone. */
 function ObjectMesh({ object, mesh, world, off, showBack }: ObjectMeshProps) {
-  const select = useAppStore((s) => s.select);
-  const selected = useAppStore((s) => isSelected(object.id, s.selection));
+  const click = useClick();
+  const selected = useAppStore((s) => isSelected(object.id, selectedOf(s)));
   const colors = useSceneColors();
   const geometry = useMemo(() => sharedGeometry(mesh), [mesh]);
   useEffect(() => holdGeometry(mesh), [mesh]);
   const matrix = useMemo(() => toMatrix(world), [world]);
 
-  const onClick = (e: ThreeEvent<MouseEvent>) => {
-    if (endsDrag(e)) return;
-    e.stopPropagation();
-    select(clickTarget(e.intersections, object.id));
-  };
+  const onClick = (e: ThreeEvent<MouseEvent>) => click(e, clickTarget(e.intersections, object.id));
   // Solstice front side = clockwise triangles = three.js BackSide.
   const sides = [
     { side: BackSide, kind: object.front, tint: undefined },
@@ -152,8 +160,8 @@ const markerLooks = {
 
 /** Anchor marker: an octahedron of constant screen size, selectable. */
 function AnchorMarker({ anchor }: { anchor: SceneAnchor }) {
-  const select = useAppStore((s) => s.select);
-  const selected = useAppStore((s) => isSelected(anchor.id, s.selection));
+  const click = useClick();
+  const selected = useAppStore((s) => isSelected(anchor.id, selectedOf(s)));
   const looks = markerLooks[useTheme()];
   const ref = useRef<ThreeMesh>(null);
   useFrame(({ camera }) => {
@@ -171,11 +179,7 @@ function AnchorMarker({ anchor }: { anchor: SceneAnchor }) {
       position={anchor.position}
       renderOrder={10}
       userData={{ nodeId: anchor.id, anchor: true }}
-      onClick={(e: ThreeEvent<MouseEvent>) => {
-        if (endsDrag(e)) return;
-        e.stopPropagation();
-        select(anchor.id);
-      }}
+      onClick={(e: ThreeEvent<MouseEvent>) => click(e, anchor.id)}
       dispose={null} // shared geometry and materials: never disposed with one marker
     />
   );
@@ -228,9 +232,12 @@ function useMeshes(objects: readonly SceneObject[]): ReadonlyMap<string, MeshRes
 interface SceneContentProps {
   showBack: boolean;
   showAnchors: boolean;
+  /** How to select several heliostats; absent when one is not at it. */
+  tool?: ShapeTool | undefined;
+  outline: RefObject<SVGPolygonElement | null>;
 }
 
-export function SceneContent({ showBack, showAnchors }: SceneContentProps) {
+export function SceneContent({ showBack, showAnchors, tool, outline }: SceneContentProps) {
   const roots = useAppStore((s) => s.file?.scene.roots);
   const poses = useAppStore((s) => s.file?.pivots.poses);
   const placement = useMemo(
@@ -255,8 +262,16 @@ export function SceneContent({ showBack, showAnchors }: SceneContentProps) {
     }
     return { together, alone };
   }, [placement, meshes, offOf]);
+  const items = useMemo(
+    () => [
+      ...together,
+      ...alone.map(({ object, mesh, world }) => ({ id: object.id, mesh, world })),
+    ],
+    [together, alone],
+  );
   return (
     <>
+      {tool && <ShapeSelect items={items} tool={tool} outline={outline} />}
       <Batches items={together} showBack={showBack} />
       {alone.map((o) => (
         <ObjectMesh key={o.object.id} {...o} showBack={showBack} />

@@ -256,7 +256,9 @@
   border-radius: 0 4px 4px 0;
 }
 
-.sg-focus button[aria-pressed='true'] {
+.sg-focus button[aria-pressed='true'],
+.solstice-gui .sg-viewport__nav button[aria-pressed='true'],
+.solstice-gui .sg-bar__view button[aria-pressed='true'] {
   background: var(--sg-highlight);
   border-color: var(--sg-accent);
   color: var(--sg-accent);
@@ -780,7 +782,49 @@
   top: 0.5rem;
   left: 0.75rem;
   display: flex;
+  flex-wrap: wrap;
   gap: 0.3rem;
+}
+
+/* Under the controls of the view, or alone over it when they are in the bar. */
+.sg-select-bar {
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.sg-select-bar span {
+  padding: 0.2rem 0.4rem;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--sg-bg) 85%, transparent);
+  font-size: 0.85em;
+  white-space: nowrap;
+}
+
+.sg-viewport__inner--picking canvas {
+  cursor: crosshair;
+}
+
+/* The shape being drawn, in the view's pixels. */
+.sg-viewport__shape {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.sg-viewport__shape polygon {
+  fill: color-mix(in srgb, var(--sg-accent) 18%, transparent);
+  stroke: var(--sg-accent);
+  stroke-width: 1.5;
+}
+
+.sg-viewport__shape .sg-shape--removes {
+  fill: color-mix(in srgb, var(--sg-error) 18%, transparent);
+  stroke: var(--sg-error);
+  stroke-dasharray: 5 4;
 }
 
 /* The joystick: in the corners, under the thumbs; the view stays free between. */

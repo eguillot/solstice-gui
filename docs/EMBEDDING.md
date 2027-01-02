@@ -33,7 +33,7 @@ const editor = mount(element, {
   specUrl: 'https://github.com/eguillot/solstice-gui/blob/main/docs/solstice-format.md',
   guardUnsaved: false,                     // no window.confirm / beforeunload
   onChange({ path, text, patches }) {},    // after every edit, undo, redo (not setYaml)
-  onSelect({ id, kind, name }) {},         // outline / 3D / YAML selection; id: usage path
+  onSelect({ id, kind, name }) {},         // outline / 3D / YAML selection; id: usage path, null for none or for several heliostats
   onDiagnostics(diagnostics) {},           // parse, schema, STL, PPM, mesh and pivot diagnostics, on change
   sun: { azimuth: 225, elevation: 35 },    // solstice -D225,35: see "Sun direction"
   onSunChange(sun) {},                     // the sun control or setSun changed it (null: unset)
